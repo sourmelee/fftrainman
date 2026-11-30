@@ -23,15 +23,20 @@ The original foundation ZIP was not available in the workspace or Downloads sear
 its sandbox link in the prior chat is not a local attachment. No bootstrap was run.
 The recreated foundation follows the recovered finalized decisions.
 
-## Upload blocker
+## Completed history import
 
 The baseline tracks 248 PNG reports. Visual inspection of
 `reports/story-render-logo.png` confirmed a rendered Final Fantasy Dimensions logo.
-Exact history import would transfer inherited game imagery. Removing files in a new
-commit cannot remove them from ancestry; excluding those blobs requires rewritten
-history and changes the pinned commit identity. The user has been asked to resolve
-this conflict with the no-copyrighted-assets instruction. No GitHub history upload
-has been performed. The private remote remains empty pending that decision.
+The initial upload was held for the inherited-image decision. After the user reported
+completion, authenticated remote inspection confirmed that `main` points to foundation
+commit `dbcd44883dd79234f816f40d874c3ac4b4deff9f`, whose sole parent is the exact
+FFSeraph pin. The imported baseline therefore retains its historical images.
+No additional game imagery or retail payloads may be committed.
+
+Post-import checks confirmed private visibility, independent repository status
+(`fork: false`), admin/push access, exactly one branch (`main`) and no tags.
+M0 is complete. Further original-game verification awaits the deferred Mobile files;
+asset-free infrastructure development can proceed without them.
 
 ## Validation
 

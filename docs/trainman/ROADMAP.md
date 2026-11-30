@@ -2,7 +2,7 @@
 
 | Milestone | Acceptance criterion | Foundation status |
 | --- | --- | --- |
-| M0 | Private independent repository, exact reviewed ancestry, v0.0.1 | Repository created; ancestry upload held for inherited-image decision |
+| M0 | Private independent repository, exact reviewed ancestry, v0.0.1 | Complete; private main and exact pinned parent verified |
 | M1 | Hash inventory of user-supplied Mobile builds and recovery gaps | Awaiting later materials |
 | M2 | Pinned external FFOracle DoJa contract adapter | Design only; no FFOracle edits |
 | M3 | Mobile/Android divergence register with test evidence | Pending |

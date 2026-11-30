@@ -24,5 +24,6 @@ All current FFTrainman M-VERIFIED and SHARED-VERIFIED coverage is zero.
 Keep raw inputs, screenshots, decompiles, game strings, tables and trace dumps local.
 Review even synthetic fixtures for accidentally copied content. Metadata and hashes
 may be tracked only without embedded game payloads or personal paths.
-Historical images in the exact baseline were discovered during review; upload of
-that ancestry is held pending resolution of the user's no-assets constraint.
+The exact baseline contains historical report images. Following the user's completion
+of the import, their presence was verified on private `main`; this is inherited
+history, not permission to add further game imagery or retail payloads.
