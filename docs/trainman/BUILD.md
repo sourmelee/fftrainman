@@ -32,3 +32,8 @@ The default build never inspects adjacent Mobile/Android directories.
 selective research. Their names, reports, tests and version strings retain the
 FFSeraph identity. Historical launchers and build scripts also remain reference
 tools and do not build the new foundation by default.
+
+The audio foundation builds `trainman_audio_probe` for local bank/MFi inspection.
+See [AUDIO.md](AUDIO.md). CTest runs its synthetic regression group when Python is
+available; manual unittest runs can include it by setting `TRAINMAN_AUDIO_PROBE` to
+the built probe's absolute path. No audio is played by the probe or regression tests.

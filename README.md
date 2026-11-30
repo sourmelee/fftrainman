@@ -27,3 +27,7 @@ Retail files and captured screens stay local and must never be committed.
 The first native Mobile contract, [seeded RNG](docs/trainman/RNG_VERIFICATION.md),
 has been compared directly with original bytecode. This narrow result does not
 establish gameplay parity, handset timing or the rest of Java's Random API.
+
+[Audio recovery research](docs/trainman/AUDIO.md) confirms the Android OBB's leftover
+MFi bank is incomplete against the recovered Mobile set. Native sound-bank and MFi
+structure inspection are available; sequencing and synthesis remain pending.

@@ -25,10 +25,17 @@ target_link_libraries(trainman_mobile_import PUBLIC trainman_foundation)
 add_executable(trainman_import_probe src/import_probe.cpp)
 target_link_libraries(trainman_import_probe PRIVATE trainman_mobile_import)
 target_link_libraries(fftrainman PRIVATE trainman_mobile_import)
+add_library(trainman_mobile_audio src/mobile_audio.cpp)
+target_link_libraries(trainman_mobile_audio PUBLIC trainman_mobile_import)
+add_executable(trainman_audio_probe src/audio_probe.cpp)
+target_link_libraries(trainman_audio_probe PRIVATE trainman_mobile_audio)
 find_package(Python3 3.8 COMPONENTS Interpreter QUIET)
 if(Python3_Interpreter_FOUND)
   add_test(NAME trainman_mobile_import_contracts COMMAND ${CMAKE_COMMAND} -E env
     "TRAINMAN_IMPORT_PROBE=$<TARGET_FILE:trainman_import_probe>"
     "TRAINMAN_APP=$<TARGET_FILE:fftrainman>"
     ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/../tools/trainman/test_import_containers.py)
+  add_test(NAME trainman_mobile_audio_contracts COMMAND ${CMAKE_COMMAND} -E env
+    "TRAINMAN_AUDIO_PROBE=$<TARGET_FILE:trainman_audio_probe>"
+    ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/../tools/trainman/test_mobile_audio.py)
 endif()

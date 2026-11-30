@@ -69,3 +69,13 @@ scratchpad resources against the pinned research/parser references. The Online s
 archive is isolated as damaged, with no raw fallback or automatic repair. See
 IMPORTER.md for input limits, aggregate evidence and reproducible commands.
 All game content stays local; resource decoding and launcher integration remain pending.
+
+## Audio coverage and structural decoding
+
+Four OBBs have the same leftover MFi bank: 111 unique blobs, all present among the
+132 unique recovered Mobile blobs. The Android set lacks 21 recovered variants,
+also absent by track-event-stream comparison. The user's completeness condition
+is not met, so no Android audio restoration is enabled. The native sound-bank and
+MFi layout reader passes 1,020 melody checks including duplicate sources, with
+empty-slot preservation; all four CTest groups and 25 Python tests pass. See AUDIO.md.
+Native MFi event decoding, sequencing, instruments and synthesis are still pending.

@@ -17,7 +17,7 @@ only its original Android contract.
 Reconstructed unrecovered chapters may be playable with prominent provenance.
 Android content is optional restoration for missing Mobile content, never required
 for the default experience. Do not redistribute retail content or translations.
-Users supply their own files locally; Mobile inventory is deferred until supplied.
+Users supply their own files locally; the initial Mobile recovery set is inventoried.
 
 ## Runtime and presentation
 
@@ -45,7 +45,7 @@ fallbacks. Audio request parity does not establish acoustic fidelity.
 
 ## Honest current status
 
-No Mobile gameplay, native title screen, chapter reconstruction or MFi decoder is
+No Mobile gameplay, native title screen, chapter reconstruction or MFi event decoder is
 implemented. The first narrow original-game differential adapter verifies seeded
-RNG; the container reader is validated separately against recovered files.
+RNG; the container and sound-bank/MFi layout readers are validated against recovered files.
 No claim of handset/emulator parity is made. Historical reports describe FFSeraph.

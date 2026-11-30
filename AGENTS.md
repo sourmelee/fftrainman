@@ -8,4 +8,5 @@ Record edition, source revision, contract, inputs, outputs, RNG consumption, tim
 Do not mark M-VERIFIED without actual original Mobile execution and recorded harness limitations.
 Use portable C++17 and a hardware-independent renderer, SDL2 on Windows first.
 Keep Android restoration opt-in. Japanese and original episodic behavior are defaults.
+The user's permission for Android-retained Mobile audio is conditional on a complete Mobile audio set. The current OBB bank fails that condition (docs/trainman/AUDIO.md); do not activate audio fallback without completeness evidence or new user instructions.
 Build and run synthetic contracts before committing foundation changes. Do not run inherited launchers or import scripts without reviewing their external effects.

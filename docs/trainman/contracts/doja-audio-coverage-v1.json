@@ -1,0 +1,218 @@
+{
+  "contract": "doja/audio/android-coverage-v1",
+  "oracle_revision": "b913dbefd22cb44987d5195b772adb431a9007ab",
+  "android_sources": [
+    {
+      "file": "Android/main.obb",
+      "obb_sha256": "32821a2af97dcbf4b5fbe28838c2281091e6d46fa7035907f2fba59e48510778",
+      "sound_sha256": "fd16c99d004d61be274fcb63752612c4c76f242c8d468f241f9ccde81e7d39ff",
+      "bank_slot_counts": [
+        39,
+        4,
+        134
+      ],
+      "nonempty": 111,
+      "mfi_only": true
+    },
+    {
+      "file": "Android/1.2.0 extracts/main.obb",
+      "obb_sha256": "04646b37020e0764e8000543efb230b9bc53fa070ca4dc8d8bc360f9a3afb2b3",
+      "sound_sha256": "fd16c99d004d61be274fcb63752612c4c76f242c8d468f241f9ccde81e7d39ff",
+      "bank_slot_counts": [
+        39,
+        4,
+        134
+      ],
+      "nonempty": 111,
+      "mfi_only": true
+    },
+    {
+      "file": "Android/Final fantasy dimensions 1.0.1 cache/com.square_enix.android_googleplay.ffl_gp/main.101.com.square_enix.android_googleplay.ffl_gp.obb",
+      "obb_sha256": "65144ba781c6f60cf6281ae854c85c24cef47146e2dd4a1f3c2b6d0a0d2b0062",
+      "sound_sha256": "fd16c99d004d61be274fcb63752612c4c76f242c8d468f241f9ccde81e7d39ff",
+      "bank_slot_counts": [
+        39,
+        4,
+        134
+      ],
+      "nonempty": 111,
+      "mfi_only": true
+    },
+    {
+      "file": "Android/main_mobile.obb",
+      "obb_sha256": "2db20b948e5b95a0ac116517b61f0d3da47a207167334df667420f5ca8f025e1",
+      "sound_sha256": "fd16c99d004d61be274fcb63752612c4c76f242c8d468f241f9ccde81e7d39ff",
+      "bank_slot_counts": [
+        39,
+        4,
+        134
+      ],
+      "nonempty": 111,
+      "mfi_only": true
+    }
+  ],
+  "mobile_chapters": [
+    {
+      "scratchpad": "Chapter1.sp",
+      "sha256": "147e1b14ec10355b8162ead14d78e732742ec841fe58077503236a38afbf73e0",
+      "readable_sound_bank": true,
+      "bank_slot_counts": [
+        39,
+        4,
+        134
+      ],
+      "nonempty": 111,
+      "same_slot_exact": 109,
+      "exact_any_slot": 109,
+      "missing_unique_hashes": [
+        "54feb45ed74ae2c8a4c5dce8202b8e8dc48a7787a99eb54fb2eee2c859e59cf6",
+        "a3ce6f454a242ee14b807e6647f6138033318287d3230304cb0191f0584b1522"
+      ],
+      "mfi_versions": {
+        "0301": 0,
+        "0400": 21,
+        "0500": 90
+      }
+    },
+    {
+      "scratchpad": "Chapter3.sp",
+      "sha256": "1b78a67543ff365e810a05438de3fdd136790be8202a0c693a85e4aee4169123",
+      "readable_sound_bank": true,
+      "bank_slot_counts": [
+        41,
+        4,
+        137
+      ],
+      "nonempty": 118,
+      "same_slot_exact": 106,
+      "exact_any_slot": 107,
+      "missing_unique_hashes": [
+        "139a8faf72e948d604ec16405c23704aafb93fcf8b99bc944b8260b2ad907b54",
+        "299a27d65dc5070eb82c7977c4108e09cc9d173c4c1cca071498d03cb6779980",
+        "54feb45ed74ae2c8a4c5dce8202b8e8dc48a7787a99eb54fb2eee2c859e59cf6",
+        "61c82e612e6bc717e1b50cc90727ad55bf6c0fabfa84143da77402d989039d46",
+        "68852b81ca0d46be5798385515e2b095e79bf607c6f0213845f2ad77ea1195b0",
+        "7b31263cbe1d4e5ed9aeee2410e050b90305361b54dc6b2e7193dda535208c81",
+        "862c7e8e725a1274c6f1735b9dc2387810c72b7469603cc9e8020af9fb03b037",
+        "a9e0ee3f5980c871cee5c51191c427a7b836137882195f09c337a0b1eed1c56a",
+        "b02645d01ebfb8567098a33471d2e2d4f69758c1ca368d3264436e6598b567a3",
+        "cba321672bb186b75f8255c14da107789b30d57034b674caa0f545ce8fb0741e"
+      ],
+      "mfi_versions": {
+        "0301": 1,
+        "0400": 26,
+        "0500": 91
+      }
+    },
+    {
+      "scratchpad": "Chapter4.sp",
+      "sha256": "8dc6aea256664c34d95ce9165109b55345066abeede17703794704ebdd36ffe5",
+      "readable_sound_bank": true,
+      "bank_slot_counts": [
+        42,
+        4,
+        137
+      ],
+      "nonempty": 115,
+      "same_slot_exact": 105,
+      "exact_any_slot": 106,
+      "missing_unique_hashes": [
+        "139a8faf72e948d604ec16405c23704aafb93fcf8b99bc944b8260b2ad907b54",
+        "1a901ac6637bd6e56ccdce165a0817f0ba79877d0a5cb7f79eade5361ab03978",
+        "4194f7361de1149fe8916aca260f4e29f132b52ac5e0a1b164f985548f5c61a4",
+        "68852b81ca0d46be5798385515e2b095e79bf607c6f0213845f2ad77ea1195b0",
+        "a9e0ee3f5980c871cee5c51191c427a7b836137882195f09c337a0b1eed1c56a",
+        "b02645d01ebfb8567098a33471d2e2d4f69758c1ca368d3264436e6598b567a3",
+        "cba321672bb186b75f8255c14da107789b30d57034b674caa0f545ce8fb0741e",
+        "dc827088fbd12fa5d47be6a1a1fd4052b61bdc6af797cea2b5d3404baa8bed1c"
+      ],
+      "mfi_versions": {
+        "0301": 1,
+        "0400": 23,
+        "0500": 91
+      }
+    },
+    {
+      "scratchpad": "Chapter5.sp",
+      "sha256": "ea0d562853d2856b0884d93cb52b568d39a327195296549df66bbcf674845f2a",
+      "readable_sound_bank": true,
+      "bank_slot_counts": [
+        41,
+        4,
+        137
+      ],
+      "nonempty": 118,
+      "same_slot_exact": 107,
+      "exact_any_slot": 107,
+      "missing_unique_hashes": [
+        "1a901ac6637bd6e56ccdce165a0817f0ba79877d0a5cb7f79eade5361ab03978",
+        "299a27d65dc5070eb82c7977c4108e09cc9d173c4c1cca071498d03cb6779980",
+        "4194f7361de1149fe8916aca260f4e29f132b52ac5e0a1b164f985548f5c61a4",
+        "68852b81ca0d46be5798385515e2b095e79bf607c6f0213845f2ad77ea1195b0",
+        "7b31263cbe1d4e5ed9aeee2410e050b90305361b54dc6b2e7193dda535208c81",
+        "862c7e8e725a1274c6f1735b9dc2387810c72b7469603cc9e8020af9fb03b037",
+        "8fca24e3008dea096a1caf913a52ffd32057f64bc109777d6845308ce1811f41",
+        "a9e0ee3f5980c871cee5c51191c427a7b836137882195f09c337a0b1eed1c56a",
+        "b02645d01ebfb8567098a33471d2e2d4f69758c1ca368d3264436e6598b567a3",
+        "cba321672bb186b75f8255c14da107789b30d57034b674caa0f545ce8fb0741e",
+        "dc827088fbd12fa5d47be6a1a1fd4052b61bdc6af797cea2b5d3404baa8bed1c"
+      ],
+      "mfi_versions": {
+        "0301": 1,
+        "0400": 27,
+        "0500": 90
+      }
+    },
+    {
+      "scratchpad": "ChapterGladiatorHall.sp",
+      "sha256": "1fd285436ff7ff2006e14d580e3fba42234bb59a7a50653cc903eb3d6e134351",
+      "readable_sound_bank": true,
+      "bank_slot_counts": [
+        43,
+        4,
+        137
+      ],
+      "nonempty": 114,
+      "same_slot_exact": 101,
+      "exact_any_slot": 101,
+      "missing_unique_hashes": [
+        "11fcde42564b249f06f4f5016b43027870f08945bacbcf9830afba160d61c4e2",
+        "178a7e129f2dc0356fa9a84f23a60b959535bfe2f9d7f1f7993f22c785b32bac",
+        "17c9f2a7ddf697759b98f04fd9b9c92d03ae93be8d85a9c14616b858e913fd22",
+        "299a27d65dc5070eb82c7977c4108e09cc9d173c4c1cca071498d03cb6779980",
+        "412e4ab4bfe0526d75e814272e058c050bae761efeb12e6e31cb3ea9435a2c9c",
+        "4194f7361de1149fe8916aca260f4e29f132b52ac5e0a1b164f985548f5c61a4",
+        "68852b81ca0d46be5798385515e2b095e79bf607c6f0213845f2ad77ea1195b0",
+        "8f62d82d696a2ed035d45d1dd8ff6c83889c264071029fad0a2fb192e0e8b4a7",
+        "8fca24e3008dea096a1caf913a52ffd32057f64bc109777d6845308ce1811f41",
+        "a9e0ee3f5980c871cee5c51191c427a7b836137882195f09c337a0b1eed1c56a",
+        "b02645d01ebfb8567098a33471d2e2d4f69758c1ca368d3264436e6598b567a3",
+        "c74e80c524420c8984fdd3eeb987b701065b7908d3564666a09a5ff5e7cb1173",
+        "cba321672bb186b75f8255c14da107789b30d57034b674caa0f545ce8fb0741e"
+      ],
+      "mfi_versions": {
+        "0301": 1,
+        "0400": 23,
+        "0500": 90
+      }
+    },
+    {
+      "scratchpad": "ChapterOnline.sp",
+      "sha256": "e4f66a7e15cfc9abcd1a2178285af323b8316ad18ba1c3741a75e981a88261c1",
+      "readable_sound_bank": false
+    }
+  ],
+  "mobile_unique_mfi": 132,
+  "android_unique_mfi": 111,
+  "known_mobile_unique_present": 111,
+  "known_mobile_unique_missing": 21,
+  "known_mobile_event_streams_missing": 21,
+  "known_mobile_nontext_variants_missing": 21,
+  "covers_known_recovered_mobile_set": false,
+  "complete_original_mobile_audio_set": false,
+  "completeness_limit": "Unrecovered episodes and damaged Online bank prevent exhaustive original-set proof",
+  "android_restoration_enabled": false,
+  "native_melody_layout_checks": 1020,
+  "native_probe_sha256": "544749066e95f10c6a8eff04f56fc56fe94924dc88fa6b9c7412c75f368224a3",
+  "inputs_unchanged": true
+}

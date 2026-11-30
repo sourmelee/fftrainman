@@ -26,6 +26,8 @@ All SHARED-VERIFIED coverage remains zero.
 The native container inspector has M-ASSET evidence against the supplied recovery
 set; [IMPORTER.md](IMPORTER.md) records format checks, comparisons and limitations.
 Resource readability does not promote game behavior to M-VERIFIED.
+Native sound-bank/MFi structure checks and Android audio coverage also have M-ASSET
+evidence; [AUDIO.md](AUDIO.md) records the incomplete Android set and playback limits.
 The original JVM smoke and FFOracle RNG checks in MOBILE_INVENTORY.md establish
 reference readiness only; no native FFTrainman routine was compared or promoted.
 
