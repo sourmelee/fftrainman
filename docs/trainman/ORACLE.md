@@ -31,3 +31,13 @@ strong evidence for routines but not automatic proof of authentic audio or timin
 JSON observations, not a live adapter. Its format is FFTrainman-owned, not the oracle's
 wire protocol. Both sides must carry identical context and case IDs; empty captures
 are rejected. Passing synthetic comparison tests proves the comparator only.
+
+## First live native adapter
+
+`tools/trainman/verify_mobile_rng.py` now compares the native C++ RNG probe directly
+with the supplied original game's Rand method, using the pinned FFOracle client.
+It compares return values and cumulative draw counts after every call. It does not
+use FFOracle's Python RNG model as the expected result. The contract-specific probe
+uses integer case lines and JSON results, rather than pretending to implement the
+broader normalized state/frame schema. See [RNG_VERIFICATION.md](RNG_VERIFICATION.md)
+for evidence, limits and reproduction.

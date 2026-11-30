@@ -21,3 +21,7 @@ No Mobile importer, playable chapter, native MFi playback or live oracle adapter
 claimed. Supplied local retail materials were inventoried and exercised through
 the original JVM oracle; see [results and gaps](docs/trainman/MOBILE_INVENTORY.md).
 Retail files and captured screens stay local and must never be committed.
+
+The first native Mobile contract, [seeded RNG](docs/trainman/RNG_VERIFICATION.md),
+has been compared directly with original bytecode. This narrow result does not
+establish gameplay parity, handset timing or the rest of Java's Random API.

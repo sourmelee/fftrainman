@@ -19,7 +19,10 @@ No blanket promotion of inherited code or neighboring routines is permitted.
 
 All inherited implementation and fixtures default to A-FALLBACK for Mobile purposes.
 New foundation infrastructure is UNKNOWN as evidence of game behavior.
-All current FFTrainman M-VERIFIED and SHARED-VERIFIED coverage is zero.
+The native `doja/rng/rand-v1` routine has M-VERIFIED evidence within the precise
+seeded JVM scope described in [RNG_VERIFICATION.md](RNG_VERIFICATION.md). This
+classification does not extend to other RNG APIs, callers or any gameplay subsystem.
+All SHARED-VERIFIED coverage remains zero.
 The original JVM smoke and FFOracle RNG checks in MOBILE_INVENTORY.md establish
 reference readiness only; no native FFTrainman routine was compared or promoted.
 

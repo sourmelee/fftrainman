@@ -52,3 +52,11 @@ see MOBILE_INVENTORY.md for original JVM smoke results and remaining recovery ga
 
 Inherited targets were deliberately excluded from the default foundation build;
 their large Android regression suite was not run and proves no Mobile behavior.
+
+## First native Mobile contract
+
+The C++ DoJa RNG routine now has direct original-bytecode comparison evidence:
+100 sequences, 4,470 calls, zero return-value or draw-count differences. The narrow
+seeded JVM scope and limitations are recorded in RNG_VERIFICATION.md. Subsequent
+foundation validation passes 2/2 CTest contracts and 6/6 Python adapter tests.
+No native chapter, original title renderer, importer or acoustic fidelity is claimed.

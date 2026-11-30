@@ -12,6 +12,11 @@ Optional synthetic SDL2 probe: configure with `-DTRAINMAN_WITH_SDL2=ON` and
 `-DSDL2_DIR=<SDL2 CMake config directory>`, then run `fftrainman_sdl`.
 It displays only a generated solid frame; no game data is loaded.
 
+The default build also produces `trainman_rng_probe`, used by the optional live
+original-bytecode check in [RNG_VERIFICATION.md](RNG_VERIFICATION.md). Standard CTest
+and Python tests require no game files. Live oracle comparisons require the local
+user-supplied Mobile files and are intentionally invoked separately.
+
 The default build never inspects adjacent Mobile/Android directories.
 `TRAINMAN_BUILD_INHERITED=ON` exposes historical Android reference targets for
 selective research. Their names, reports, tests and version strings retain the

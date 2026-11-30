@@ -4,8 +4,8 @@
 | --- | --- | --- |
 | M0 | Private independent repository, exact reviewed ancestry, v0.0.1 | Complete; private main and exact pinned parent verified |
 | M1 | Hash inventory of user-supplied Mobile builds and recovery gaps | Initial supplied set inventoried; completeness/latest builds unresolved |
-| M2 | Pinned external FFOracle DoJa contract adapter | Read-only JVM smoke runner works; native differential adapter pending |
-| M3 | Mobile/Android divergence register with test evidence | Pending |
+| M2 | Pinned external FFOracle DoJa contract adapter | Native RNG adapter and JVM smoke runner work; broader contracts pending |
+| M3 | Mobile/Android divergence register with test evidence | First documented RNG delta; remaining subsystems pending |
 | M4 | Portable SDL2 runtime and explicit memory budgets | Initial interfaces and synthetic probe |
 | M5 | Safe local JAR/JAM/SP importer and launcher | Interface only |
 | M6 | Original title and chapter selection | Original JVM title references captured locally; native implementation pending |
