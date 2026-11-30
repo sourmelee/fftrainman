@@ -17,6 +17,16 @@ original-bytecode check in [RNG_VERIFICATION.md](RNG_VERIFICATION.md). Standard 
 and Python tests require no game files. Live oracle comparisons require the local
 user-supplied Mobile files and are intentionally invoked separately.
 
+The build produces a native local container inspector and `trainman_import_probe`.
+See [IMPORTER.md](IMPORTER.md). If CMake finds Python 3, CTest also runs the generated
+asset-free archive/importer tests. To include those tests in a manual unittest run:
+
+```powershell
+$env:TRAINMAN_IMPORT_PROBE = (Resolve-Path build/foundation/Release/trainman_import_probe.exe).Path
+$env:TRAINMAN_APP = (Resolve-Path build/foundation/Release/fftrainman.exe).Path
+python -B -m unittest discover -s tools/trainman -p test_*.py
+```
+
 The default build never inspects adjacent Mobile/Android directories.
 `TRAINMAN_BUILD_INHERITED=ON` exposes historical Android reference targets for
 selective research. Their names, reports, tests and version strings retain the

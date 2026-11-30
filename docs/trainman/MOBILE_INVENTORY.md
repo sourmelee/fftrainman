@@ -67,3 +67,7 @@ Zero exit confirms liveness and RNG agreement only; inspect screens for initiali
 
 Next: native differential adapter, explicit per-contract evidence, resource importer
 validation, episode coverage mapping, and independent DoJa emulator/handset validation.
+
+Subsequent native work established the seeded RNG adapter and a bounded container
+reader. [IMPORTER.md](IMPORTER.md) records the six-dump resource comparison and
+independent native rejection of the damaged Online sound archive.

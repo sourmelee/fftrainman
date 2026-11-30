@@ -57,7 +57,7 @@ struct MobileImportRequest {
 struct ImportResult {
     bool supported = false;
     Provenance provenance;
-    std::string diagnostic = "Mobile importer pending inventory; no game data loaded";
+    std::string diagnostic = "no_import_performed";
 };
 class MobileImporter {
 public:

@@ -7,7 +7,7 @@
 | M2 | Pinned external FFOracle DoJa contract adapter | Native RNG adapter and JVM smoke runner work; broader contracts pending |
 | M3 | Mobile/Android divergence register with test evidence | First documented RNG delta; remaining subsystems pending |
 | M4 | Portable SDL2 runtime and explicit memory budgets | Initial interfaces and synthetic probe |
-| M5 | Safe local JAR/JAM/SP importer and launcher | Interface only |
+| M5 | Safe local JAR/JAM/SP importer and launcher | Bounded native container reader and inspection command; conversion and launcher pending |
 | M6 | Original title and chapter selection | Original JVM title references captured locally; native implementation pending |
 | M7 | Original field exploration and dialogue | Pending |
 | M8 | Original battle behavior with differential regressions | Pending |

@@ -1,0 +1,70 @@
+{
+  "contract": "doja/import/container-v1",
+  "evidence": "M-ASSET",
+  "oracle_revision": "b913dbefd22cb44987d5195b772adb431a9007ab",
+  "inputs": {
+    "Final_Fantasy_Legends.jar": "83bca60ee71ab558e5b700f1abf6971b2e2bd87675ac911bf31e40410a811eb7",
+    "Final_Fantasy_Legends.jam": "80f2c8b51c3167e573d1c464902a28193363378f40762c7fdf5ee19504cd77d8",
+    "Scratchpads/Chapter1.sp": "147e1b14ec10355b8162ead14d78e732742ec841fe58077503236a38afbf73e0",
+    "Scratchpads/Chapter3.sp": "1b78a67543ff365e810a05438de3fdd136790be8202a0c693a85e4aee4169123",
+    "Scratchpads/Chapter4.sp": "8dc6aea256664c34d95ce9165109b55345066abeede17703794704ebdd36ffe5",
+    "Scratchpads/Chapter5.sp": "ea0d562853d2856b0884d93cb52b568d39a327195296549df66bbcf674845f2a",
+    "Scratchpads/ChapterGladiatorHall.sp": "1fd285436ff7ff2006e14d580e3fba42234bb59a7a50653cc903eb3d6e134351",
+    "Scratchpads/ChapterOnline.sp": "e4f66a7e15cfc9abcd1a2178285af323b8316ad18ba1c3741a75e981a88261c1"
+  },
+  "native_probe_sha256": "54bb0680e3a2287908555191783605b83104367165ba370a005f82a5483ac6b8",
+  "jar_entries_checked": 30,
+  "classes": 21,
+  "scratchpads": [
+    {
+      "scratchpad": "Chapter1.sp",
+      "entries": 29,
+      "valid_resources": 29,
+      "invalid_resources": [],
+      "raw_padding_exclusions": 1
+    },
+    {
+      "scratchpad": "Chapter3.sp",
+      "entries": 29,
+      "valid_resources": 29,
+      "invalid_resources": [],
+      "raw_padding_exclusions": 1
+    },
+    {
+      "scratchpad": "Chapter4.sp",
+      "entries": 29,
+      "valid_resources": 29,
+      "invalid_resources": [],
+      "raw_padding_exclusions": 1
+    },
+    {
+      "scratchpad": "Chapter5.sp",
+      "entries": 29,
+      "valid_resources": 29,
+      "invalid_resources": [],
+      "raw_padding_exclusions": 1
+    },
+    {
+      "scratchpad": "ChapterGladiatorHall.sp",
+      "entries": 25,
+      "valid_resources": 25,
+      "invalid_resources": [],
+      "raw_padding_exclusions": 1
+    },
+    {
+      "scratchpad": "ChapterOnline.sp",
+      "entries": 29,
+      "valid_resources": 28,
+      "invalid_resources": [
+        "snd.dat"
+      ],
+      "raw_padding_exclusions": 1
+    }
+  ],
+  "valid_resource_checksums_compared": 169,
+  "mismatches": [],
+  "inputs_unchanged": true,
+  "comparison": "name, declared/decoded lengths and CRC32; not byte-for-byte proof",
+  "original_execution": false,
+  "resource_upconversion": false
+}

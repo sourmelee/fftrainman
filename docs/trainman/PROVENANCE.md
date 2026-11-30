@@ -23,6 +23,9 @@ The native `doja/rng/rand-v1` routine has M-VERIFIED evidence within the precise
 seeded JVM scope described in [RNG_VERIFICATION.md](RNG_VERIFICATION.md). This
 classification does not extend to other RNG APIs, callers or any gameplay subsystem.
 All SHARED-VERIFIED coverage remains zero.
+The native container inspector has M-ASSET evidence against the supplied recovery
+set; [IMPORTER.md](IMPORTER.md) records format checks, comparisons and limitations.
+Resource readability does not promote game behavior to M-VERIFIED.
 The original JVM smoke and FFOracle RNG checks in MOBILE_INVENTORY.md establish
 reference readiness only; no native FFTrainman routine was compared or promoted.
 

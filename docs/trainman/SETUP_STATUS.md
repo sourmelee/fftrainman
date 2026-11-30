@@ -59,4 +59,13 @@ The C++ DoJa RNG routine now has direct original-bytecode comparison evidence:
 100 sequences, 4,470 calls, zero return-value or draw-count differences. The narrow
 seeded JVM scope and limitations are recorded in RNG_VERIFICATION.md. Subsequent
 foundation validation passes 2/2 CTest contracts and 6/6 Python adapter tests.
-No native chapter, original title renderer, importer or acoustic fidelity is claimed.
+No native chapter, original title renderer or acoustic fidelity is claimed.
+
+## Native container inspection
+
+The application now accepts an explicit local JAR/JAM/SP-directory inspection request.
+The bounded C++17 reader validates 30 JAR entries, 21 class headers and 169 readable
+scratchpad resources against the pinned research/parser references. The Online sound
+archive is isolated as damaged, with no raw fallback or automatic repair. See
+IMPORTER.md for input limits, aggregate evidence and reproducible commands.
+All game content stays local; resource decoding and launcher integration remain pending.

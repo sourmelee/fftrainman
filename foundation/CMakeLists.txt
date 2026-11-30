@@ -20,3 +20,15 @@ target_link_libraries(trainman_rng_probe PRIVATE trainman_foundation)
 add_executable(trainman_mobile_rng_tests tests/mobile_rng_tests.cpp)
 target_link_libraries(trainman_mobile_rng_tests PRIVATE trainman_foundation)
 add_test(NAME trainman_mobile_rng_contracts COMMAND trainman_mobile_rng_tests)
+add_library(trainman_mobile_import src/mobile_import.cpp src/mobile_inflate.cpp)
+target_link_libraries(trainman_mobile_import PUBLIC trainman_foundation)
+add_executable(trainman_import_probe src/import_probe.cpp)
+target_link_libraries(trainman_import_probe PRIVATE trainman_mobile_import)
+target_link_libraries(fftrainman PRIVATE trainman_mobile_import)
+find_package(Python3 3.8 COMPONENTS Interpreter QUIET)
+if(Python3_Interpreter_FOUND)
+  add_test(NAME trainman_mobile_import_contracts COMMAND ${CMAKE_COMMAND} -E env
+    "TRAINMAN_IMPORT_PROBE=$<TARGET_FILE:trainman_import_probe>"
+    "TRAINMAN_APP=$<TARGET_FILE:fftrainman>"
+    ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/../tools/trainman/test_import_containers.py)
+endif()

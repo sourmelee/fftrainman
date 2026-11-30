@@ -23,8 +23,9 @@ Users supply their own files locally; Mobile inventory is deferred until supplie
 
 Portable C++17, compact components, constrained-hardware budgets, desktop correctness
 first. Windows first, SDL2 behind a hardware-independent presentation interface.
-The foundation exposes a renderer, budget and importer boundary; importer execution
-and engine integration are pending. Console selection remains deferred.
+The foundation exposes a renderer and budget boundary, plus a bounded native
+container reader. Resource conversion and gameplay integration are pending.
+Console selection remains deferred.
 
 Default presentation preserves original Mobile resolution, layout and proportions.
 240x320 is the current oracle reference, to be checked per recovered chapter/build.
@@ -44,6 +45,7 @@ fallbacks. Audio request parity does not establish acoustic fidelity.
 
 ## Honest current status
 
-No Mobile gameplay, title screen, chapter reconstruction, importer, MFi decoder or
-live original-game differential adapter is implemented by this foundation.
+No Mobile gameplay, native title screen, chapter reconstruction or MFi decoder is
+implemented. The first narrow original-game differential adapter verifies seeded
+RNG; the container reader is validated separately against recovered files.
 No claim of handset/emulator parity is made. Historical reports describe FFSeraph.
