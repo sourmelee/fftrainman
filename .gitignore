@@ -8,6 +8,7 @@ __pycache__/
 /local/
 /private-data/
 /oracle-output/
+/reports/
 *.jar
 *.jam
 *.sp
