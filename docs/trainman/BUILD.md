@@ -1,0 +1,19 @@
+# Foundation build
+
+```powershell
+cmake -S . -B build
+cmake --build build --config Release
+ctest --test-dir build -C Release --output-on-failure
+.\build\foundation\Release\fftrainman.exe
+python -m unittest discover -s tools/trainman -p test_*.py
+```
+
+Optional synthetic SDL2 probe: configure with `-DTRAINMAN_WITH_SDL2=ON` and
+`-DSDL2_DIR=<SDL2 CMake config directory>`, then run `fftrainman_sdl`.
+It displays only a generated solid frame; no game data is loaded.
+
+The default build never inspects adjacent Mobile/Android directories.
+`TRAINMAN_BUILD_INHERITED=ON` exposes historical Android reference targets for
+selective research. Their names, reports, tests and version strings retain the
+FFSeraph identity. Historical launchers and build scripts also remain reference
+tools and do not build the new foundation by default.

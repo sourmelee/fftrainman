@@ -3,3 +3,12 @@ Run FFSeraph.cmd
 /build*/
 /launcher-data/
 __pycache__/
+
+# Local FFTrainman inputs and outputs
+/local/
+/private-data/
+/oracle-output/
+*.jar
+*.jam
+*.sp
+*.class

@@ -1,0 +1,11 @@
+# FFTrainman development rules
+
+Work only in FFTrainman. FFSeraph and FFOracle are read-only sources unless the user separately authorizes edits.
+Preserve the agreed pinned ancestry; never mirror-push, force-push, import tags, or add source branches.
+Never commit game JAR/JAM/SP files, decompiled game source, extracted assets, saves, or retail trace dumps.
+Inherited source behavior is provisional A-FALLBACK; Android tests cannot establish Mobile verification.
+Record edition, source revision, contract, inputs, outputs, RNG consumption, timing and limitations for evidence.
+Do not mark M-VERIFIED without actual original Mobile execution and recorded harness limitations.
+Use portable C++17 and a hardware-independent renderer, SDL2 on Windows first.
+Keep Android restoration opt-in. Japanese and original episodic behavior are defaults.
+Build and run synthetic contracts before committing foundation changes. Do not run inherited launchers or import scripts without reviewing their external effects.
