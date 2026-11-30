@@ -1,0 +1,78 @@
+{
+  "schema": 1,
+  "files": [
+    {
+      "path": "Final_Fantasy_Legends.jam",
+      "bytes": 351,
+      "sha256": "80f2c8b51c3167e573d1c464902a28193363378f40762c7fdf5ee19504cd77d8",
+      "descriptor": {
+        "AppVer": "1.7.0",
+        "AppSize": "223475",
+        "AppParam": "008 0",
+        "DrawArea": "240x320",
+        "AppClass": "FFL",
+        "SPsize": "800000",
+        "LastModified": "Mon, 08 Aug 2011 17:00:59"
+      }
+    },
+    {
+      "path": "Final_Fantasy_Legends.jar",
+      "bytes": 223475,
+      "sha256": "83bca60ee71ab558e5b700f1abf6971b2e2bd87675ac911bf31e40410a811eb7",
+      "zip_crc_error": null,
+      "class_count": 21,
+      "class_versions": [
+        46
+      ]
+    },
+    {
+      "path": "Scratchpads/Chapter1.sp",
+      "bytes": 800064,
+      "sha256": "147e1b14ec10355b8162ead14d78e732742ec841fe58077503236a38afbf73e0",
+      "body_bytes": 800000,
+      "app_data_version": 6,
+      "sync_flag": 1
+    },
+    {
+      "path": "Scratchpads/Chapter3.sp",
+      "bytes": 800064,
+      "sha256": "1b78a67543ff365e810a05438de3fdd136790be8202a0c693a85e4aee4169123",
+      "body_bytes": 800000,
+      "app_data_version": 8,
+      "sync_flag": 1
+    },
+    {
+      "path": "Scratchpads/Chapter4.sp",
+      "bytes": 800064,
+      "sha256": "8dc6aea256664c34d95ce9165109b55345066abeede17703794704ebdd36ffe5",
+      "body_bytes": 800000,
+      "app_data_version": 8,
+      "sync_flag": 1
+    },
+    {
+      "path": "Scratchpads/Chapter5.sp",
+      "bytes": 800064,
+      "sha256": "ea0d562853d2856b0884d93cb52b568d39a327195296549df66bbcf674845f2a",
+      "body_bytes": 800000,
+      "app_data_version": 8,
+      "sync_flag": 1
+    },
+    {
+      "path": "Scratchpads/ChapterGladiatorHall.sp",
+      "bytes": 800064,
+      "sha256": "1fd285436ff7ff2006e14d580e3fba42234bb59a7a50653cc903eb3d6e134351",
+      "body_bytes": 800000,
+      "app_data_version": 8,
+      "sync_flag": 1
+    },
+    {
+      "path": "Scratchpads/ChapterOnline.sp",
+      "bytes": 800064,
+      "sha256": "e4f66a7e15cfc9abcd1a2178285af323b8316ad18ba1c3741a75e981a88261c1",
+      "body_bytes": 800000,
+      "app_data_version": 6,
+      "sync_flag": 0
+    }
+  ],
+  "authority": "user-supplied recovery; latest release not established"
+}

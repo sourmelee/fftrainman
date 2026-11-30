@@ -18,4 +18,6 @@ and [original JVM oracle design](docs/trainman/ORACLE.md).
 The [baseline README](docs/FFSERAPH_BASELINE_README.md) describes FFSeraph only.
 Historical launchers, reports and Android tests are provisional reference material.
 No Mobile importer, playable chapter, native MFi playback or live oracle adapter is
-claimed. Local retail materials will be provided later and must never be committed.
+claimed. Supplied local retail materials were inventoried and exercised through
+the original JVM oracle; see [results and gaps](docs/trainman/MOBILE_INVENTORY.md).
+Retail files and captured screens stay local and must never be committed.

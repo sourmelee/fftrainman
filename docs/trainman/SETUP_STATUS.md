@@ -35,8 +35,8 @@ No additional game imagery or retail payloads may be committed.
 
 Post-import checks confirmed private visibility, independent repository status
 (`fork: false`), admin/push access, exactly one branch (`main`) and no tags.
-M0 is complete. Further original-game verification awaits the deferred Mobile files;
-asset-free infrastructure development can proceed without them.
+M0 is complete. The user subsequently supplied the existing Mobile directory;
+see MOBILE_INVENTORY.md for original JVM smoke results and remaining recovery gaps.
 
 ## Validation
 
@@ -46,8 +46,9 @@ asset-free infrastructure development can proceed without them.
   invalid/empty/duplicate/context mismatch rejection).
 - Git whitespace check: passed.
 - SDL2 probe: source prepared; optional dependency/build not verified.
-- Mobile imports, original JVM execution, emulator/handset comparisons and native MFi
-  playback: not run. Mobile files are deferred as instructed.
+- Original JVM execution: subsequently run using supplied files; five local title
+  screens confirmed and the Online initialization error documented in MOBILE_INVENTORY.md.
+- Native Mobile imports, emulator/handset comparisons and native MFi playback: not run.
 
 Inherited targets were deliberately excluded from the default foundation build;
 their large Android regression suite was not run and proves no Mobile behavior.

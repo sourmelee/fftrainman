@@ -20,6 +20,8 @@ No blanket promotion of inherited code or neighboring routines is permitted.
 All inherited implementation and fixtures default to A-FALLBACK for Mobile purposes.
 New foundation infrastructure is UNKNOWN as evidence of game behavior.
 All current FFTrainman M-VERIFIED and SHARED-VERIFIED coverage is zero.
+The original JVM smoke and FFOracle RNG checks in MOBILE_INVENTORY.md establish
+reference readiness only; no native FFTrainman routine was compared or promoted.
 
 Keep raw inputs, screenshots, decompiles, game strings, tables and trace dumps local.
 Review even synthetic fixtures for accidentally copied content. Metadata and hashes
