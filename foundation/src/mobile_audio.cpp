@@ -40,6 +40,11 @@ MfiLayout read_mfi_layout(const Bytes& bytes) {
             need(result.version == 0x30333031 || result.version == 0x30343030
                 || result.version == 0x30353030, "mfi_version_unsupported");
             version = true;
+        } else if (tag == 0x6e6f7465 || tag == 0x65787374) {
+            need(length == 2, "mfi_event_header_length");
+            const auto value = static_cast<std::uint16_t>(be(bytes, at + 6, 2));
+            if (tag == 0x6e6f7465) result.note_extra_bytes = value;
+            else result.extended_body_bytes = value;
         }
         at += 6 + length;
     }

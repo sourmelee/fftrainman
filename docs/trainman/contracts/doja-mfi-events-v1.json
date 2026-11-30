@@ -1,0 +1,60 @@
+{
+  "contract": "doja/audio/mfi-event-framing-v1",
+  "evidence": "M-ASSET",
+  "asset_parser_revision": "b913dbefd22cb44987d5195b772adb431a9007ab",
+  "input_scratchpads": {
+    "Chapter1.sp": "147e1b14ec10355b8162ead14d78e732742ec841fe58077503236a38afbf73e0",
+    "Chapter3.sp": "1b78a67543ff365e810a05438de3fdd136790be8202a0c693a85e4aee4169123",
+    "Chapter4.sp": "8dc6aea256664c34d95ce9165109b55345066abeede17703794704ebdd36ffe5",
+    "Chapter5.sp": "ea0d562853d2856b0884d93cb52b568d39a327195296549df66bbcf674845f2a",
+    "ChapterGladiatorHall.sp": "1fd285436ff7ff2006e14d580e3fba42234bb59a7a50653cc903eb3d6e134351",
+    "ChapterOnline.sp": "e4f66a7e15cfc9abcd1a2178285af323b8316ad18ba1c3741a75e981a88261c1"
+  },
+  "reference_repository": "https://github.com/Magstic/MLD_Player",
+  "reference_commit": "d6073f9dea260f1772d2cb36b0807418d7db6898",
+  "reference_source_manifest_sha256": "6beb2fe1e09763c1036426b23b45cd06efe17fc7e70a8c85d395fcc784bd8c41",
+  "native_probe_sha256": "c14f4f996d2d2a98388d4f2e3d910f26ea64e23b222616c7428e852a46d56cec",
+  "unique_mfi": 132,
+  "corpus_hash_schedule_sha256": "48a34437cf3221a4557fa897cb031ea2891c4e0a321ff89bff13b784e2ac17d5",
+  "tracks": 528,
+  "events": 61914,
+  "event_kind_counts": {
+    "0": 50960,
+    "1": 10802,
+    "4": 152
+  },
+  "system_command_counts": {
+    "b0": 126,
+    "ba": 1,
+    "c3": 306,
+    "d0": 94,
+    "dc": 193,
+    "dd": 82,
+    "df": 528,
+    "e0": 671,
+    "e1": 671,
+    "e2": 3209,
+    "e3": 1134,
+    "e4": 1619,
+    "e7": 88,
+    "e8": 462,
+    "e9": 1500,
+    "ea": 118
+  },
+  "loop_operation_counts": {
+    "0": 41,
+    "1": 41
+  },
+  "trailing_bytes_after_terminal_command": 0,
+  "maximum_first_pass_raw_tick": 11136,
+  "mismatching_melodies": [],
+  "skipped_unreadable_banks": [
+    "ChapterOnline.sp"
+  ],
+  "inputs_unchanged": true,
+  "comparison": "every event's delta, raw tick, kind, fields, opaque-body length/CRC and track boundaries",
+  "original_soundlib_executed": false,
+  "loop_execution": false,
+  "synthesis": false,
+  "android_audio_enabled": false
+}

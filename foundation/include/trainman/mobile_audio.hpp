@@ -7,7 +7,8 @@ struct MfiLayout {
     std::uint8_t major = 0, minor = 0;
     std::uint32_t version = 0;
     std::size_t header_chunks = 0;
-    // Track spans are relative to the original melody; no event decoding yet.
+    std::uint16_t note_extra_bytes = 0, extended_body_bytes = 0;
+    // Track spans are relative to the original melody.
     std::vector<std::pair<std::size_t, std::size_t>> tracks;
 };
 struct SoundSlot {

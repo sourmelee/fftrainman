@@ -28,6 +28,8 @@ set; [IMPORTER.md](IMPORTER.md) records format checks, comparisons and limitatio
 Resource readability does not promote game behavior to M-VERIFIED.
 Native sound-bank/MFi structure checks and Android audio coverage also have M-ASSET
 evidence; [AUDIO.md](AUDIO.md) records the incomplete Android set and playback limits.
+[MFI_EVENTS.md](MFI_EVENTS.md) records first-pass native event framing against a
+pinned independent parser. This remains M-ASSET, without original Soundlib execution.
 The original JVM smoke and FFOracle RNG checks in MOBILE_INVENTORY.md establish
 reference readiness only; no native FFTrainman routine was compared or promoted.
 

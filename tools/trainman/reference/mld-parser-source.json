@@ -1,0 +1,22 @@
+{
+  "repository": "https://github.com/Magstic/MLD_Player",
+  "commit": "d6073f9dea260f1772d2cb36b0807418d7db6898",
+  "license": "MIT",
+  "usage": "Test-only event-parser reference; no code vendored in runtime or original-sound fidelity claim",
+  "files": {
+    "src/mld/decode/DecodedTrack.java": "d0bd0314ecc1c329288308f33e0786160d455785a586db1d8e8216e2db537d74",
+    "src/mld/decode/MachineDependentEvent.java": "72b57b5739d4a2283f13feca93aafd1b0df3f9a394df8ba8e11c5b80eed26efe",
+    "src/mld/decode/MachineDescriptorMatcher.java": "573423cbe76be50aa48729436e825b5b1cddc62f29b805fc52d1e81eaed2d344",
+    "src/mld/decode/NoteEvent.java": "a6beb4ba316f1d72b9d26f01a5b11489aa79aa86b269ec11787f351718878fb7",
+    "src/mld/decode/ReservedEvent.java": "8d3020e4edf17563aa462765b59da918c6d425704d02b0d89c27c834188ea398",
+    "src/mld/decode/ResourceEvent.java": "01c397b8bb07d9d66e5dc36832d6d0b6968c8773469c420d991ac7caff105283",
+    "src/mld/decode/SystemEvent.java": "a0524c30792c404845d28cf90bac20113ceb51132359477f81504b990ae020cd",
+    "src/mld/decode/TrackDecoder.java": "8b2d9dc85d2ea6d3f7794dc39df346fd89a5fa8bfd51b073ee6384d512fa4876",
+    "src/mld/decode/TrackEvent.java": "93eefbb1578897c39b7196b32e040e8defa8f020398df201ad5c3b983585cfd1",
+    "src/mld/format/MldDocument.java": "038587cd204fbd5e6793f5d63f7cb9e0ff26c750c46a937a3a28801285d6bc92",
+    "src/mld/format/MldReader.java": "2fde74c998b7bbb518e1fbf771462c37cd265762641214e7e6bf18f38ab1338b",
+    "src/mld/format/TopLevelChunk.java": "e6b843a1617eeefc123bbdb9b43a16b13d6c08a04ac2b9acdaed62276a5d205d",
+    "src/mld/format/TrackChunk.java": "f2ab9d878a5b50343c6911db9ca63695a6cda00db5591c07ebb55dcdfdd7b351",
+    "LICENSE": "0aa26fa9ab3fdfd0e36d2ad108015420414e07ab86753d634588ddf530ab472c"
+  }
+}

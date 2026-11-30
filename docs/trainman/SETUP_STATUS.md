@@ -78,4 +78,14 @@ also absent by track-event-stream comparison. The user's completeness condition
 is not met, so no Android audio restoration is enabled. The native sound-bank and
 MFi layout reader passes 1,020 melody checks including duplicate sources, with
 empty-slot preservation; all four CTest groups and 25 Python tests pass. See AUDIO.md.
-Native MFi event decoding, sequencing, instruments and synthesis are still pending.
+Loop-aware sequencing, instruments and synthesis are still pending.
+
+## First-pass MFi event decoding
+
+Native event decoding now matches a pinned independent parser on 132 unique recovered
+MFi files, 528 tracks and 61,914 events. Notes, effective deltas, raw ticks, command
+fields, opaque-body checksums and consumed track lengths agree. This is M-ASSET
+evidence; the original DoJa Soundlib has not been executed. Loop commands and
+machine-dependent bodies are preserved, not executed. See MFI_EVENTS.md.
+All five CTest groups and 33 Python tests pass, including the new synthetic event
+framing, truncation, budget and large raw-tick cases.

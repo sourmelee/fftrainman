@@ -50,7 +50,8 @@ MIDI conversions, game titles or sound recordings were committed.
 It preserves every bank/slot, including empty placeholders, and validates bank
 tables, monotonic offsets, member lengths, headers and track-chunk boundaries.
 The reader is capped at 4 MiB per sound bank, 4,096 total slots, 128 header chunks
-per melody and 32 tracks. Track events are not decoded or interpreted.
+per melody and 32 tracks. [Event decoding](MFI_EVENTS.md) now reads first-pass raw
+timelines; device-specific effects and instrument synthesis remain unimplemented.
 
 The corpus contains MFi `0301`, `0400` and `0500` versions, all with major/minor 1/1
 and four `trac` chunks. This refines FFOracle's older broad description of the set
@@ -86,5 +87,6 @@ and sends only in-memory bank data to the native probe. Reports stay in ignored
 local storage until aggregate metadata is reviewed for committing.
 Synthetic CTest/Python tests require no game files.
 
-Native MFi event decoding, loop/timing behavior, instruments, synthesis and playback
-remain pending. A MIDI conversion is not a substitute for authentic handset audio.
+Native MFi first-pass event decoding is now available. Loop execution, elapsed-time
+mapping, instruments, synthesis and playback remain pending. A MIDI conversion is
+not a substitute for authentic handset audio.

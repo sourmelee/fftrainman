@@ -37,3 +37,8 @@ The audio foundation builds `trainman_audio_probe` for local bank/MFi inspection
 See [AUDIO.md](AUDIO.md). CTest runs its synthetic regression group when Python is
 available; manual unittest runs can include it by setting `TRAINMAN_AUDIO_PROBE` to
 the built probe's absolute path. No audio is played by the probe or regression tests.
+
+`trainman_mfi_event_probe` inspects event framing from binary stdin. Its synthetic
+tests run in CTest, or in manual unittest runs with `TRAINMAN_MFI_EVENT_PROBE` set.
+The optional independent Java-parser comparison is documented in
+[MFI_EVENTS.md](MFI_EVENTS.md) and is separate from the asset-free test suite.
