@@ -43,6 +43,14 @@ int main() {
         body[0]=129; reject([&]{field::parse_scene(bundle(body));}); body[0]=1;
         body[16]=16; reject([&]{field::parse_scene(bundle(body));}); body[16]=15;
         body[17]=255; reject([&]{field::parse_scene(bundle(body));}); body[17]=16;
-        body.push_back(0); reject([&]{field::parse_scene(bundle(body));});
+        body.push_back(0); reject([&]{field::parse_scene(bundle(body));}); body.pop_back();
+        word(body,0); word(body,0); // v2: no programs or messages
+        auto version2=[&] { auto b=bundle(body); b[7]='2'; return b; };
+        need(field::parse_scene(version2()).messages.empty());
+        body[body.size()-4]=129; reject([&]{field::parse_scene(version2());}); body[body.size()-4]=0;
+        body[body.size()-8]=1; reject([&]{field::parse_scene(version2());}); body[body.size()-8]=0;
+        body[body.size()-4]=1; word(body,0); word(body,7); word(body,1); surface(body,240,56);
+        need(field::parse_scene(version2()).messages[0].id==7);
+        body[body.size()-240*56*4-20]=2; reject([&]{field::parse_scene(version2());}); // invalid text bank
     } catch (const std::exception& error) { std::cerr << error.what() << '\n'; return 1; }
 }

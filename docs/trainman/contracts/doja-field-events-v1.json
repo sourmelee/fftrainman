@@ -1,0 +1,51 @@
+{
+  "contract": "doja/field/dispatcher-subset-v1",
+  "oracle_revision": "b913dbefd22cb44987d5195b772adb431a9007ab",
+  "inputs": {
+    "Final_Fantasy_Legends.jar": "83bca60ee71ab558e5b700f1abf6971b2e2bd87675ac911bf31e40410a811eb7",
+    "Scratchpads/Chapter3.sp": "1b78a67543ff365e810a05438de3fdd136790be8202a0c693a85e4aee4169123",
+    "Decompiled_Java_Classes/class_10.java": "9dabdc082ba0f649e00e9714cc69a74a4883e74acf33cf93e3ae75c6271a4148",
+    "Decompiled_Java_Classes/class_20.java": "f997c86d86cb405a80e1496a799a1b9c0970fb5e163a11f89a246fdfc2167d8e"
+  },
+  "evidence": "M-VERIFIED for compared routine state/frame fields and message bank/id selection only",
+  "native_probe_sha256": "238840f3a95abcbeae57ac40d51d3bf2e8f5b8f6a11492f2ad3f33751a15fa13",
+  "schedule_sha256": "393d7649bb6eec74cc509e68e8d98e89bfe238378678ac4f96cffa322413e725",
+  "cases": 488,
+  "opcodes": [
+    0,
+    4,
+    50,
+    61,
+    63,
+    87,
+    107
+  ],
+  "malformed_probe_inputs_rejected": 7,
+  "mismatches": [],
+  "save_point_text_matches_original_resolver": true,
+  "save_point_text_sha256": "573097360d9dd5af3937823c1694c4b98c8b8d3c255b00be7d60f8589d91ee0a",
+  "rng_draws_per_case": 0,
+  "inputs_unchanged": true,
+  "original_game_loop": false,
+  "scratchpad_patches": [],
+  "resource_upconversion": false,
+  "harness": "Pinned FFOracle DoJa stubs, reflection and counting Java RNG; no game loop",
+  "limitations": "Routine-level injected synthetic state; no original event scheduler, input activation, renderer, audio or handset timing comparison",
+  "date": "2026-12-01",
+  "local_scene": {
+    "map_id": 102,
+    "bundle_sha256": "a6d6148fa9e58d48c95f01fda3a8efe55c91870abbde2107c474367409f85d59",
+    "native_executable_sha256": "039ec5a25816bd707b4eec4be80da2b458ce8113250e7cfc16e388258464d896",
+    "recovered_message_bindings": 1,
+    "acknowledgment_then_flag_write": true,
+    "repeated_explanation_skipped": true,
+    "audio_played": false,
+    "original_event_activation_verified": false,
+    "layout_and_scheduler_verified": false
+  },
+  "validation": {
+    "ctest_groups_passed": 10,
+    "python_tests_passed": 43,
+    "manual_keyboard_session_confirmed": false
+  }
+}

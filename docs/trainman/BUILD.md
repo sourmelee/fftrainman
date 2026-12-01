@@ -14,6 +14,9 @@ solid frame. `fftrainman_field` runs an explicitly prepared local scene; see
 [FIELD_PROTOTYPE.md](FIELD_PROTOTYPE.md) for SDK preparation, controls and limits.
 With Python available, this configuration also runs the asset-free SDL integration
 tests. Their manual environment variable is `TRAINMAN_FIELD_APP`.
+The default build includes `trainman_field_event_probe` and synthetic event-runner
+contracts without needing SDL2. [FIELD_EVENTS.md](FIELD_EVENTS.md) documents the
+optional local original-JVM comparison and its narrow evidence scope.
 
 The default build also produces `trainman_rng_probe`, used by the optional live
 original-bytecode check in [RNG_VERIFICATION.md](RNG_VERIFICATION.md). Standard CTest

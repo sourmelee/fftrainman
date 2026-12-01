@@ -36,6 +36,10 @@ tests only; it is not promoted to original-audio verification.
 [FIELD_PROTOTYPE.md](FIELD_PROTOTYPE.md) records M-ASSET scene preparation and
 provisional collision/timing. Native exploration is not Mobile behavior verification;
 offline resource baking, selected avatar and custom inspection notices are explicit.
+[FIELD_EVENTS.md](FIELD_EVENTS.md) records narrow M-VERIFIED evidence for seven
+field dispatcher operations' compared state/request fields and message bank/string
+resolution. The event runner, activation, scheduler, SDL layout and silent sound
+request handling do not inherit that classification.
 The original JVM smoke and FFOracle RNG checks in MOBILE_INVENTORY.md establish
 reference readiness only; no native FFTrainman routine was compared or promoted.
 

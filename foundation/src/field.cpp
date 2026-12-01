@@ -37,9 +37,9 @@ private:
 };
 }
 Scene parse_scene(const doja::Bytes& bytes) {
-    constexpr char magic[] = "FTFIELD1";
+    constexpr char magic[] = "FTFIELD";
     if (bytes.size() < 12 || bytes.size() > 40 * 1024 * 1024 ||
-        !std::equal(magic, magic + 8, bytes.begin())) invalid();
+        !std::equal(magic, magic + 7, bytes.begin()) || (bytes[7]!='1' && bytes[7]!='2')) invalid();
     unsigned expected_crc = 0;
     for (unsigned i = 0; i < 4; ++i) expected_crc |= unsigned(bytes[8 + i]) << (8 * i);
     doja::Bytes body(bytes.begin() + 12, bytes.end());
@@ -67,6 +67,30 @@ Scene parse_scene(const doja::Bytes& bytes) {
             (object.x == scene.spawn_x && object.y == scene.spawn_y)) invalid();
         object.image = in.surface(32, 48);
         scene.objects.push_back(std::move(object));
+    }
+    if (bytes[7]=='2') {
+        if (in.word()!=scene.objects.size()) invalid();
+        for (auto& object : scene.objects) {
+            unsigned commands=in.word();
+            if (commands>1024) invalid();
+            for (unsigned i=0;i<commands;++i) {
+                const auto size=in.word();
+                if (!size || size>255) invalid();
+                object.program.push_back(in.bytes(size));
+            }
+        }
+        const unsigned messages=in.word();
+        if (messages>128) invalid();
+        for (unsigned i=0;i<messages;++i) {
+            Message message; const auto bank=in.word(), id=in.word();
+            const unsigned pages=in.word();
+            if (bank>1 || id>32767 || !pages || pages>32) invalid();
+            message.bank=int(bank); message.id=int(id);
+            for (const auto& previous : scene.messages)
+                if (previous.bank==message.bank && previous.id==message.id) invalid();
+            for (unsigned page=0;page<pages;++page) message.pages.push_back(in.surface(240,56));
+            scene.messages.push_back(std::move(message));
+        }
     }
     if (!in.done()) invalid();
     return scene;

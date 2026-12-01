@@ -2,10 +2,11 @@
 
 The first native walkable scene uses recovered Mobile forest map 102 from the
 supplied Chapter3 scratchpad. It offers animated four-direction movement, camera
-following, provisional blocked tiles, one blocking visible object, Japanese help,
-reset, fullscreen and a collision overlay. It is an exploration prototype, not a
-playable chapter. Map exits, event scripts, original dialogue, battles, inventory,
-menus, saves and audio are not implemented here.
+following, provisional blocked tiles, one blocking save point, Japanese help,
+reset, fullscreen and a collision overlay. Its first bounded event sequence now
+displays the recovered save-point explanation and tracks its flag for the session.
+It is an exploration prototype, not a playable chapter. Map exits, general events
+and dialogue, battles, inventory, menus, saves and audio remain pending.
 
 ## Play on the prepared Windows checkout
 
@@ -16,15 +17,15 @@ Python and FFOracle are not needed while playing the prepared scene.
 | Input | Action |
 | --- | --- |
 | Arrows / WASD | Walk or face a direction |
-| Enter / Z / Space | Inspect the tile ahead; dismiss a notice |
+| Enter / Z / Space | Inspect the tile ahead; advance/dismiss a message |
 | H | Toggle Japanese help |
 | C | Show provisional collision masks |
 | R | Reset the scene and position |
 | F11 | Toggle fullscreen |
 | Esc | Dismiss a notice, or close the prototype |
 
-The inspection notice is newly written prototype text. It explicitly says the
-object event is unimplemented; no original event reward or story dialogue runs.
+The save point's explanation comes from recovered Mobile field text. Unsupported
+events show newly written prototype text. Saving itself is not implemented.
 
 ## Reproduce from local source files
 
@@ -60,7 +61,7 @@ bundle. The root launcher and implementation contain no recovered game payloads.
 ## Evidence and limits
 
 - **M-ASSET:** map grid 27×32, 16-pixel tiles, map layers, character/object graphics,
-  default entry coordinates (12,16), and chip attributes come from Chapter3.sp,
+  default entry coordinates (12,16), field text and chip attributes come from Chapter3.sp,
   SHA-256 `1b78a67543ff365e810a05438de3fdd136790be8202a0c693a85e4aee4169123`.
   The local preparer records exact bundle identity in `local/field/manifest.json`.
 - **HYPOTHESIS:** collision checks both cardinal edge bits of layer-0 attributes
@@ -68,7 +69,7 @@ bundle. The root launcher and implementation contain no recovered game payloads.
   regions, vehicles and script state are not modeled. The avatar is selected
   member 4 for this demonstration, not a recovered canonical party/save state.
 - **ENHANCEMENT:** fixed 15 Hz controller, four ticks per tile, camera following,
-  help, inspection notices, reset and debug overlay are prototype choices. They
+  help, adjacent interaction, message layout/reset and debug overlay are prototype choices. They
   are not measurements of original handset movement or rendering behavior.
 - **UNKNOWN:** composition/animation fidelity against original execution. Pixels
   are baked offline with FFOracle/Pillow, not decoded from Mobile packs by C++.
@@ -76,18 +77,19 @@ bundle. The root launcher and implementation contain no recovered game payloads.
 - RNG consumption is zero. No audio device, Android resources, original JVM,
   network or source-directory access is required by the running prototype.
 
-This does not promote field behavior to M-VERIFIED or complete M7. Original JVM
-field input/frame comparisons remain required, followed by dialogue/event decoding,
+This does not promote the full field to M-VERIFIED or complete M7. The narrow
+dispatcher comparison is documented in [FIELD_EVENTS.md](FIELD_EVENTS.md).
+Original JVM field input/frame comparisons remain required, followed by broader event decoding,
 transitions, battle integration and independent saves.
 Exact local hashes and the successful `RU` movement/object-blocking replay are
 recorded in [the evidence record](contracts/doja-field-prototype-v1.json).
 
 ## Validation
 
-MSVC 19.44 Release build and all nine CTest groups pass, including asset-free tests
+MSVC 19.44 Release build and all ten CTest groups pass, including asset-free tests
 for edge collision, boundaries, facing/interaction, object blocking, movement
-progress/reset, damaged/truncated bundles, and SDL rendering of known pixels. Two
-new Python integration tests run the actual field executable using SDL's dummy
+progress/reset, damaged/truncated bundles, bounded events and SDL rendering of known pixels. Three
+Python integration tests run the actual field executable using SDL's dummy
 video driver; no game assets are involved in that regression suite.
 
 The real local Mobile scene also loads and renders successfully through SDL2.
@@ -98,10 +100,13 @@ was not confirmed. This is separate from the passing controller/replay tests.
 Optional local smoke (no visible window):
 
 ```powershell
-& .\build-field\foundation\Release\fftrainman_field.exe --scene local/field/scene.ftf --smoke --replay RU --capture local/field/smoke.bmp --report local/field/smoke.json
+& .\build-field\foundation\Release\fftrainman_field.exe --scene local/field/scene.ftf --smoke --replay RUI --capture local/field/smoke.bmp --report local/field/smoke.json
 ```
 
-Scene bundles use `FTFIELD1`, a CRC32 body checksum, bounded grid/surface dimensions,
+Scene bundles now use `FTFIELD2`, preserving support for the older pixel-only
+`FTFIELD1`. Both have a CRC32 body checksum, bounded grid/surface dimensions,
 an aggregate eight-million-pixel budget, at most 64 objects, exact surface sizes
-and no trailing bytes. CRC detects corruption, not authenticity. Importing the
-untrusted input cannot execute its event commands: none are included in this format.
+and no trailing bytes. Version 2 adds bounded local command arrays and at most
+128 message bindings/32 pages per binding. CRC detects corruption, not authenticity.
+Imported commands can run only the explicit native subset in FIELD_EVENTS.md.
+Smoke replay uses `I` for the same inspect/advance handler and `.` for one simulation tick.

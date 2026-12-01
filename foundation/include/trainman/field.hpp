@@ -1,17 +1,20 @@
 #pragma once
 #include "trainman/mobile_import.hpp"
+#include "trainman/field_events.hpp"
 
 namespace trainman::field {
 struct Surface {
     unsigned width = 0, height = 0;
     std::vector<std::uint32_t> pixels;
 };
-struct Object { unsigned x = 0, y = 0; Surface image; };
+struct Object { unsigned x = 0, y = 0; Surface image; Program program; };
+struct Message { int bank = 0, id = 0; std::vector<Surface> pages; };
 struct Scene {
     unsigned width = 0, height = 0, spawn_x = 0, spawn_y = 0;
     std::vector<std::uint8_t> masks;
     Surface lower, upper, avatar, name, help, info, nothing;
     std::vector<Object> objects;
+    std::vector<Message> messages;
 };
 // Local, offline-prepared pixels only. This is not a native Mobile map decoder.
 Scene parse_scene(const doja::Bytes&);
