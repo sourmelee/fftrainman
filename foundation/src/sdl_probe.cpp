@@ -49,4 +49,5 @@ int main(int, char**) {
     } catch (const std::exception& error) {
         SDL_Log("%s", error.what()); return 1;
     }
+    return 0;
 }

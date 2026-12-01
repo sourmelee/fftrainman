@@ -8,9 +8,12 @@ ctest --test-dir build -C Release --output-on-failure
 python -m unittest discover -s tools/trainman -p test_*.py
 ```
 
-Optional synthetic SDL2 probe: configure with `-DTRAINMAN_WITH_SDL2=ON` and
-`-DSDL2_DIR=<SDL2 CMake config directory>`, then run `fftrainman_sdl`.
-It displays only a generated solid frame; no game data is loaded.
+Optional SDL2 targets: configure with `-DTRAINMAN_WITH_SDL2=ON` and
+`-DSDL2_DIR=<SDL2 CMake config directory>`. `fftrainman_sdl` displays a synthetic
+solid frame. `fftrainman_field` runs an explicitly prepared local scene; see
+[FIELD_PROTOTYPE.md](FIELD_PROTOTYPE.md) for SDK preparation, controls and limits.
+With Python available, this configuration also runs the asset-free SDL integration
+tests. Their manual environment variable is `TRAINMAN_FIELD_APP`.
 
 The default build also produces `trainman_rng_probe`, used by the optional live
 original-bytecode check in [RNG_VERIFICATION.md](RNG_VERIFICATION.md). Standard CTest

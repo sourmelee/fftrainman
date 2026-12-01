@@ -1,7 +1,12 @@
 # FFTrainman v0.0.1
 
 Independent private preservation engine for Final Fantasy Legends Mobile (DoJa).
-Foundation only: no playable Mobile chapter; verification is scoped per contract.
+A local walkable field prototype is available; no playable Mobile chapter yet.
+Verification is scoped per contract.
+
+On the prepared Windows checkout, double-click `Run FFTrainman Field.cmd`.
+Arrow keys/WASD move; Enter/Z inspect; H toggles help; Esc closes.
+See [field prototype setup and limits](docs/trainman/FIELD_PROTOTYPE.md).
 
 FFSeraph ancestry is pinned to `1bd8a167f6db156dbc6bfe638437e4542802e084`.
 FFOracle research is pinned to `b913dbefd22cb44987d5195b772adb431a9007ab` in
@@ -18,7 +23,9 @@ and [original JVM oracle design](docs/trainman/ORACLE.md).
 The [baseline README](docs/FFSERAPH_BASELINE_README.md) describes FFSeraph only.
 Historical launchers, reports and Android tests are provisional reference material.
 The [native container inspector](docs/trainman/IMPORTER.md) validates explicit local
-JAR/JAM/SP inputs without executing or extracting them. A playable chapter, native
+JAR/JAM/SP inputs without executing or extracting them. The separate field preparer
+bakes one local exploration scene from explicitly selected Mobile resources.
+A playable chapter, native
 MFi playback and general gameplay oracle adapter remain pending.
 Supplied local retail materials were inventoried and exercised through
 the original JVM oracle; see [results and gaps](docs/trainman/MOBILE_INVENTORY.md).

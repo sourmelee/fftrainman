@@ -33,6 +33,9 @@ pinned independent parser. This remains M-ASSET, without original Soundlib execu
 [MFI_DISPATCH.md](MFI_DISPATCH.md) records bounded dispatch against an independent
 scheduler, also M-ASSET. The separate resolved-note gate primitive has synthetic
 tests only; it is not promoted to original-audio verification.
+[FIELD_PROTOTYPE.md](FIELD_PROTOTYPE.md) records M-ASSET scene preparation and
+provisional collision/timing. Native exploration is not Mobile behavior verification;
+offline resource baking, selected avatar and custom inspection notices are explicit.
 The original JVM smoke and FFOracle RNG checks in MOBILE_INVENTORY.md establish
 reference readiness only; no native FFTrainman routine was compared or promoted.
 
