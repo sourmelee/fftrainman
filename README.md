@@ -30,5 +30,6 @@ establish gameplay parity, handset timing or the rest of Java's Random API.
 
 [Audio recovery research](docs/trainman/AUDIO.md) confirms the Android OBB's leftover
 MFi bank is incomplete against the recovered Mobile set. Native sound-bank and MFi
-structure inspection and [event decoding](docs/trainman/MFI_EVENTS.md) are available;
-loop-aware playback scheduling and synthesis remain pending.
+structure inspection, [event decoding](docs/trainman/MFI_EVENTS.md) and
+[bounded loop dispatch](docs/trainman/MFI_DISPATCH.md) are available. Tempo mapping,
+note routing, instrument handling and synthesis remain pending.

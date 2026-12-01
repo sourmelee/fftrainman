@@ -11,7 +11,7 @@
 | M6 | Original title and chapter selection | Original JVM title references captured locally; native implementation pending |
 | M7 | Original field exploration and dialogue | Pending |
 | M8 | Original battle behavior with differential regressions | Pending |
-| M9 | Native MFi playback, measured sequencing and synthesis | Native bank, layout and first-pass event readers; loop execution/synthesis pending |
+| M9 | Native MFi playback, measured sequencing and synthesis | Bounded loop dispatch and separate gate primitive; tempo/routing/synthesis pending |
 | M10 | Independent saves, episodic/continuous chapter management | Pending |
 | M11 | First verified playable chapter | Pending |
 | M12 | Console feasibility and memory benchmarks | Deferred |

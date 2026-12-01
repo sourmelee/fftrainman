@@ -92,3 +92,6 @@ contains `tracks`, each with `used_bytes`, `trailing_bytes` and `events`, plus
 
 These are inspection records, not a playback API. Next: bounded loop-aware dispatch,
 gate scheduling, verified timing and instrument handling before sound synthesis.
+
+Subsequent work adds [bounded dispatch and a separate resolved-note gate primitive](MFI_DISPATCH.md).
+The first-pass decoder remains unchanged in scope; it does not itself execute loops.

@@ -15,10 +15,17 @@ HERE = Path(__file__).resolve().parent
 MANIFEST = HERE / "reference" / "mld-parser-source.json"
 
 
-def build_reference(root, output):
+def build_reference(root, output, extra_manifest=None, adapter="MfiReferenceProbe.java",
+                    main_class="trainman.reference.MfiReferenceProbe"):
     manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
     sources = []
-    for path, digest in manifest["files"].items():
+    files = dict(manifest["files"])
+    if extra_manifest:
+        extra = json.loads(extra_manifest.read_text(encoding="utf-8"))
+        if extra["commit"] != manifest["commit"]:
+            raise ValueError("reference revisions differ")
+        files.update(extra["files"])
+    for path, digest in files.items():
         source = root / path
         if not source.is_file() or file_hash(source) != digest:
             raise ValueError("reference identity mismatch; run prepare_mfi_reference.py")
@@ -29,9 +36,9 @@ def build_reference(root, output):
         raise RuntimeError("JDK required for independent parser comparison")
     output.mkdir(parents=True, exist_ok=True)
     subprocess.run([javac, "--release", "11", "-encoding", "UTF-8", "-d", str(output),
-                    *map(str, sources), str(HERE / "reference" / "MfiReferenceProbe.java")],
+                    *map(str, sources), str(HERE / "reference" / adapter)],
                    check=True, capture_output=True, text=True, timeout=45)
-    return [java, "-Xmx256m", "-cp", str(output), "trainman.reference.MfiReferenceProbe"], manifest
+    return [java, "-Xmx256m", "-cp", str(output), main_class], manifest
 
 
 def main():

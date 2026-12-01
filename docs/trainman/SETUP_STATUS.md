@@ -89,3 +89,14 @@ evidence; the original DoJa Soundlib has not been executed. Loop commands and
 machine-dependent bodies are preserved, not executed. See MFI_EVENTS.md.
 All five CTest groups and 33 Python tests pass, including the new synthetic event
 framing, truncation, budget and large raw-tick cases.
+
+## Bounded dispatch and gates
+
+Bounded native loop dispatch matches the independent scheduler on 132 recovered
+files (110,407 dispatches) and eight synthetic cases (65 dispatches). Forty-one
+infinite files stop at an explicit preview limit. Finite, nested and crossing
+loops, parser-delay snapshots and equal-tick ordering are covered. The separate
+resolved-note gate primitive passes synthetic lifecycle, bounds and overflow tests.
+No gate-to-MFi routing, elapsed-time mapping or sound synthesis is claimed.
+Validation passes all seven CTest groups and 40 Python tests. The independent
+comparison reports zero mismatches; infinite cases are compared as bounded prefixes.

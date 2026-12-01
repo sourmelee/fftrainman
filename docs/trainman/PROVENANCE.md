@@ -30,6 +30,9 @@ Native sound-bank/MFi structure checks and Android audio coverage also have M-AS
 evidence; [AUDIO.md](AUDIO.md) records the incomplete Android set and playback limits.
 [MFI_EVENTS.md](MFI_EVENTS.md) records first-pass native event framing against a
 pinned independent parser. This remains M-ASSET, without original Soundlib execution.
+[MFI_DISPATCH.md](MFI_DISPATCH.md) records bounded dispatch against an independent
+scheduler, also M-ASSET. The separate resolved-note gate primitive has synthetic
+tests only; it is not promoted to original-audio verification.
 The original JVM smoke and FFOracle RNG checks in MOBILE_INVENTORY.md establish
 reference readiness only; no native FFTrainman routine was compared or promoted.
 

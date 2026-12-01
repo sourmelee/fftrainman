@@ -1,0 +1,9 @@
+{
+  "repository": "https://github.com/Magstic/MLD_Player",
+  "commit": "d6073f9dea260f1772d2cb36b0807418d7db6898",
+  "license": "MIT",
+  "files": {
+    "src/mld/semantic/NativeEventScheduler.java": "4e44742deaf9a33a925e08755bde25b3362fc537520598581e46ea1777b61214",
+    "src/mld/semantic/LoopModel.java": "cab06686067ebdaeb9cd162d35b5aa1b1370fe7600de61a504191c1c043a7f1e"
+  }
+}

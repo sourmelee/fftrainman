@@ -42,3 +42,7 @@ the built probe's absolute path. No audio is played by the probe or regression t
 tests run in CTest, or in manual unittest runs with `TRAINMAN_MFI_EVENT_PROBE` set.
 The optional independent Java-parser comparison is documented in
 [MFI_EVENTS.md](MFI_EVENTS.md) and is separate from the asset-free test suite.
+
+`trainman_mfi_dispatch_probe` previews bounded cross-track execution. Its tests use
+`TRAINMAN_MFI_DISPATCH_PROBE`; the native gate primitive has its own CTest target.
+See [MFI_DISPATCH.md](MFI_DISPATCH.md) for the optional independent scheduler check.

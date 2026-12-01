@@ -48,5 +48,6 @@ fallbacks. Audio request parity does not establish acoustic fidelity.
 No Mobile gameplay, native title screen, chapter reconstruction or sound synthesis is
 implemented. The first narrow original-game differential adapter verifies seeded
 RNG; the container and sound-bank/MFi event readers have separate recovered-file
-and independent-parser evidence. Loop-aware audio playback remains pending.
+and independent-parser evidence. Bounded loop dispatch is available; routing,
+elapsed-time mapping and synthesis for audible playback remain pending.
 No claim of handset/emulator parity is made. Historical reports describe FFSeraph.
