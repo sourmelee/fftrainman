@@ -10,14 +10,17 @@ python -m unittest discover -s tools/trainman -p test_*.py
 
 The original Weather Station Survey demo exercises local save and resume. On a
 prepared Windows checkout, open `Run Checkpoint Demo.cmd`. Enter one command at a
-time. W/A/S/D move, K saves, L restores, and Q quits. Opening the demo again
+time. W/A/S/D move, T transmits, K saves, L restores, and Q quits. Opening the demo again
 resumes the last checkpoint. The launcher stores it at
 `local/checkpoints/weather-survey.ftc`. With another build directory, pass
 `--checkpoint-demo PATH.ftc` to its `fftrainman` executable.
 
 The SDL2 build also offers `Run Weather Station.cmd`. Use the arrow keys or
 W/A/S/D to walk the rover around the board, K to save, L to restore, and Esc to
-quit. The three sensor indicators turn green as you visit their tiles. The
+quit. The three sensor indicators turn green as you visit their tiles. Return to
+the marked base and press Enter to transmit all three readings. Transmission
+automatically saves the completed mission. Press N after completion to start a
+fresh survey in memory. L restores the previous mission until a new save replaces it. The
 graphical and terminal demos share the same checkpoint. Saving mid-step records
 the last completed tile. Movement takes 280 ms per tile, with a procedural stride
 tied to the movement phase. The demo uses original artwork and consumes no RNG.
@@ -25,7 +28,9 @@ The [walking audit](WALKING_AUDIT.md) records the separate Java comparison.
 
 Contract `trainman/checkpoint/v1` is an original engine format. It records a
 version, scenario identity, bounded payload and CRC32. The demo payload stores
-the current tile and three sensor flags. Checkpoint I/O consumes no RNG and uses
+the current tile and three sensor flags, and adds a completion byte only for a
+finished mission. Earlier two-byte saves load as surveys in progress. Both
+frontends use the same validation and save path. Checkpoint I/O consumes no RNG and uses
 no game timing. The writer stages and closes the file beside its destination
 before publishing it. The tests cover process restarts, replacement and file
 validation. Recovery after power loss and Mobile save compatibility are outside

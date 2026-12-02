@@ -33,6 +33,14 @@ int main() {
         require(walk.x() == 1 && walk.y() == 1.5);
         walk.advance(Walk::step_ms);
         require(walk.survey().position == 6 && walk.survey().readings == 3);
+
+        walk.restore({base, 7});
+        require(walk.survey().stage() == Stage::ready);
+        require(walk.start(Direction::east));
+        require(!walk.transmit({}));
+        walk.advance(Walk::step_ms);
+        require(walk.survey().stage() == Stage::return_to_base);
+        require(!walk.transmit({}));
     } catch (const std::exception& error) {
         std::cerr << error.what() << '\n';
         return 1;

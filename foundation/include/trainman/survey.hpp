@@ -5,12 +5,18 @@
 
 namespace trainman::survey {
 inline constexpr unsigned side = 5;
+inline constexpr unsigned base = 0;
 inline constexpr std::array<unsigned, 3> sensors{4, 12, 20};
 
+enum class Stage { collect, return_to_base, ready, complete };
+
 struct Survey {
-    unsigned position = 0;
+    unsigned position = base;
     unsigned readings = 0;
+    bool transmitted = false;
+    Stage stage() const;
     bool move(int dx, int dy);
+    bool transmit(const std::filesystem::path&);
     void save(const std::filesystem::path&) const;
     static Survey restore(const std::filesystem::path&);
 };
@@ -23,6 +29,7 @@ public:
     static constexpr unsigned step_ms = 280;
     explicit Walk(Survey initial = {}) : current_(initial), target_(initial) {}
     bool start(Direction);
+    bool transmit(const std::filesystem::path&);
     void advance(unsigned milliseconds);
     void restore(Survey);
     const Survey& survey() const { return current_; }
