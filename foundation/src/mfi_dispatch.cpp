@@ -1,6 +1,7 @@
 #include "trainman/mfi_dispatch.hpp"
 #include <algorithm>
 #include <array>
+#include <iterator>
 #include <limits>
 
 namespace trainman::doja {
@@ -16,10 +17,8 @@ struct Slot {
     std::uint64_t start = 0;
     std::vector<Cursor> snapshot;
 };
-} // namespace
 
-MfiDispatch dispatch_mfi(const Bytes& bytes, const DispatchLimits& limits) {
-    const auto tracks = decode_mfi_events(bytes);
+MfiDispatch dispatch_tracks(const std::vector<MfiTrackEvents>& tracks, const DispatchLimits& limits) {
     std::vector<Cursor> cursors(tracks.size());
     for (std::size_t i = 0; i < tracks.size(); ++i)
         if (!tracks[i].events.empty()) cursors[i] = {0, tracks[i].events[0].raw_tick, false};
@@ -76,6 +75,85 @@ MfiDispatch dispatch_mfi(const Bytes& bytes, const DispatchLimits& limits) {
         }
         advance(selected, now);
     }
+}
+
+std::uint64_t convert_duration(std::uint64_t ticks, unsigned timebase, unsigned tempo) {
+    constexpr std::uint64_t minute_us = 60000000;
+    const auto divisor = std::uint64_t(timebase) * tempo;
+    const auto quotient = ticks / divisor;
+    if (quotient > std::numeric_limits<std::uint64_t>::max() / minute_us)
+        throw std::runtime_error("mfi_time_overflow");
+    const auto whole = quotient * minute_us;
+    const auto fraction = (ticks % divisor) * minute_us / divisor;
+    if (fraction > std::numeric_limits<std::uint64_t>::max() - whole)
+        throw std::runtime_error("mfi_time_overflow");
+    return whole + fraction;
+}
+
+std::uint64_t time_at(const MfiTempoPoint& point, std::uint64_t tick) {
+    const auto duration = convert_duration(tick - point.tick, point.ticks_per_beat, point.beats_per_minute);
+    if (duration > std::numeric_limits<std::uint64_t>::max() - point.microseconds)
+        throw std::runtime_error("mfi_time_overflow");
+    return point.microseconds + duration;
+}
+
+bool apply_tempo(const MfiEvent& event, MfiTempoPoint& point) {
+    constexpr std::array<unsigned, 16> timebases{6, 12, 24, 48, 96, 192, 384, 0,
+                                                15, 30, 60, 120, 240, 480, 960, 0};
+    if (event.kind != MfiEventKind::System)
+        return false;
+    if (event.command >= 0xc0 && event.command <= 0xcf) {
+        const auto timebase = timebases[event.command - 0xc0];
+        if (!timebase)
+            return false;
+        point.ticks_per_beat = timebase;
+        point.beats_per_minute = unsigned(std::max(20, event.value));
+    } else if (event.command == 0xbc && event.value < 0x80) {
+        const int adjusted = int(point.beats_per_minute) + event.value - 0x40;
+        point.beats_per_minute = unsigned(std::clamp(adjusted, 20, 255));
+    } else if (event.command == 0xbf) {
+        point.beats_per_minute = 125;
+    } else {
+        return false;
+    }
+    return true;
+}
+} // namespace
+
+MfiDispatch dispatch_mfi(const Bytes& bytes, const DispatchLimits& limits) {
+    return dispatch_tracks(decode_mfi_events(bytes), limits);
+}
+
+MfiTimeline::MfiTimeline(MfiDispatch dispatch) : dispatch_(std::move(dispatch)) {}
+
+std::uint64_t MfiTimeline::microseconds_at(std::uint64_t tick) const {
+    if (tempo_points_.empty() || tick > dispatch_.end_tick)
+        throw std::out_of_range("mfi_time_outside_dispatch");
+    const auto next = std::upper_bound(tempo_points_.begin(), tempo_points_.end(), tick,
+        [](std::uint64_t target, const MfiTempoPoint& point) { return target < point.tick; });
+    return time_at(*std::prev(next), tick);
+}
+
+MfiTimeline time_mfi(const Bytes& bytes, const DispatchLimits& limits) {
+    const auto tracks = decode_mfi_events(bytes);
+    MfiTimeline result(dispatch_tracks(tracks, limits));
+    for (const auto& dispatched : result.dispatch_.events) {
+        if (dispatched.track != 0)
+            continue;
+        const auto& prior = result.tempo_points_.back();
+        auto point = prior;
+        if (!apply_tempo(tracks[0].events[dispatched.source_event], point))
+            continue;
+        point.tick = dispatched.tick;
+        point.microseconds = time_at(prior, point.tick);
+        if (point.tick == prior.tick)
+            result.tempo_points_.back() = point;
+        else
+            result.tempo_points_.push_back(point);
+    }
+    // Reject a timeline whose tail cannot be represented before exposing it.
+    result.microseconds_at(result.dispatch_.end_tick);
+    return result;
 }
 
 std::vector<GateAction> NoteGates::advance(std::uint64_t tick) {

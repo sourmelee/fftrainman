@@ -16,6 +16,26 @@ struct MfiDispatch {
 };
 MfiDispatch dispatch_mfi(const Bytes&, const DispatchLimits& = {});
 
+struct MfiTempoPoint {
+    std::uint64_t tick = 0, microseconds = 0;
+    unsigned ticks_per_beat = 48, beats_per_minute = 125;
+};
+
+class MfiTimeline {
+public:
+    const MfiDispatch& dispatch() const { return dispatch_; }
+    const std::vector<MfiTempoPoint>& tempo_points() const { return tempo_points_; }
+    // Valid only through the last emitted tick, including for partial dispatches.
+    std::uint64_t microseconds_at(std::uint64_t tick) const;
+private:
+    explicit MfiTimeline(MfiDispatch dispatch);
+    friend MfiTimeline time_mfi(const Bytes&, const DispatchLimits&);
+    MfiDispatch dispatch_;
+    std::vector<MfiTempoPoint> tempo_points_{MfiTempoPoint{}};
+};
+
+MfiTimeline time_mfi(const Bytes&, const DispatchLimits& = {});
+
 struct GateAction {
     bool on;
     std::uint64_t tick;

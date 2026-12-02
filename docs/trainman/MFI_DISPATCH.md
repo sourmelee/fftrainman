@@ -32,9 +32,41 @@ audio state. No unbounded execution or cycle-detection claim is made.
 
 The probe reads one MFi container from binary stdin and emits a bounded JSON event
 list `[track_index, source_event_index, executed_raw_tick]`, plus stop reason,
-rewind counts and last dispatched tick. Native code does not execute instrument,
-resource, conditional-stop or synthesizer handlers, or convert ticks to elapsed
-time. Those commands remain in the dispatch stream for future handlers.
+rewind counts and last dispatched tick. With `--timed`, it also reports elapsed
+microseconds. Instrument, resource, conditional-stop and synthesizer commands
+remain in the dispatch stream for future handlers.
+
+## Tempo scheduling
+
+Contract `doja/audio/tempo-timeline-v1` assigns an elapsed time to each event on
+the bounded execution timeline. It starts at 125 BPM and 48 ticks per beat.
+An effective tempo command at a tick changes the interval after that tick. Only
+track zero drives the clock. Valid `C0–CE` absolute commands set the timebase
+and clamp the tempo to at least 20 BPM. Reserved `C7` and `CF` leave the clock
+alone. `BC` values below 128 adjust BPM by the value minus 64 and clamp to
+20–255 BPM. `BF` resets BPM to 125 while keeping the timebase.
+
+The last effective change at a tick determines the next interval. Loop rewinds
+restore track positions while keeping the tempo state. The clock sums complete
+tempo segments, converting each with integer division of
+`60,000,000 × ticks / (ticks_per_beat × beats_per_minute)`. Notes inside a
+segment do not restart its rounding. The API rejects queries past the last
+emitted tick and preserves the dispatcher's stop reason for bounded previews.
+
+Opt-in probe fields are `tempo_points` as
+`[tick, microseconds, ticks_per_beat, BPM]`, `timestamps_us` in dispatch order,
+and `end_us` at the last emitted tick. Invocations without `--timed` retain the
+original output. Scheduling consumes no RNG.
+
+The Windows Release build matched 6,351 event identities and timestamps across
+71 synthetic sequences against the pinned Java reference, with zero mismatches.
+The comparison used seven finite dispatch fixtures and 64 generated two-track
+sequences with seed 310806. Half of the generated sequences included finite
+loops. The synthetic regression suite separately covers the infinite preview.
+The reference derives from MFi research. The result establishes agreement with
+that timeline model and leaves original Soundlib and handset timing unverified.
+[TimingState](https://github.com/Magstic/MLD_Player/blob/d6073f9dea260f1772d2cb36b0807418d7db6898/src/mld/semantic/TimingState.java)
+and [TimingModel](https://github.com/Magstic/MLD_Player/blob/d6073f9dea260f1772d2cb36b0807418d7db6898/src/mld/semantic/TimingModel.java).
 
 ## Reference comparison
 
@@ -95,5 +127,5 @@ counters, tie ordering, zero-duration loops and gate lifecycle behavior. CTest r
 these when Python is available; manual unittest runs can set
 `TRAINMAN_MFI_DISPATCH_PROBE` to the built probe's absolute path.
 
-Next: verified tempo-to-time mapping, MFi voice/patch resolution, gate integration
-and instrument/device commands before actual sound synthesis.
+Voice and patch resolution, gate integration, instrument/device commands and
+sound synthesis remain open.
