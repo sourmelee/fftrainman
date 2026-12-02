@@ -3,9 +3,17 @@ target_include_directories(trainman_foundation INTERFACE include)
 target_compile_features(trainman_foundation INTERFACE cxx_std_17)
 add_executable(fftrainman src/main.cpp src/checkpoint_demo.cpp)
 target_link_libraries(fftrainman PRIVATE trainman_foundation)
-option(TRAINMAN_WITH_SDL2 "Build SDL2 presentation and local field prototype" OFF)
+option(TRAINMAN_WITH_SDL2 "Build SDL2 presentation, local field prototype, and MFi preview playback" OFF)
 if(TRAINMAN_WITH_SDL2)
   find_package(SDL2 CONFIG REQUIRED)
+  target_sources(fftrainman PRIVATE src/mfi_playback_sdl.cpp)
+  target_compile_definitions(fftrainman PRIVATE TRAINMAN_HAS_SDL_AUDIO=1)
+  target_link_libraries(fftrainman PRIVATE SDL2::SDL2)
+  if(WIN32)
+    add_custom_command(TARGET fftrainman POST_BUILD
+      COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        $<TARGET_FILE:SDL2::SDL2> $<TARGET_FILE_DIR:fftrainman>)
+  endif()
   add_executable(fftrainman_sdl src/sdl_probe.cpp)
   target_link_libraries(fftrainman_sdl PRIVATE trainman_foundation SDL2::SDL2)
   if(TARGET SDL2::SDL2main)
@@ -80,6 +88,9 @@ if(Python3_Interpreter_FOUND)
     "TRAINMAN_APP=$<TARGET_FILE:fftrainman>"
     ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/../tools/trainman/test_checkpoint.py)
   if(TRAINMAN_WITH_SDL2)
+    add_test(NAME trainman_mfi_playback_contracts COMMAND ${CMAKE_COMMAND} -E env
+      "TRAINMAN_APP=$<TARGET_FILE:fftrainman>"
+      ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/../tools/trainman/test_mfi_playback.py)
     add_test(NAME trainman_field_sdl_contracts COMMAND ${CMAKE_COMMAND} -E env
       "TRAINMAN_FIELD_APP=$<TARGET_FILE:fftrainman_field>"
       ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/../tools/trainman/test_field_sdl.py)

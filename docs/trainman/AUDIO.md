@@ -91,13 +91,24 @@ Native MFi first-pass decoding, bounded loop dispatch, elapsed-time scheduling
 and [ordinary-note planning](MFI_DISPATCH.md#ordinary-note-planning) are
 available. The diagnostic renderer now makes that note schedule audible.
 
-## Diagnostic WAV preview
+## Diagnostic preview
 
 From the repository root, render an original or synthetic MFi file to a new WAV:
 
 ```powershell
 .\build-field\foundation\Release\fftrainman.exe --render-mfi-preview local\test.mld local\preview.wav
 ```
+
+The SDL2 build can play the same tones through the default audio device.
+
+```powershell
+.\build-field\foundation\Release\fftrainman.exe --play-mfi-preview local\test.mld
+```
+
+Playback uses the same PCM as WAV export and creates no files. The command
+waits for SDL to empty its audio queue, then allows two device buffer periods
+for the final samples. WAV export is also available in builds without SDL2.
+[SDL2 audio queue documentation](https://wiki.libsdl.org/SDL2/SDL_GetQueuedAudioSize).
 
 Contract `doja/audio/diagnostic-tone-preview-v1` renders mono, 48 kHz, 16-bit PCM.
 The renderer converts elapsed microseconds to sample indices and preserves
@@ -114,5 +125,7 @@ existing destination. Source data stays read-only. [RIFF/WAVE format](https://le
 
 Windows Release tests check sample count, pitch, a gate spanning a tempo change,
 simultaneous tones, partial renders, output limits, and preservation of existing
-files. They use generated sequences only. Patch mapping, device-specific
-controls, handheld timbre and in-game audio playback remain open.
+files. Direct playback tests use SDL's dummy driver to check queue draining
+and report driver initialization failures. Both use generated sequences only.
+Physical audio output, patch mapping, device-specific controls, handheld
+timbre and in-game audio playback remain unverified.
