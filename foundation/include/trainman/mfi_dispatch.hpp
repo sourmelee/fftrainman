@@ -16,6 +16,7 @@ struct MfiDispatch {
 };
 MfiDispatch dispatch_mfi(const Bytes&, const DispatchLimits& = {});
 
+struct MfiNotePlan;
 struct MfiTempoPoint {
     std::uint64_t tick = 0, microseconds = 0;
     unsigned ticks_per_beat = 48, beats_per_minute = 125;
@@ -30,6 +31,8 @@ public:
 private:
     explicit MfiTimeline(MfiDispatch dispatch);
     friend MfiTimeline time_mfi(const Bytes&, const DispatchLimits&);
+    friend MfiNotePlan route_mfi_notes(const Bytes&, const DispatchLimits&);
+    static MfiTimeline from_tracks(const std::vector<MfiTrackEvents>&, const DispatchLimits&);
     MfiDispatch dispatch_;
     std::vector<MfiTempoPoint> tempo_points_{MfiTempoPoint{}};
 };
@@ -51,8 +54,32 @@ class NoteGates {
 public:
     explicit NoteGates(std::size_t capacity = 256) : capacity_(capacity) {}
     std::vector<GateAction> advance(std::uint64_t tick);
+    std::vector<GateAction> stop(std::uint64_t tick);
     std::vector<GateAction> note(std::uint64_t tick, unsigned channel, unsigned key,
         unsigned velocity, std::uint64_t gate);
     std::size_t active() const { return active_.size(); }
 };
+
+struct MfiPatch {
+    unsigned mode = 0, bank = 0, program = 0;
+};
+
+struct MfiNoteAction {
+    GateAction gate;
+    std::uint64_t microseconds;
+    // Snapshot on attack. Releases address the already active channel/key.
+    MfiPatch patch;
+};
+
+struct MfiNotePlan {
+    MfiTimeline timeline;
+    std::vector<MfiNoteAction> actions;
+    std::string stop_reason;
+    std::uint64_t end_tick = 0, end_microseconds = 0;
+    std::size_t open_gates = 0;
+};
+
+// Ordinary modes 0 and 1 only. A complete stream can drain ending gates at
+// its final tempo. Bounded and unsupported streams expose outstanding gates.
+MfiNotePlan route_mfi_notes(const Bytes&, const DispatchLimits& = {});
 } // namespace trainman::doja

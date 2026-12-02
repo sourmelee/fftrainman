@@ -14,8 +14,9 @@ def end(delta=0):
     return bytes([delta,255,223,0])
 
 
-def mfi(*tracks):
-    header = b"vers\x00\x040500" + b"note\x00\x02\x00\x00" + b"exst\x00\x02\x00\x00"
+def mfi(*tracks, note_extra=0):
+    header = (b"vers\x00\x040500" + b"note\x00\x02" + struct.pack(">H", note_extra)
+              + b"exst\x00\x02\x00\x00")
     body = struct.pack(">HBBB", 3 + len(header), 1, 1, len(tracks)) + header
     body += b"".join(b"trac" + struct.pack(">I", len(track)) + track for track in tracks)
     return b"melo" + struct.pack(">I", len(body)) + body

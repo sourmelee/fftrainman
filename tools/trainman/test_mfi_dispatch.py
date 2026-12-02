@@ -96,5 +96,69 @@ class DispatchTests(unittest.TestCase):
         empty = self.run_case("infinite", "--events", "0", "--timed")
         self.assertEqual((empty["reason"], empty["timestamps_us"], empty["end_us"]), ("event_limit", [], 0))
 
+    def test_routes_octave_and_patch_from_current_voice_assignment(self):
+        track = (system(0, 0xe5, 0x43) + system(0, 0xba, 0x19)
+                 + system(0, 0xe1, 0x47) + system(0, 0xe0, 0x4c)
+                 + bytes([1, 0x44, 3, 0x13]) + end(1))
+        plan = self.run_mfi(mfi(track, note_extra=1), "--notes")["note_plan"]
+        self.assertEqual(plan["actions"], [
+            [True, 1, 10000, 3, 27, 8, [1, 7, 12]],
+            [False, 4, 40000, 3, 27, 8, None],
+        ])
+        self.assertEqual((plan["reason"], plan["end_us"], plan["open_gates"]), ("complete", 40000, 0))
+
+    def test_gate_refresh_crosses_tempo_change_and_preserves_attack(self):
+        track0 = (bytes([0, 2, 4, 0x80]) + system(1, 0xc3, 60)
+                  + system(0, 0xe0, 20) + bytes([2, 2, 4, 0x40]) + end(1))
+        other = system(0, 0xe5, 0) + bytes([2, 2, 2, 0x60]) + end()
+        plan = self.run_mfi(mfi(track0, other, note_extra=1), "--notes")["note_plan"]
+        self.assertEqual(plan["actions"], [
+            [True, 0, 0, 0, 47, 64, [0, 0, 0]],
+            [False, 7, 135000, 0, 47, 64, None],
+        ])
+
+    def test_reset_stops_gates_and_restores_voice_and_patch(self):
+        track = (system(0, 0xe5, 5) + system(0, 0xe0, 13) + note(0, 1, 9)
+                 + system(2, 0xbf, 0) + note(0, 1, 0) + note(0, 1, 3)
+                 + system(1, 0xbe, 0) + end())
+        plan = self.run_mfi(mfi(track), "--notes")["note_plan"]
+        self.assertEqual(plan["actions"], [
+            [True, 0, 0, 5, 46, 126, [0, 0, 13]],
+            [False, 2, 20000, 5, 46, 126, None],
+            [True, 2, 20000, 0, 46, 126, [0, 0, 0]],
+            [False, 2, 20000, 0, 46, 126, None],
+            [True, 2, 20000, 0, 46, 126, [0, 0, 0]],
+            [False, 3, 30000, 0, 46, 126, None],
+        ])
+
+    def test_voice_assignment_carries_across_loop_rewind(self):
+        track = dd() + note(0, 2, 1) + system(1, 0xe5, 7) + dd(1, operation=1, repeats=1) + end()
+        plan = self.run_mfi(mfi(track), "--notes")["note_plan"]
+        self.assertEqual(plan["actions"], [
+            [True, 0, 0, 0, 47, 126, [0, 0, 0]],
+            [False, 1, 10000, 0, 47, 126, None],
+            [True, 2, 20000, 7, 47, 126, [0, 0, 0]],
+            [False, 3, 30000, 7, 47, 126, None],
+        ])
+
+    def test_note_plan_limits_leave_open_gates_without_guessed_releases(self):
+        track = note(0, 1, 5) + system(1, 0xba, 2) + note() + end()
+        result = self.run_mfi(mfi(track), "--notes")
+        self.assertEqual(result["reason"], "complete")
+        stopped = result["note_plan"]
+        self.assertEqual((stopped["reason"], stopped["end_tick"], stopped["open_gates"]),
+                         ("unsupported_note_mode", 1, 1))
+        self.assertEqual(len(stopped["actions"]), 1)
+
+        bounded = self.run_mfi(mfi(note(0, 1, 5) + end(1)), "--notes", "--max-tick", "2")["note_plan"]
+        self.assertEqual((bounded["reason"], bounded["end_tick"], bounded["open_gates"]),
+                         ("gate_tick_limit", 1, 1))
+
+        infinite = dd() + note(1, 1, 5) + dd(1, operation=1) + end()
+        partial = self.run_mfi(mfi(infinite), "--notes", "--infinite-rewinds", "0")["note_plan"]
+        self.assertEqual((partial["reason"], partial["end_tick"], partial["open_gates"]),
+                         ("infinite_preview_limit", 2, 1))
+        self.assertEqual(len(partial["actions"]), 1)
+
 if __name__ == "__main__":
     unittest.main()

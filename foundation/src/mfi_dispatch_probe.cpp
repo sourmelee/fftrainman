@@ -11,10 +11,12 @@ int main(int argc, char** argv) {
     using namespace trainman::doja;
     try {
         DispatchLimits limits;
-        bool timed = false;
+        bool timed = false, route_notes = false;
         for (int i = 1; i < argc;) {
-            if (std::string_view(argv[i]) == "--timed") {
+            const std::string_view flag(argv[i]);
+            if (flag == "--timed" || flag == "--notes") {
                 timed = true;
+                route_notes |= flag == "--notes";
                 ++i;
                 continue;
             }
@@ -40,12 +42,16 @@ int main(int argc, char** argv) {
             bytes.insert(bytes.end(), block.begin(), block.begin() + count);
         }
         if (std::cin.bad()) throw std::runtime_error("input_read_failed");
-        std::optional<MfiTimeline> timeline;
+        std::optional<MfiTimeline> timed_result;
+        std::optional<MfiNotePlan> note_plan;
         MfiDispatch raw;
-        if (timed)
-            timeline.emplace(time_mfi(bytes, limits));
+        if (route_notes)
+            note_plan.emplace(route_mfi_notes(bytes, limits));
+        else if (timed)
+            timed_result.emplace(time_mfi(bytes, limits));
         else
             raw = dispatch_mfi(bytes, limits);
+        const MfiTimeline* timeline = note_plan ? &note_plan->timeline : timed_result ? &*timed_result : nullptr;
         const auto& result = timeline ? timeline->dispatch() : raw;
         std::cout << "{\"reason\":\"" << result.stop_reason << "\",\"end_tick\":" << result.end_tick
             << ",\"finite_rewinds\":" << result.finite_rewinds << ",\"infinite_rewinds\":" << result.infinite_rewinds << ",\"events\":[";
@@ -69,6 +75,26 @@ int main(int argc, char** argv) {
                 std::cout << timeline->microseconds_at(result.events[i].tick);
             }
             std::cout << "],\"end_us\":" << timeline->microseconds_at(result.end_tick);
+        }
+        if (note_plan) {
+            std::cout << ",\"note_plan\":{\"reason\":\"" << note_plan->stop_reason
+                << "\",\"end_tick\":" << note_plan->end_tick
+                << ",\"end_us\":" << note_plan->end_microseconds
+                << ",\"open_gates\":" << note_plan->open_gates << ",\"actions\":[";
+            bool first = true;
+            for (const auto& action : note_plan->actions) {
+                if (!first) std::cout << ',';
+                first = false;
+                const auto& gate = action.gate;
+                std::cout << '[' << (gate.on ? "true" : "false") << ',' << gate.tick << ','
+                    << action.microseconds << ',' << gate.channel << ',' << gate.key << ',' << gate.velocity << ',';
+                if (gate.on)
+                    std::cout << '[' << action.patch.mode << ',' << action.patch.bank << ',' << action.patch.program << ']';
+                else
+                    std::cout << "null";
+                std::cout << ']';
+            }
+            std::cout << "]}";
         }
         std::cout << "}\n";
     } catch (const std::exception& error) { std::cerr << error.what() << '\n'; return 1; }

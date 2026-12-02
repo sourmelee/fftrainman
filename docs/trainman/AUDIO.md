@@ -87,6 +87,7 @@ and sends only in-memory bank data to the native probe. Reports stay in ignored
 local storage until aggregate metadata is reviewed for committing.
 Synthetic CTest/Python tests require no game files.
 
-Native MFi first-pass decoding, bounded loop dispatch and [elapsed-time
-scheduling](MFI_DISPATCH.md#tempo-scheduling) are available. Note and patch
-routing, instruments, synthesis and playback remain pending.
+Native MFi first-pass decoding, bounded loop dispatch, elapsed-time scheduling
+and [ordinary-note planning](MFI_DISPATCH.md#ordinary-note-planning) are
+available. Instrument selection, device-specific controls, synthesis and
+playback remain pending.

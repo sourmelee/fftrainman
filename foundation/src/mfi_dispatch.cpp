@@ -3,6 +3,7 @@
 #include <array>
 #include <iterator>
 #include <limits>
+#include <numeric>
 
 namespace trainman::doja {
 namespace {
@@ -134,8 +135,7 @@ std::uint64_t MfiTimeline::microseconds_at(std::uint64_t tick) const {
     return time_at(*std::prev(next), tick);
 }
 
-MfiTimeline time_mfi(const Bytes& bytes, const DispatchLimits& limits) {
-    const auto tracks = decode_mfi_events(bytes);
+MfiTimeline MfiTimeline::from_tracks(const std::vector<MfiTrackEvents>& tracks, const DispatchLimits& limits) {
     MfiTimeline result(dispatch_tracks(tracks, limits));
     for (const auto& dispatched : result.dispatch_.events) {
         if (dispatched.track != 0)
@@ -154,6 +154,10 @@ MfiTimeline time_mfi(const Bytes& bytes, const DispatchLimits& limits) {
     // Reject a timeline whose tail cannot be represented before exposing it.
     result.microseconds_at(result.dispatch_.end_tick);
     return result;
+}
+
+MfiTimeline time_mfi(const Bytes& bytes, const DispatchLimits& limits) {
+    return MfiTimeline::from_tracks(decode_mfi_events(bytes), limits);
 }
 
 std::vector<GateAction> NoteGates::advance(std::uint64_t tick) {
@@ -185,5 +189,106 @@ std::vector<GateAction> NoteGates::note(std::uint64_t tick, unsigned channel, un
         actions.push_back({true, tick, channel, key, velocity});
     }
     return actions;
+}
+
+std::vector<GateAction> NoteGates::stop(std::uint64_t tick) {
+    auto actions = advance(tick);
+    std::vector<decltype(active_)::value_type*> pending;
+    for (auto& entry : active_)
+        pending.push_back(&entry);
+    std::sort(pending.begin(), pending.end(), [](const auto* a, const auto* b) {
+        return a->second.serial < b->second.serial;
+    });
+    for (const auto* entry : pending)
+        actions.push_back({false, tick, entry->first.first, entry->first.second, entry->second.velocity});
+    active_.clear();
+    return actions;
+}
+
+MfiNotePlan route_mfi_notes(const Bytes& bytes, const DispatchLimits& limits) {
+    const auto tracks = decode_mfi_events(bytes);
+    MfiNotePlan result{MfiTimeline::from_tracks(tracks, limits), {}, {}};
+    const auto& dispatch = result.timeline.dispatch();
+    result.stop_reason = dispatch.stop_reason;
+    std::array<unsigned, 128> voice_map;
+    std::iota(voice_map.begin(), voice_map.end(), 0u);
+    std::array<MfiPatch, 64> patches{};
+    NoteGates gates;
+    const auto timestamp = [&](std::uint64_t tick) {
+        if (tick <= dispatch.end_tick)
+            return result.timeline.microseconds_at(tick);
+        return time_at(result.timeline.tempo_points().back(), tick);
+    };
+    const auto emit = [&](const std::vector<GateAction>& actions) {
+        for (const auto& action : actions) {
+            const auto patch = action.on ? patches[action.channel] : MfiPatch{};
+            result.actions.push_back({action, timestamp(action.tick), patch});
+            result.end_tick = std::max(result.end_tick, action.tick);
+        }
+    };
+    for (const auto& dispatched : dispatch.events) {
+        const auto tick = dispatched.tick;
+        result.end_tick = tick;
+        emit(gates.advance(tick));
+        const auto& event = tracks[dispatched.track].events[dispatched.source_event];
+        if (event.kind == MfiEventKind::Note) {
+            const auto lane = dispatched.track * 4 + unsigned(event.voice);
+            const auto channel = voice_map[lane];
+            if (channel >= patches.size()) {
+                result.stop_reason = "unmapped_note_channel";
+                break;
+            }
+            constexpr std::array<int, 4> octave_shift{0, 12, -24, -12};
+            const int base = patches[channel].mode == 1 ? 35 : 45;
+            const auto key = unsigned(base + event.pitch + octave_shift[event.octave]);
+            emit(gates.note(tick, channel, key, unsigned(event.velocity * 2), unsigned(event.gate)));
+        } else if (event.kind == MfiEventKind::System) {
+            const auto value = unsigned(event.value);
+            const auto lane = dispatched.track * 4 + (value >> 6);
+            switch (event.command) {
+            case 0xe5:
+                voice_map[lane] = value & 63;
+                break;
+            case 0xe0:
+            case 0xe1:
+                if (const auto channel = voice_map[lane]; channel < 16) {
+                    if (event.command == 0xe0) patches[channel].program = value & 63;
+                    else patches[channel].bank = value & 63;
+                }
+                break;
+            case 0xba:
+                if (dispatched.track == 0 && value < 128) {
+                    const auto mode = value & 7;
+                    if (mode > 1)
+                        result.stop_reason = "unsupported_note_mode";
+                    else
+                        patches[value >> 3].mode = mode;
+                }
+                break;
+            case 0xbe:
+                if (dispatched.track == 0 && value == 0)
+                    emit(gates.stop(tick));
+                break;
+            case 0xbf:
+                if (dispatched.track == 0) {
+                    emit(gates.stop(tick));
+                    std::iota(voice_map.begin(), voice_map.end(), 0u);
+                    patches.fill(MfiPatch{});
+                }
+                break;
+            }
+            if (result.stop_reason == "unsupported_note_mode")
+                break;
+        }
+    }
+    if (result.stop_reason == "complete") {
+        const auto remaining = add(result.end_tick, std::min<std::uint64_t>(255, limits.max_tick - result.end_tick));
+        emit(gates.advance(remaining));
+        if (gates.active())
+            result.stop_reason = "gate_tick_limit";
+    }
+    result.open_gates = gates.active();
+    result.end_microseconds = timestamp(result.end_tick);
+    return result;
 }
 } // namespace trainman::doja

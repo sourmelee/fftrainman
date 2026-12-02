@@ -93,11 +93,8 @@ stay in the hash-checked ignored local cache; no reference code enters the runti
 
 ## Resolved-note gate primitive
 
-`NoteGates` is a separate, synthetically tested primitive. Its caller supplies an
-already-resolved channel, note key, velocity and gate length. It does not guess MFi
-voice assignment, percussion mode, suppression, patch state or instrument behavior.
-It is not yet attached to recovered-file note events and has no corpus-level
-original-audio verification claim.
+`NoteGates` accepts an already-resolved channel, note key, velocity and gate
+length. The ordinary-note planner below uses it for modes 0 and 1.
 
 Advancing expires gates in chronological order, with insertion order breaking
 equal-expiry ties. A note at an existing unexpired key refreshes its expiry while
@@ -105,8 +102,45 @@ retaining its original velocity; it does not emit a second note-on. Expiry at th
 incoming note's tick occurs first, so that note emits a new start. Zero gates can
 expire at the same tick on the next advance. Time is monotonic. Identity, capacity
 and timestamp overflow errors are explicit; the default active-gate cap is 256.
-The caller must advance this primitive and deliver returned actions; the dispatcher
-does not silently flush, synthesize or route them.
+Forced stop expires any already-due gates, then releases the remaining notes at
+the stop tick in original attack order.
+
+## Ordinary-note planning
+
+Contract `doja/audio/ordinary-note-plan-v1` schedules note attacks and releases
+from the bounded event stream. Initial voice assignments are one lane per
+`track × 4 + voice`. `E5` remaps a lane. Track-zero `BA` selects melodic mode 0
+or percussion mode 1. The native keys are the mode's pitch base (45 or 35),
+plus the raw pitch and octave adjustment. Velocity is twice the six-bit value,
+including zero. `E0` and `E1` capture program and bank for mapped channels
+0–15. Each attack carries that patch state. Releases address the original
+logical channel and key, even if a lane has since changed assignments.
+
+Voice and patch state carry across loop rewinds. Track-zero `BE 00` releases
+active gates. Track-zero `BF` releases gates and resets voice and patch state
+alongside the tempo reset. A refresh extends or shortens the active gate without
+restarting its note or replacing its attack metadata.
+
+The planner reports modes 2–7 and unmapped lanes as explicit stops. The default
+capacity is 256 simultaneous gates. Fully dispatched streams can ring out after
+the last parsed event using the final tempo, within the tick limit. For a stopped
+or partial stream, the result reports open gates rather than inventing releases.
+The note-plan stop reason and end time can differ from raw dispatch.
+
+Use the dispatch probe with `--notes` to include a `note_plan` object. Each action
+contains `[on, tick, microseconds, channel, key, velocity, patch]`. An attack's
+patch is `[mode, bank, program]`. A release carries null in that field.
+The opt-in output includes the existing timing fields. Raw and `--timed` output
+retain their previous shapes.
+
+Synthetic Windows Release checks cover mapped pitch and patch metadata,
+cross-track refresh, tempo changes during a gate, held gates at bounded stops,
+same-tick expiries, force stops, resets and loop-carried assignments.
+The contract consumes no RNG. It models ordinary note scheduling from the
+reference rules and has no original Soundlib or handset verification.
+Native keys and raw patch values still need instrument selection. Sampled and
+device commands, expression controls, uncommon channel modes and synthesis
+remain outside this planner. [MFi ordinary-note and channel rules](https://raw.githubusercontent.com/Magstic/MLD_Player/main/docs/mld_canonical_spec.md).
 
 ## Reproduce
 
@@ -127,5 +161,4 @@ counters, tie ordering, zero-duration loops and gate lifecycle behavior. CTest r
 these when Python is available; manual unittest runs can set
 `TRAINMAN_MFI_DISPATCH_PROBE` to the built probe's absolute path.
 
-Voice and patch resolution, gate integration, instrument/device commands and
-sound synthesis remain open.
+Instrument selection, device commands and sound synthesis remain open.
