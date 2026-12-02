@@ -11,6 +11,31 @@ import zlib
 APP = os.environ.get("TRAINMAN_FIELD_APP")
 
 
+def menu_fixture():
+    body = bytearray()
+    def word(*values):
+        body.extend(struct.pack("<" + "I" * len(values), *values))
+    def text(value):
+        data = value.encode("utf-8"); word(len(data)); body.extend(data)
+    def surface(w, h):
+        word(w, h); body.extend(bytes(w * h * 4))
+    word(51)
+    for _ in range(51):
+        text("Menu"); text("English")
+    for i in range(10):
+        word(160, 10 + i * 18)
+    text("Test area"); word(0, 2)
+    for i in range(2):
+        word(i); text("Actor " + str(i)); text("Job")
+        word(5, 100, 20, 42); word(100, 20, *range(1, 12)); word(1, 0, 0, 0, 0); surface(32, 48)
+    word(12)
+    for i in range(1, 13):
+        word(i, 3); text("Item " + str(i)); text("Synthetic item description")
+    word(12); word(*range(1, 13))
+    word(1, ord("?"), 6); surface(1024, 16)
+    return b"FTMENU01" + struct.pack("<I", zlib.crc32(body)) + body
+
+
 def fixture(events=False):
     body = bytearray(struct.pack("<IIII", 3, 3, 1, 1)) + bytes([15] * 9)
     def surface(w, h, color=0):
@@ -39,13 +64,18 @@ def fixture(events=False):
 
 @unittest.skipUnless(APP, "set TRAINMAN_FIELD_APP to the SDL field executable")
 class FieldSDL(unittest.TestCase):
-    def run_app(self, bundle, replay=""):
+    def run_app(self, bundle, replay="", menu=None):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         root = Path(self.tmp.name)
         scene, capture, report = [root / name for name in ["scene.ftf", "frame.bmp", "session.json"]]
         scene.write_bytes(bundle)
-        result = subprocess.run([APP, "--scene", str(scene), "--smoke", "--replay", replay,
+        menu_args = []
+        if menu is not None:
+            menu_path = root / "menu.ftm"
+            menu_path.write_bytes(menu_fixture() if menu is True else menu)
+            menu_args = ["--menu", str(menu_path)]
+        result = subprocess.run([APP, "--scene", str(scene), *menu_args, "--smoke", "--replay", replay,
                                  "--capture", str(capture), "--report", str(report)],
                                 env={**os.environ, "SDL_VIDEODRIVER": "dummy"},
                                 capture_output=True, text=True, timeout=20)
@@ -90,6 +120,71 @@ class FieldSDL(unittest.TestCase):
                 self.assertEqual(state["message_page"], page)
                 self.assertEqual(state["session_flags"][1][0], flag)
                 self.assertEqual(state["message_open"], opened)
+
+    def test_menu_status_selection_and_pause(self):
+        result, capture, report = self.run_app(fixture(), "MDDDIDIR", menu=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        state = json.loads(report.read_text())
+        self.assertEqual((state["menu_screen"], state["menu_member"], state["menu_page"]), (6, 1, 1))
+        self.assertEqual((state["x"], state["y"], state["steps"]), (1, 1, 0))
+        pixels = capture.read_bytes()
+        w, h = struct.unpack_from("<ii", pixels, 18)
+        bits = struct.unpack_from("<H", pixels, 28)[0]
+        pitch = ((w * bits + 31) // 32) * 4
+        row = abs(h) - 1 - 400 if h > 0 else 400
+        offset = struct.unpack_from("<I", pixels, 10)[0] + row * pitch + 200 * (bits // 8)
+        self.assertNotEqual(pixels[offset:offset+3], b"\x00\x00\x00")  # actual menu covers the field
+
+    def test_disabled_menu_command_and_resume(self):
+        result, _, report = self.run_app(fixture(), "MUIBL", menu=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        state = json.loads(report.read_text())
+        self.assertEqual((state["menu_screen"], state["menu_command"]), (0, 1))
+        self.assertEqual((state["x"], state["steps"]), (0, 1))
+
+    def test_menu_inventory_pages_and_details(self):
+        result, _, report = self.run_app(fixture(), "MIRIL", menu=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        state = json.loads(report.read_text())
+        self.assertEqual((state["menu_screen"], state["menu_item"]), (4, 8))
+
+    def test_menu_settings_change_language_scale_and_help(self):
+        result, capture, report = self.run_app(fixture(), "MDDDDDIIDIDI", menu=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        state = json.loads(report.read_text())
+        self.assertEqual((state["menu_screen"], state["menu_language"], state["menu_scale"]), (7, 1, 3))
+        self.assertFalse(state["field_help"])
+        self.assertEqual(struct.unpack_from("<ii", capture.read_bytes(), 18), (720, 960))
+
+    def test_menu_cannot_interrupt_dialogue(self):
+        result, _, report = self.run_app(fixture(events=True), "RIM", menu=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        state = json.loads(report.read_text())
+        self.assertEqual(state["menu_screen"], 0)
+        self.assertTrue(state["message_open"])
+
+    def test_menu_equipment_slot_and_member_navigation(self):
+        result, _, report = self.run_app(fixture(), "MDDIDIUR", menu=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        state = json.loads(report.read_text())
+        self.assertEqual((state["menu_screen"], state["menu_member"], state["menu_equipment_slot"]), (5, 0, 4))
+
+    def test_menu_fullscreen_then_window_size(self):
+        for replay, fullscreen, scale in [("MDDDDDIDDDI", True, 2), ("MDDDDDIDDDIUUR", False, 3)]:
+            with self.subTest(replay=replay):
+                result, _, report = self.run_app(fixture(), replay, menu=True)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                state = json.loads(report.read_text())
+                self.assertEqual(state["menu_fullscreen"], fullscreen)
+                self.assertEqual(state["menu_scale"], scale)
+
+    def test_damaged_menu_stops_before_window(self):
+        damaged = bytearray(menu_fixture()); damaged[-1] ^= 1
+        result, capture, report = self.run_app(fixture(), "M", menu=damaged)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("invalid_menu_bundle", result.stderr)
+        self.assertFalse(capture.exists())
+        self.assertFalse(report.exists())
 
 
 if __name__ == "__main__":

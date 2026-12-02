@@ -17,6 +17,9 @@ tests. Their manual environment variable is `TRAINMAN_FIELD_APP`.
 The default build includes `trainman_field_event_probe` and synthetic event-runner
 contracts without needing SDL2. [FIELD_EVENTS.md](FIELD_EVENTS.md) documents the
 optional local original-JVM comparison and its narrow evidence scope.
+`trainman_menu_tests` exercises the portable menu controller and bounded menu-data
+reader. [MENU.md](MENU.md) documents preparation of the private read-only menu snapshot
+and its native SDL view. The prepared launcher requires both scene and menu bundles.
 
 The default build also produces `trainman_rng_probe`, used by the optional live
 original-bytecode check in [RNG_VERIFICATION.md](RNG_VERIFICATION.md). Standard CTest

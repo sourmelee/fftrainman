@@ -40,6 +40,10 @@ offline resource baking, selected avatar and custom inspection notices are expli
 field dispatcher operations' compared state/request fields and message bank/string
 resolution. The event runner, activation, scheduler, SDL layout and silent sound
 request handling do not inherit that classification.
+[MENU.md](MENU.md) records M-ASSET menu labels/layout and original-slot reference
+data. Native menu navigation, rendering and Config remain prototype choices;
+menu behavior has no original-execution differential verification. The local
+snapshot does not import canonical party progression into the field simulation.
 The original JVM smoke and FFOracle RNG checks in MOBILE_INVENTORY.md establish
 reference readiness only; no native FFTrainman routine was compared or promoted.
 

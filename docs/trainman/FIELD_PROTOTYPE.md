@@ -6,7 +6,9 @@ following, provisional blocked tiles, one blocking save point, Japanese help,
 reset, fullscreen and a collision overlay. Its first bounded event sequence now
 displays the recovered save-point explanation and tracks its flag for the session.
 It is an exploration prototype, not a playable chapter. Map exits, general events
-and dialogue, battles, inventory, menus, saves and audio remain pending.
+and dialogue, battles, inventory use, saves and audio remain pending. A native
+[read-only field menu](MENU.md) now offers inventory, equipment and status views
+from the supplied save-slot snapshot, plus working display settings.
 
 ## Play on the prepared Windows checkout
 
@@ -19,10 +21,12 @@ Python and FFOracle are not needed while playing the prepared scene.
 | Arrows / WASD | Walk or face a direction |
 | Enter / Z / Space | Inspect the tile ahead; advance/dismiss a message |
 | H | Toggle Japanese help |
+| Tab / X | Open the field menu; return one level inside it |
 | C | Show provisional collision masks |
 | R | Reset the scene and position |
 | F11 | Toggle fullscreen |
-| Esc | Dismiss a notice, or close the prototype |
+| Esc | Dismiss a notice, open the field menu, or return one menu level |
+| F10 | Close the prototype |
 
 The save point's explanation comes from recovered Mobile field text. Unsupported
 events show newly written prototype text. Saving itself is not implemented.
@@ -86,10 +90,10 @@ recorded in [the evidence record](contracts/doja-field-prototype-v1.json).
 
 ## Validation
 
-MSVC 19.44 Release build and all ten CTest groups pass, including asset-free tests
+MSVC 19.44 Release build and all eleven CTest groups pass, including asset-free tests
 for edge collision, boundaries, facing/interaction, object blocking, movement
-progress/reset, damaged/truncated bundles, bounded events and SDL rendering of known pixels. Three
-Python integration tests run the actual field executable using SDL's dummy
+progress/reset, damaged/truncated bundles, bounded events, menu navigation/settings
+and SDL rendering of known pixels. Eleven Python integration tests run the actual field executable using SDL's dummy
 video driver; no game assets are involved in that regression suite.
 
 The real local Mobile scene also loads and renders successfully through SDL2.
@@ -100,7 +104,7 @@ was not confirmed. This is separate from the passing controller/replay tests.
 Optional local smoke (no visible window):
 
 ```powershell
-& .\build-field\foundation\Release\fftrainman_field.exe --scene local/field/scene.ftf --smoke --replay RUI --capture local/field/smoke.bmp --report local/field/smoke.json
+& .\build-field\foundation\Release\fftrainman_field.exe --scene local/field/scene.ftf --menu local/field/menu.ftm --smoke --replay M --capture local/field/smoke.bmp --report local/field/smoke.json
 ```
 
 Scene bundles now use `FTFIELD2`, preserving support for the older pixel-only
@@ -110,3 +114,5 @@ and no trailing bytes. Version 2 adds bounded local command arrays and at most
 128 message bindings/32 pages per binding. CRC detects corruption, not authenticity.
 Imported commands can run only the explicit native subset in FIELD_EVENTS.md.
 Smoke replay uses `I` for the same inspect/advance handler and `.` for one simulation tick.
+With a menu bundle, `M` opens the menu or goes back, `B` goes back, and directions/
+`I` navigate/confirm inside the menu. `--menu` is optional for headless legacy scenes.

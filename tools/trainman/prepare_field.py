@@ -91,7 +91,7 @@ def main():
             draw.text((7,y),line,font=font,fill="white"); y += 14
         return image
     name = panel(scene["name"].replace("\n"," "), 24)
-    help_image = panel("FFTrainman フィールド試作版\n矢印 / WASD: 移動　Enter / Z: 調べる\nR: 初期位置　C: 当たり判定　H: 操作\nセーブ・戦闘・マップ移動は準備中", 84)
+    help_image = panel("FFTrainman フィールド試作版\n矢印 / WASD: 移動　Enter / Z: 調べる\nTab / X / Esc: メニュー\nR: 初期位置　C: 当たり判定　H: 操作\nF10: 終了　セーブ・戦闘は準備中", 84)
     info = panel("このイベントは未対応です。\n移動と表示を確認できます。", 56)
     nothing = panel("ここには調べられる対象がありません。", 56)
     npcs = []

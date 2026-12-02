@@ -1,0 +1,52 @@
+{
+  "contract": "trainman/menu/read-only-v1",
+  "oracle_revision": "b913dbefd22cb44987d5195b772adb431a9007ab",
+  "jar_sha256": "83bca60ee71ab558e5b700f1abf6971b2e2bd87675ac911bf31e40410a811eb7",
+  "scratchpad_sha256": "1b78a67543ff365e810a05438de3fdd136790be8202a0c693a85e4aee4169123",
+  "decompile_manifest_sha256": "2ba9afe49e69bd9d75b139d039bd07f608ff9cfc5cb00071b1b5d5c82d0d5bb1",
+  "slot": 0,
+  "original_slot_loaded": true,
+  "party_members": 5,
+  "inventory_entries": 49,
+  "item_records": 60,
+  "glyphs": 347,
+  "bundle_sha256": "f6b3940ef9a595ad6710acd13ee3094900df3a699cacb3d9d063e4331940c2b3",
+  "original_execution": "40 boot frames then slot load via pinned DoJa stub harness",
+  "scratchpad_patch": {},
+  "resource_upconversion": false,
+  "oracle_rng_draws": 0,
+  "inputs_unchanged": true,
+  "menu_behavior_verified": false,
+  "limits": "Read-only slot snapshot; native controller/layout not original-game verified; default character art",
+  "date": "2026-12-02",
+  "edition": "Mobile DoJa, supplied Chapter3 save slot 0",
+  "evidence": {
+    "source_resources_and_snapshot": "M-ASSET",
+    "native_controller_layout_settings": "ENHANCEMENT",
+    "original_menu_behavior_comparison": "UNKNOWN"
+  },
+  "native_executable_sha256": "2f48de93fb60eb066957abd08c477a9fda49d026254cf939e9dde047224c3dcf",
+  "scene_bundle_sha256": "d9afc66045ce682d01b03bb3f096ebc3ffb3ae7ee7d3960e0394d1e73f162df9",
+  "pinned_local_snapshot_used": true,
+  "agent_changes_to_upstream": false,
+  "validation": {
+    "ctest_groups_passed": 11,
+    "python_tests_passed": 51,
+    "real_menu_screens_visually_inspected": true,
+    "sdl_navigation_settings_and_pause_checks": true,
+    "manual_keyboard_session_confirmed": false
+  },
+  "runtime": {
+    "menu_rng_draws": 0,
+    "party_and_inventory_read_only": true,
+    "preferences": "session only",
+    "audio": false
+  },
+  "limitations": [
+    "source save snapshot is separate from prototype field state",
+    "no item use, equip/job changes, magic, formation, suspend or saving",
+    "English applies to menu labels; recovered game names/descriptions remain Japanese",
+    "default character graphics and prototype layout; no handset/menu behavior parity claim",
+    "Windows x64 only tested"
+  ]
+}

@@ -1,6 +1,7 @@
 #define SDL_MAIN_HANDLED
 #include <SDL.h>
 #include "trainman/field.hpp"
+#include "menu_sdl.hpp"
 #include <algorithm>
 #include <fstream>
 #include <iostream>
@@ -11,7 +12,7 @@
 namespace {
 using namespace trainman::field;
 struct Options {
-    std::filesystem::path scene, capture, report;
+    std::filesystem::path scene, menu, capture, report;
     std::string replay;
     bool smoke = false;
 };
@@ -20,16 +21,17 @@ Options options(int argc, char** argv) {
     for (int i = 1; i < argc; ++i) {
         const std::string arg = argv[i];
         if (arg == "--smoke") result.smoke = true;
-        else if (arg == "--scene" || arg == "--capture" || arg == "--report" || arg == "--replay") {
+        else if (arg == "--scene" || arg == "--menu" || arg == "--capture" || arg == "--report" || arg == "--replay") {
             if (++i == argc) throw std::runtime_error("missing option value");
             if (arg == "--scene") result.scene = std::filesystem::u8path(argv[i]);
+            else if (arg == "--menu") result.menu = std::filesystem::u8path(argv[i]);
             else if (arg == "--capture") result.capture = std::filesystem::u8path(argv[i]);
             else if (arg == "--report") result.report = std::filesystem::u8path(argv[i]);
             else result.replay = argv[i];
         } else throw std::runtime_error("unknown option: " + arg);
     }
-    if (result.scene.empty()) throw std::runtime_error("usage: fftrainman_field --scene local-scene.ftf [--smoke --replay UDLR --capture image.bmp --report session.json]");
-    if (result.replay.size() > 4096 || result.replay.find_first_not_of("UDLRI.") != std::string::npos ||
+    if (result.scene.empty()) throw std::runtime_error("usage: fftrainman_field --scene scene.ftf [--menu menu.ftm] [--smoke --replay UDLRIMB. --capture image.bmp --report session.json]");
+    if (result.replay.size() > 4096 || result.replay.find_first_not_of("UDLRIMB.") != std::string::npos ||
         (!result.smoke && !result.replay.empty())) throw std::runtime_error("invalid smoke replay");
     return result;
 }
@@ -72,6 +74,12 @@ int run(const Options& config) {
     const Scene scene = load_scene(config.scene);
     Walker walker(scene);
     EventRunner events;
+    std::unique_ptr<trainman::menu::Data> menu_data;
+    std::unique_ptr<trainman::menu::Controller> menu;
+    if (!config.menu.empty()) {
+        menu_data=std::make_unique<trainman::menu::Data>(trainman::menu::load(config.menu));
+        menu=std::make_unique<trainman::menu::Controller>(unsigned(menu_data->members.size()),unsigned(menu_data->inventory.size()));
+    }
     SDL_SetMainReady();
     SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "0");
     checked(SDL_Init(SDL_INIT_VIDEO | SDL_INIT_TIMER));
@@ -84,6 +92,8 @@ int run(const Options& config) {
         SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC);
     if (!raw) raw = SDL_CreateRenderer(window.get(),-1,SDL_RENDERER_SOFTWARE);
     std::unique_ptr<SDL_Renderer, decltype(&SDL_DestroyRenderer)> renderer(checked(raw),SDL_DestroyRenderer);
+    std::unique_ptr<trainman::menu::View> menu_view;
+    if(menu_data) menu_view=std::make_unique<trainman::menu::View>(raw,*menu_data);
     checked(SDL_RenderSetLogicalSize(raw,240,320)); checked(SDL_RenderSetIntegerScale(raw,SDL_TRUE));
     auto lower = texture(raw,scene.lower,false), upper = texture(raw,scene.upper), avatar = texture(raw,scene.avatar);
     auto name = texture(raw,scene.name), help = texture(raw,scene.help);
@@ -113,6 +123,22 @@ int run(const Options& config) {
         }
     };
     auto busy = [&] { return events.status()==EventStatus::message || events.status()==EventStatus::frames; };
+    auto menu_input = [&](trainman::menu::Input input) {
+        if(!menu) return;
+        const auto scale=menu->scale();const bool fullscreen=menu->fullscreen();
+        menu->input(input);
+        if(menu->fullscreen()!=fullscreen) checked(SDL_SetWindowFullscreen(window.get(),menu->fullscreen()?SDL_WINDOW_FULLSCREEN_DESKTOP:0));
+        if(menu->scale()!=scale) SDL_SetWindowSize(window.get(),int(menu->scale())*240,int(menu->scale())*320);
+        show_help=menu->help();
+    };
+    auto toggle_menu = [&] {
+        if(!menu) return;
+        if(menu->active()) menu_input(trainman::menu::Input::back);
+        else {
+            menu->sync_display(show_help,(SDL_GetWindowFlags(window.get())&SDL_WINDOW_FULLSCREEN_DESKTOP)!=0);
+            menu->open(!walker.moving()&&!panel&&!busy());
+        }
+    };
     auto interact = [&] {
         if (panel==3) {
             if (message_page+1<messages[message_index].size()) ++message_page;
@@ -132,6 +158,7 @@ int run(const Options& config) {
         }
     };
     auto tick = [&] {
+        if(menu && menu->active()) return;
         const auto previous=events.status(); events.tick();
         if (previous!=events.status()) sync_event();
         if (!panel && !busy()) walker.tick();
@@ -176,14 +203,18 @@ int run(const Options& config) {
         } else if (show_help) {
             SDL_Rect rect{0,236,240,84}; checked(SDL_RenderCopy(raw,help.get(),nullptr,&rect));
         }
+        if(menu && menu->active()) menu_view->draw(*menu,SDL_GetTicks()/1000);
     };
     if (config.smoke) {
         for (char command : config.replay) {
-            if (command=='I') { interact(); continue; }
+            if (command=='M') {toggle_menu();continue;}
+            if (command=='B') {if(menu&&menu->active())menu_input(trainman::menu::Input::back);else if(panel)interact();continue;}
+            if (command=='I') {if(menu&&menu->active())menu_input(trainman::menu::Input::confirm);else interact();continue;}
             if (command=='.') { tick(); continue; }
             auto d = command=='U' ? Direction::up : command=='D' ? Direction::down :
                 command=='L' ? Direction::left : Direction::right;
-            if (!panel && !busy()) walker.move(d);
+            if(menu && menu->active()) menu_input(static_cast<trainman::menu::Input>(unsigned(d)));
+            else if (!panel && !busy()) walker.move(d);
             for (unsigned i=0;i<4;++i) tick();
         }
         render(); capture(raw,config.capture); SDL_RenderPresent(raw);
@@ -198,14 +229,27 @@ int run(const Options& config) {
                     if (event.window.event==SDL_WINDOWEVENT_FOCUS_LOST) focused=false;
                     if (event.window.event==SDL_WINDOWEVENT_FOCUS_GAINED) focused=true;
                 }
-                if (event.type!=SDL_KEYDOWN || event.key.repeat) continue;
+                if (event.type!=SDL_KEYDOWN) continue;
                 const auto key=event.key.keysym.sym;
-                if (key==SDLK_ESCAPE) { if (panel) interact(); else running=false; }
+                if(event.key.repeat && !(menu && menu->active() && key_direction(key)>=0)) continue;
+                if(key==SDLK_F10) {running=false;continue;}
+                if(key==SDLK_F11) {
+                    checked(SDL_SetWindowFullscreen(window.get(),SDL_GetWindowFlags(window.get())&SDL_WINDOW_FULLSCREEN_DESKTOP?0:SDL_WINDOW_FULLSCREEN_DESKTOP));
+                    if(menu) menu->sync_display(show_help,(SDL_GetWindowFlags(window.get())&SDL_WINDOW_FULLSCREEN_DESKTOP)!=0);
+                    continue;
+                }
+                if(menu && menu->active()) {
+                    const int direction=key_direction(key);
+                    if(direction>=0) menu_input(static_cast<trainman::menu::Input>(direction));
+                    else if(key==SDLK_RETURN || key==SDLK_z || key==SDLK_SPACE) menu_input(trainman::menu::Input::confirm);
+                    else if(key==SDLK_ESCAPE || key==SDLK_BACKSPACE || key==SDLK_TAB || key==SDLK_x) menu_input(trainman::menu::Input::back);
+                    continue;
+                }
+                if(key==SDLK_TAB || key==SDLK_x) {toggle_menu();continue;}
+                if (key==SDLK_ESCAPE) { if (panel) interact(); else if(menu)toggle_menu();else running=false; }
                 else if (key==SDLK_h) show_help=!show_help;
                 else if (key==SDLK_c) collision=!collision;
                 else if (key==SDLK_r) { walker.reset(); events.reset(); panel=0; message_index=-1; message_page=0; }
-                else if (key==SDLK_F11) checked(SDL_SetWindowFullscreen(window.get(),
-                    SDL_GetWindowFlags(window.get()) & SDL_WINDOW_FULLSCREEN_DESKTOP ? 0 : SDL_WINDOW_FULLSCREEN_DESKTOP));
                 else if (key==SDLK_RETURN || key==SDLK_z || key==SDLK_SPACE) {
                     interact();
                 } else if (!panel && !busy()) {
@@ -216,7 +260,7 @@ int run(const Options& config) {
             const double now=double(SDL_GetPerformanceCounter())/double(SDL_GetPerformanceFrequency());
             accumulated += std::min(now-previous,0.2); previous=now;
             while (accumulated>=1.0/15.0) {
-                if (!panel && focused) {
+                if (!panel && focused && !(menu && menu->active())) {
                     if (!walker.moving() && !busy()) { const int d=held_direction(); if (d>=0) walker.move(static_cast<Direction>(d)); }
                 }
                 if (focused) tick();
@@ -244,6 +288,17 @@ int run(const Options& config) {
             out << ']';
         }
         out << ']'
+            << ",\n  \"menu_available\": " << (menu?"true":"false")
+            << ", \"menu_screen\": " << (menu?unsigned(menu->screen()):0)
+            << ", \"menu_command\": " << (menu?menu->command():0)
+            << ", \"menu_member\": " << (menu?menu->member():0)
+            << ", \"menu_item\": " << (menu?menu->item():0)
+            << ", \"menu_equipment_slot\": " << (menu?menu->equipment_slot():0)
+            << ", \"menu_page\": " << (menu?menu->page():0)
+            << ", \"menu_language\": " << (menu?menu->language():0)
+            << ", \"menu_scale\": " << (menu?menu->scale():2)
+            << ", \"menu_fullscreen\": " << (menu&&menu->fullscreen()?"true":"false")
+            << ", \"field_help\": " << (show_help?"true":"false")
             << ",\n  \"mobile_behavior_verified\": false, \"audio\": false\n}\n";
         if (!out) throw std::runtime_error("cannot write local session report");
     }

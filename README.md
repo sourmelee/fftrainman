@@ -5,8 +5,11 @@ A local walkable field prototype is available; no playable Mobile chapter yet.
 Verification is scoped per contract.
 
 On the prepared Windows checkout, double-click `Run FFTrainman Field.cmd`.
-Arrow keys/WASD move; Enter/Z inspect; H toggles help; Esc closes.
+Arrow keys/WASD move; Enter/Z inspect; Tab/X/Esc opens the menu; F10 closes.
 See [field prototype setup and limits](docs/trainman/FIELD_PROTOTYPE.md).
+The [field menu](docs/trainman/MENU.md) shows the recovered five-member party,
+inventory, equipment and status. Config changes menu language, window scale,
+field help and fullscreen. Item use, equipment changes and saving remain pending.
 The forest save point now runs a bounded script subset, displays its recovered
 Japanese explanation and remembers dismissal for the current session.
 Seven dispatcher operations have narrow original-JVM comparison evidence;
@@ -17,8 +20,8 @@ FFOracle research is pinned to `b913dbefd22cb44987d5195b772adb431a9007ab` in
 `sourmelee/ffl-ffd-analysis`. Neither upstream repository is modified.
 
 Portable C++17, Windows first, SDL2 behind a hardware-independent renderer.
-Japanese and original episodic behavior default; English and continuous mode are
-planned options. Android restoration is opt-in. The latest recoverable DoJa release
+Japanese and original episodic behavior default. English menu labels are available;
+full-game English and continuous mode remain planned. Android restoration is opt-in. The latest recoverable DoJa release
 of each chapter is canonical, with documented earlier differences preserved.
 
 See the [build instructions](docs/trainman/BUILD.md), [charter](docs/trainman/CHARTER.md),
