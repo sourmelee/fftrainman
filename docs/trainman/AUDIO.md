@@ -89,5 +89,30 @@ Synthetic CTest/Python tests require no game files.
 
 Native MFi first-pass decoding, bounded loop dispatch, elapsed-time scheduling
 and [ordinary-note planning](MFI_DISPATCH.md#ordinary-note-planning) are
-available. Instrument selection, device-specific controls, synthesis and
-playback remain pending.
+available. The diagnostic renderer now makes that note schedule audible.
+
+## Diagnostic WAV preview
+
+From the repository root, render an original or synthetic MFi file to a new WAV:
+
+```powershell
+.\build-field\foundation\Release\fftrainman.exe --render-mfi-preview local\test.mld local\preview.wav
+```
+
+Contract `doja/audio/diagnostic-tone-preview-v1` renders mono, 48 kHz, 16-bit PCM.
+The renderer converts elapsed microseconds to sample indices and preserves
+dispatch order when events land on the same sample. Mode 0 uses a sine wave.
+Mode 1 uses a decaying two-harmonic tone. Equal temperament with A4 at 440 Hz,
+the 2 ms attack and 8 ms release, and the soft limiter are diagnostic choices.
+The renderer uses no RNG or instrument samples.
+
+Output is capped at 30 seconds, including the final fade. A partial note plan can
+produce a faded prefix and the command reports why the plan stopped. A dense
+preview above 64 concurrent voices, including release tails, fails before
+creating the WAV. The command creates a new file and refuses to replace an
+existing destination. Source data stays read-only. [RIFF/WAVE format](https://learn.microsoft.com/en-us/windows/win32/xaudio2/resource-interchange-file-format--riff-).
+
+Windows Release tests check sample count, pitch, a gate spanning a tempo change,
+simultaneous tones, partial renders, output limits, and preservation of existing
+files. They use generated sequences only. Patch mapping, device-specific
+controls, handheld timbre and in-game audio playback remain open.

@@ -161,4 +161,5 @@ counters, tie ordering, zero-duration loops and gate lifecycle behavior. CTest r
 these when Python is available; manual unittest runs can set
 `TRAINMAN_MFI_DISPATCH_PROBE` to the built probe's absolute path.
 
-Instrument selection, device commands and sound synthesis remain open.
+The [diagnostic WAV renderer](AUDIO.md#diagnostic-wav-preview) consumes this
+plan with reference tones. Handset instruments and device commands remain open.

@@ -59,8 +59,9 @@ target_link_libraries(fftrainman PRIVATE trainman_survey)
 add_executable(trainman_survey_tests tests/survey_tests.cpp)
 target_link_libraries(trainman_survey_tests PRIVATE trainman_survey)
 add_test(NAME trainman_survey_contracts COMMAND trainman_survey_tests)
-add_library(trainman_mobile_audio src/mobile_audio.cpp src/mfi_events.cpp src/mfi_dispatch.cpp)
+add_library(trainman_mobile_audio src/mobile_audio.cpp src/mfi_events.cpp src/mfi_dispatch.cpp src/mfi_preview.cpp)
 target_link_libraries(trainman_mobile_audio PUBLIC trainman_mobile_import)
+target_link_libraries(fftrainman PRIVATE trainman_mobile_audio)
 add_executable(trainman_audio_probe src/audio_probe.cpp)
 target_link_libraries(trainman_audio_probe PRIVATE trainman_mobile_audio)
 add_executable(trainman_mfi_event_probe src/mfi_event_probe.cpp)
@@ -72,6 +73,9 @@ target_link_libraries(trainman_note_gate_tests PRIVATE trainman_mobile_audio)
 add_test(NAME trainman_note_gate_contracts COMMAND trainman_note_gate_tests)
 find_package(Python3 3.8 COMPONENTS Interpreter QUIET)
 if(Python3_Interpreter_FOUND)
+  add_test(NAME trainman_mfi_preview_contracts COMMAND ${CMAKE_COMMAND} -E env
+    "TRAINMAN_APP=$<TARGET_FILE:fftrainman>"
+    ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/../tools/trainman/test_mfi_preview.py)
   add_test(NAME trainman_checkpoint_contracts COMMAND ${CMAKE_COMMAND} -E env
     "TRAINMAN_APP=$<TARGET_FILE:fftrainman>"
     ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/../tools/trainman/test_checkpoint.py)
