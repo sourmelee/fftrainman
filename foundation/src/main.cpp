@@ -1,7 +1,12 @@
 #include "trainman/mobile_import.hpp"
 #include <iostream>
+
+int run_checkpoint_demo(const std::filesystem::path&);
+
 namespace {
 int run(const std::vector<std::filesystem::path>& args) {
+    if (args.size() == 3 && args[1] == "--checkpoint-demo")
+        return run_checkpoint_demo(args[2]);
     if (args.size() == 5 && args[1] == "--inspect-mobile") {
         trainman::doja::NativeMobileImporter importer;
         const auto result = importer.inspect({args[2].u8string(), args[3].u8string(), args[4].u8string()});
@@ -15,13 +20,14 @@ int run(const std::vector<std::filesystem::path>& args) {
         return 1;
     }
     if (args.size() != 1) {
-        std::cerr << "Use --inspect-mobile JAR JAM SCRATCHPAD_DIRECTORY\n"; return 2;
+        std::cerr << "Use --inspect-mobile JAR JAM SCRATCHPAD_DIRECTORY or --checkpoint-demo FILE.ftc\n"; return 2;
     }
     std::cout << "FFTrainman " << trainman::version
               << "\nDoJa preservation foundation; no playable Mobile implementation.\n"
               << "Defaults: Japanese, episodic, Android restoration disabled.\n"
               << "Native seeded RNG verified separately; gameplay verification is pending.\n"
-              << "Inspect local files: --inspect-mobile JAR JAM SCRATCHPAD_DIRECTORY\n";
+              << "Inspect local files: --inspect-mobile JAR JAM SCRATCHPAD_DIRECTORY\n"
+              << "Try an original checkpoint demo: --checkpoint-demo FILE.ftc\n";
     return 0;
 }
 } // namespace

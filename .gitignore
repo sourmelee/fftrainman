@@ -15,3 +15,5 @@ __pycache__/
 *.class
 *.ftf
 *.ftm
+*.ftc
+.ftcheckpoint-*/

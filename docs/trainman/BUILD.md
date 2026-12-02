@@ -8,6 +8,21 @@ ctest --test-dir build -C Release --output-on-failure
 python -m unittest discover -s tools/trainman -p test_*.py
 ```
 
+The original Weather Station Survey demo exercises local save and resume. On a
+prepared Windows checkout, open `Run Checkpoint Demo.cmd`. Enter one command at a
+time. W/A/S/D move, K saves, L restores, and Q quits. Opening the demo again
+resumes the last checkpoint. The launcher stores it at
+`local/checkpoints/weather-survey.ftc`. With another build directory, pass
+`--checkpoint-demo PATH.ftc` to its `fftrainman` executable.
+
+Contract `trainman/checkpoint/v1` is an original engine format. It records a
+version, scenario identity, bounded payload and CRC32. The demo payload stores
+the current tile and three sensor flags. Checkpoint I/O consumes no RNG and uses
+no game timing. The writer stages and closes the file beside its destination
+before publishing it. The tests cover process restarts, replacement and file
+validation. Recovery after power loss and Mobile save compatibility are outside
+the tested scope.
+
 Optional SDL2 targets: configure with `-DTRAINMAN_WITH_SDL2=ON` and
 `-DSDL2_DIR=<SDL2 CMake config directory>`. `fftrainman_sdl` displays a synthetic
 solid frame. `fftrainman_field` runs an explicitly prepared local scene; see
