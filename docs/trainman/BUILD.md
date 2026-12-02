@@ -15,6 +15,14 @@ resumes the last checkpoint. The launcher stores it at
 `local/checkpoints/weather-survey.ftc`. With another build directory, pass
 `--checkpoint-demo PATH.ftc` to its `fftrainman` executable.
 
+The SDL2 build also offers `Run Weather Station.cmd`. Use the arrow keys or
+W/A/S/D to walk the rover around the board, K to save, L to restore, and Esc to
+quit. The three sensor indicators turn green as you visit their tiles. The
+graphical and terminal demos share the same checkpoint. Saving mid-step records
+the last completed tile. Movement takes 280 ms per tile, with a procedural stride
+tied to the movement phase. The demo uses original artwork and consumes no RNG.
+The [walking audit](WALKING_AUDIT.md) records the separate Java comparison.
+
 Contract `trainman/checkpoint/v1` is an original engine format. It records a
 version, scenario identity, bounded payload and CRC32. The demo payload stores
 the current tile and three sensor flags. Checkpoint I/O consumes no RNG and uses

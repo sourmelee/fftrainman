@@ -1,41 +1,9 @@
-#include "trainman/checkpoint.hpp"
+#include "trainman/survey.hpp"
 #include <array>
 #include <iostream>
 
 namespace {
-constexpr std::string_view identity = "weather-station.v1";
-constexpr unsigned side = 5;
-constexpr std::array<unsigned, 3> sensors{4, 12, 20};
-
-struct Survey {
-    unsigned position = 0;
-    unsigned readings = 0;
-
-    void move(int dx, int dy) {
-        const int x = int(position % side) + dx;
-        const int y = int(position / side) + dy;
-        if (x < 0 || y < 0 || x >= int(side) || y >= int(side))
-            return;
-        position = unsigned(y) * side + unsigned(x);
-        for (std::size_t station = 0; station < sensors.size(); ++station)
-            if (sensors[station] == position)
-                readings |= 1u << station;
-    }
-
-    trainman::doja::Bytes bytes() const {
-        return {static_cast<std::uint8_t>(position), static_cast<std::uint8_t>(readings)};
-    }
-};
-
-Survey restore(const std::filesystem::path& path) {
-    const auto payload = trainman::checkpoint::load(path, identity);
-    if (payload.size() != 2 || payload[0] >= side * side || payload[1] >= (1u << sensors.size()))
-        throw std::runtime_error("Invalid survey state.");
-    for (std::size_t station = 0; station < sensors.size(); ++station)
-        if (sensors[station] == payload[0] && !(payload[1] & (1u << station)))
-            throw std::runtime_error("Invalid survey state.");
-    return {payload[0], payload[1]};
-}
+using namespace trainman::survey;
 
 void draw(const Survey& survey) {
     std::array<char, side * side> board;
@@ -64,7 +32,7 @@ int run_checkpoint_demo(const std::filesystem::path& path) {
     Survey survey;
     try {
         if (std::filesystem::symlink_status(path).type() != std::filesystem::file_type::not_found) {
-            survey = restore(path);
+            survey = Survey::restore(path);
             std::cout << "Checkpoint restored.\n";
         }
     } catch (const std::exception& error) {
@@ -86,10 +54,10 @@ int run_checkpoint_demo(const std::filesystem::path& path) {
         else if (command == "k" || command == "K" || command == "l" || command == "L") {
             try {
                 if (command == "k" || command == "K") {
-                    trainman::checkpoint::save(path, identity, survey.bytes());
+                    survey.save(path);
                     std::cout << "Checkpoint saved.\n";
                 } else {
-                    survey = restore(path);
+                    survey = Survey::restore(path);
                     std::cout << "Checkpoint restored.\n";
                 }
             } catch (const std::exception& error) {
