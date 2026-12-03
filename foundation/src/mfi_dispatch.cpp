@@ -19,6 +19,16 @@ struct Slot {
     std::vector<Cursor> snapshot;
 };
 
+struct ChannelPitch {
+    int coarse = 32, fine = 32;
+    unsigned range = MfiPitch{}.range;
+    MfiPitch applied;
+
+    MfiPitch pending() const {
+        return {((coarse - 32) * 32 + (fine - 32)) * 8, range};
+    }
+};
+
 MfiDispatch dispatch_tracks(const std::vector<MfiTrackEvents>& tracks, const DispatchLimits& limits) {
     std::vector<Cursor> cursors(tracks.size());
     for (std::size_t i = 0; i < tracks.size(); ++i)
@@ -215,6 +225,7 @@ MfiNotePlan route_mfi_notes(const Bytes& bytes, const DispatchLimits& limits) {
     std::array<MfiPatch, 64> patches{};
     std::array<unsigned, 64> levels;
     levels.fill(mfi_full_channel_level);
+    std::array<ChannelPitch, 64> pitches{};
     NoteGates gates;
     const auto timestamp = [&](std::uint64_t tick) {
         if (tick <= dispatch.end_tick)
@@ -225,7 +236,8 @@ MfiNotePlan route_mfi_notes(const Bytes& bytes, const DispatchLimits& limits) {
         for (const auto& action : actions) {
             const auto patch = action.on ? patches[action.channel] : MfiPatch{};
             const auto release_level = action.on ? mfi_full_channel_level : levels[action.channel];
-            result.actions.push_back({action, timestamp(action.tick), patch, release_level});
+            const auto release_pitch = action.on ? MfiPitch{} : pitches[action.channel].applied;
+            result.actions.push_back({action, timestamp(action.tick), patch, release_level, release_pitch});
             result.end_tick = std::max(result.end_tick, action.tick);
         }
     };
@@ -234,6 +246,13 @@ MfiNotePlan route_mfi_notes(const Bytes& bytes, const DispatchLimits& limits) {
             return;
         result.level_changes.push_back({tick, timestamp(tick), channel, level});
         levels[channel] = level;
+    };
+    const auto apply_pitch = [&](std::uint64_t tick, unsigned channel, MfiPitch pitch) {
+        auto& current = pitches[channel].applied;
+        if (pitch.bend == current.bend && pitch.range == current.range)
+            return;
+        result.pitch_changes.push_back({tick, timestamp(tick), channel, pitch});
+        current = pitch;
     };
     for (const auto& dispatched : dispatch.events) {
         const auto tick = dispatched.tick;
@@ -274,6 +293,26 @@ MfiNotePlan route_mfi_notes(const Bytes& bytes, const DispatchLimits& limits) {
                     set_level(tick, channel, unsigned(level));
                 }
                 break;
+            case 0xe4:
+            case 0xe7:
+            case 0xe8:
+            case 0xe9:
+                if (const auto channel = voice_map[lane]; channel < 16) {
+                    auto& pitch = pitches[channel];
+                    const auto payload = int(value & 63);
+                    if (event.command == 0xe7) {
+                        if (payload <= 24)
+                            pitch.range = unsigned(payload);
+                    } else if (event.command == 0xe4) {
+                        pitch.coarse = payload;
+                        apply_pitch(tick, channel, pitch.pending());
+                    } else {
+                        pitch.fine = payload;
+                        if (event.command == 0xe8)
+                            apply_pitch(tick, channel, pitch.pending());
+                    }
+                }
+                break;
             case 0xba:
                 if (dispatched.track == 0 && value < 128) {
                     const auto mode = value & 7;
@@ -292,8 +331,11 @@ MfiNotePlan route_mfi_notes(const Bytes& bytes, const DispatchLimits& limits) {
                     emit(gates.stop(tick));
                     std::iota(voice_map.begin(), voice_map.end(), 0u);
                     patches.fill(MfiPatch{});
-                    for (unsigned channel = 0; channel < 16; ++channel)
+                    for (unsigned channel = 0; channel < 16; ++channel) {
                         set_level(tick, channel, mfi_full_channel_level);
+                        apply_pitch(tick, channel, MfiPitch{});
+                        pitches[channel] = {};
+                    }
                 }
                 break;
             }

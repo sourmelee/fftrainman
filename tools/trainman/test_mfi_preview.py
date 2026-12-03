@@ -122,6 +122,32 @@ class PreviewTests(unittest.TestCase):
         self.assertFalse(any(samples[1920:4320]))
         self.assertGreater(max(abs(i) for i in samples[4800:8500]), 4000)
 
+    def test_pitch_bends_change_frequency_at_tempo_adjusted_time_without_retrigger(self):
+        note_on = note(0, 24, 71)
+        tempo = system(11, 0xc3, 250)
+        self.assertEqual(self.render(mfi(note_on + tempo + end(60))).returncode, 0)
+        unbent = self.samples()
+        self.output.unlink()
+        octave_up = note_on + system(0, 0xe7, 24) + tempo + system(0, 0xe4, 48)
+        self.assertEqual(self.render(mfi(octave_up + end(60))).returncode, 0)
+        held = self.samples()
+        self.output.unlink()
+        track = (octave_up + system(20, 0xe7, 12) + system(10, 0xe9, 0)
+                 + system(10, 0xe4, 16) + system(10, 0xe8, 32) + end(10))
+        result = self.render(mfi(track))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        bent = self.samples()
+        self.assertEqual(bent[:5281], unbent[:5281])
+        self.assertEqual(bent[:14881], held[:14881])
+
+        for start, stop, frequency in (
+                (6000, 14880, 880),
+                (14900, 17280, 440 * 2 ** (-6.375 / 12)),
+                (17300, 19680, 440 * 2 ** (-6 / 12))):
+            window = bent[start:stop]
+            cycles = sum(a <= 0 < b for a, b in zip(window, window[1:]))
+            self.assertAlmostEqual(cycles, frequency * (stop - start) / 48000, delta=1)
+
     def test_too_many_preview_voices_produces_no_file(self):
         track = b"".join(note(0, key, 100) for key in range(62))
         track += note(0, 0x40, 100) + note(0, 0x41, 100) + note(0, 0x42, 100)

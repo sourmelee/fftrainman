@@ -110,7 +110,7 @@ waits for SDL to empty its audio queue, then allows two device buffer periods
 for the final samples. WAV export is also available in builds without SDL2.
 [SDL2 audio queue documentation](https://wiki.libsdl.org/SDL2/SDL_GetQueuedAudioSize).
 
-Contract `doja/audio/diagnostic-tone-preview-v2` renders mono, 48 kHz, 16-bit PCM.
+Contract `doja/audio/diagnostic-tone-preview-v3` renders mono, 48 kHz, 16-bit PCM.
 The renderer converts elapsed microseconds to sample indices and preserves
 dispatch order when events land on the same sample. Mode 0 uses a sine wave.
 Mode 1 uses a decaying two-harmonic tone. Equal temperament with A4 at 440 Hz,
@@ -124,13 +124,20 @@ oscillator phase, and release tails keep their level at release. The gain curve
 and release behavior are diagnostic choices. The handheld's gain curve and
 audio output remain unverified.
 
+The [planned pitch bends](MFI_DISPATCH.md#channel-pitch-bends) retune sustained
+tones without restarting them. The diagnostic renderer scales each tone by
+`2^(signed_bend * range / (8192 * 12))` from the bend's sample onward, retaining
+oscillator phase. Release tails keep the pitch at release. The diagnostic
+oscillators use equal temperament. Handset pitch and instrument response
+remain unverified.
+
 Output is capped at 30 seconds, including the final fade. A partial note plan can
 produce a faded prefix and the command reports why the plan stopped. A dense
 preview above 64 concurrent voices, including release tails, fails before
 creating the WAV. The command creates a new file and refuses to replace an
 existing destination. Source data stays read-only. [RIFF/WAVE format](https://learn.microsoft.com/en-us/windows/win32/xaudio2/resource-interchange-file-format--riff-).
 
-Windows Release tests check sample count, pitch, tempo changes, simultaneous
+Windows Release tests check sample count, pitch bends, tempo changes, simultaneous
 tones, channel isolation, mute and restore during a sustained note, reset,
 partial renders, output limits, and preservation of existing files. Direct
 playback tests use SDL's dummy driver to check queue draining

@@ -149,6 +149,25 @@ channel level separately for the diagnostic renderer. Synthetic Windows Release
 tests cover remapping, both clamps, changes at the same tick, rewind, reset, and
 ignored controller destinations. No RNG is consumed.
 
+### Channel pitch bends
+
+`E4` applies a coarse value with the cached fine value. `E8` stores and applies
+the fine value with the cached coarse value. `E9` stores a fine value for later
+use. `E7` stores a range of 0–24 semitones, which takes effect at the next
+`E4` or `E8`. These commands use the current voice map and act on channels
+0–15. Coarse and fine start at 32 and range starts at two semitones. Track-zero
+`BF` releases gates before restoring these defaults. The Mobile command rules
+and default range use the pinned Soundlib research.
+[MFi channel commands](https://raw.githubusercontent.com/Magstic/MLD_Player/511c07235cbd3b1f90615745cb30da380359097c/docs/mld_canonical_spec.md) ·
+[Reference channel state](https://github.com/Magstic/MLD_Player/blob/511c07235cbd3b1f90615745cb30da380359097c/src/mld/semantic/MelodyState.java).
+
+The `--notes` field `pitch_changes` contains
+`[tick, microseconds, channel, signed_bend, range]` entries in dispatch order.
+The signed bend is the backend value minus 8192. Entries record changes to
+applied settings. A gate release retains the pitch applied when it ends.
+Synthetic Windows Release tests cover remapping, deferred controls, an ignored
+range and channel, and reset. No RNG is consumed.
+
 Synthetic Windows Release checks cover mapped pitch and patch metadata,
 cross-track refresh, tempo changes during a gate, held gates at bounded stops,
 same-tick expiries, force stops, resets and loop-carried assignments.

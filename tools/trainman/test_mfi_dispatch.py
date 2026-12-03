@@ -156,6 +156,20 @@ class DispatchTests(unittest.TestCase):
             [6, 60000, 3, 63], [6, 60000, 3, 5], [7, 70000, 3, 63],
         ])
 
+    def test_pitch_applies_cached_fine_and_range_to_the_mapped_channel(self):
+        track = (system(0, 0xe5, 0x43) + system(0, 0xe9, 0x40) + system(0, 0xe7, 0x4c)
+                 + system(1, 0xe4, 0x70) + system(1, 0xe9, 0x7f)
+                 + system(0, 0xe7, 0x58) + system(0, 0xe7, 0x59)
+                 + system(1, 0xe8, 0x60) + system(0, 0xe5, 0x60)
+                 + system(1, 0xe4, 0x40) + system(1, 0xbf, 0)
+                 + system(0, 0xe5, 0x43) + system(1, 0xe4, 0x70) + end(1))
+        plan = self.run_mfi(mfi(track), "--notes")["note_plan"]
+        self.assertEqual(plan["reason"], "complete")
+        self.assertEqual(plan["pitch_changes"], [
+            [1, 10000, 3, 3840, 12], [3, 30000, 3, 4096, 24],
+            [5, 50000, 3, 0, 2], [6, 60000, 3, 4096, 2],
+        ])
+
     def test_note_plan_limits_leave_open_gates_without_guessed_releases(self):
         track = note(0, 1, 5) + system(1, 0xba, 2) + note() + end()
         result = self.run_mfi(mfi(track), "--notes")

@@ -20,24 +20,33 @@ double channel_gain(unsigned level) {
     return double(level) / mfi_full_channel_level;
 }
 
+double pitch_ratio(MfiPitch pitch) {
+    return std::exp2(double(pitch.bend) * pitch.range / (8192 * 12));
+}
+
+struct ChannelPlayback {
+    double gain = 1, pitch_ratio = 1;
+};
+
 struct Voice {
     unsigned channel, key;
     std::size_t start;
     double amplitude, step;
     bool percussion;
     std::size_t release = sustained;
-    double phase = 0, release_level = 1, release_gain = 1;
+    double phase = 0, release_level = 1;
+    ChannelPlayback release_channel;
     double decay = 1;
 
     double attack_at(std::size_t frame) const {
         return std::min(1.0, double(frame - start) / attack_frames);
     }
 
-    void release_at(std::size_t frame, double gain) {
+    void release_at(std::size_t frame, ChannelPlayback channel_playback) {
         if (release != sustained)
             return;
         release_level = attack_at(frame);
-        release_gain = gain;
+        release_channel = channel_playback;
         release = frame;
     }
 
@@ -45,20 +54,20 @@ struct Voice {
         return release != sustained && (release_level == 0 || frame - release >= release_frames);
     }
 
-    double render(std::size_t frame, double gain) {
+    double render(std::size_t frame, ChannelPlayback channel_playback) {
         const double envelope = release == sustained ? attack_at(frame)
             : release_level * (1.0 - double(frame - release) / release_frames);
         if (release != sustained)
-            gain = release_gain;
+            channel_playback = release_channel;
         double wave = std::sin(phase);
         if (percussion) {
             wave = (0.65 * wave + 0.35 * std::sin(2 * phase)) * decay;
             decay *= 0.9996;
         }
-        phase += step;
+        phase += step * channel_playback.pitch_ratio;
         if (phase >= turn)
             phase -= turn;
-        return amplitude * envelope * wave * gain;
+        return amplitude * envelope * wave * channel_playback.gain;
     }
 };
 
@@ -91,8 +100,8 @@ MfiPreview render_mfi_preview(const Bytes& data) {
     voices.reserve(max_voices);
     std::size_t next = 0;
     std::size_t next_level = 0;
-    std::array<double, 64> gains;
-    gains.fill(1);
+    std::size_t next_pitch = 0;
+    std::array<ChannelPlayback, 64> channels{};
     auto drop_finished = [&](std::size_t frame) {
         voices.erase(std::remove_if(voices.begin(), voices.end(), [&](const Voice& voice) {
             return voice.finished(frame);
@@ -103,20 +112,26 @@ MfiPreview render_mfi_preview(const Bytes& data) {
         drop_finished(frame);
         if (frame == cutoff)
             for (auto& voice : voices)
-                voice.release_at(frame, gains[voice.channel]);
+                voice.release_at(frame, channels[voice.channel]);
         while (frame < cutoff && next_level < plan.level_changes.size() &&
                sample_from_us(plan.level_changes[next_level].microseconds) == frame) {
             const auto& change = plan.level_changes[next_level++];
-            gains[change.channel] = channel_gain(change.level);
+            channels[change.channel].gain = channel_gain(change.level);
+        }
+        while (frame < cutoff && next_pitch < plan.pitch_changes.size() &&
+               sample_from_us(plan.pitch_changes[next_pitch].microseconds) == frame) {
+            const auto& change = plan.pitch_changes[next_pitch++];
+            channels[change.channel].pitch_ratio = pitch_ratio(change.pitch);
         }
         while (frame < cutoff && next < plan.actions.size() &&
                sample_from_us(plan.actions[next].microseconds) == frame) {
             const auto& action = plan.actions[next++];
             const auto& note = action.gate;
             if (!note.on) {
+                const ChannelPlayback release{channel_gain(action.release_level), pitch_ratio(action.release_pitch)};
                 for (auto& voice : voices)
                     if (voice.channel == note.channel && voice.key == note.key)
-                        voice.release_at(frame, channel_gain(action.release_level));
+                        voice.release_at(frame, release);
             } else if (note.velocity) {
                 drop_finished(frame);
                 if (voices.size() == max_voices)
@@ -129,7 +144,7 @@ MfiPreview render_mfi_preview(const Bytes& data) {
         }
         double mixed = 0;
         for (auto& voice : voices)
-            mixed += voice.render(frame, gains[voice.channel]);
+            mixed += voice.render(frame, channels[voice.channel]);
         if (frame >= cutoff) {
             // End at zero even if a note was already partway through release at cutoff.
             mixed *= double(cutoff + release_frames - 1 - frame) / (release_frames - 1);
