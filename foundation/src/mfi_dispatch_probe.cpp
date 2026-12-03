@@ -94,6 +94,14 @@ int main(int argc, char** argv) {
                     std::cout << "null";
                 std::cout << ']';
             }
+            std::cout << "],\"level_changes\":[";
+            first = true;
+            for (const auto& change : note_plan->level_changes) {
+                if (!first) std::cout << ',';
+                first = false;
+                std::cout << '[' << change.tick << ',' << change.microseconds << ','
+                          << change.channel << ',' << change.level << ']';
+            }
             std::cout << "]}";
         }
         std::cout << "}\n";

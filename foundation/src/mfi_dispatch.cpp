@@ -213,6 +213,8 @@ MfiNotePlan route_mfi_notes(const Bytes& bytes, const DispatchLimits& limits) {
     std::array<unsigned, 128> voice_map;
     std::iota(voice_map.begin(), voice_map.end(), 0u);
     std::array<MfiPatch, 64> patches{};
+    std::array<unsigned, 64> levels;
+    levels.fill(mfi_full_channel_level);
     NoteGates gates;
     const auto timestamp = [&](std::uint64_t tick) {
         if (tick <= dispatch.end_tick)
@@ -222,9 +224,16 @@ MfiNotePlan route_mfi_notes(const Bytes& bytes, const DispatchLimits& limits) {
     const auto emit = [&](const std::vector<GateAction>& actions) {
         for (const auto& action : actions) {
             const auto patch = action.on ? patches[action.channel] : MfiPatch{};
-            result.actions.push_back({action, timestamp(action.tick), patch});
+            const auto release_level = action.on ? mfi_full_channel_level : levels[action.channel];
+            result.actions.push_back({action, timestamp(action.tick), patch, release_level});
             result.end_tick = std::max(result.end_tick, action.tick);
         }
+    };
+    const auto set_level = [&](std::uint64_t tick, unsigned channel, unsigned level) {
+        if (levels[channel] == level)
+            return;
+        result.level_changes.push_back({tick, timestamp(tick), channel, level});
+        levels[channel] = level;
     };
     for (const auto& dispatched : dispatch.events) {
         const auto tick = dispatched.tick;
@@ -256,6 +265,15 @@ MfiNotePlan route_mfi_notes(const Bytes& bytes, const DispatchLimits& limits) {
                     else patches[channel].bank = value & 63;
                 }
                 break;
+            case 0xe2:
+            case 0xe6:
+                if (const auto channel = voice_map[lane]; channel < 16) {
+                    const auto payload = int(value & 63);
+                    const auto level = event.command == 0xe2 ? payload
+                        : std::clamp(int(levels[channel]) + payload - 32, 0, int(mfi_full_channel_level));
+                    set_level(tick, channel, unsigned(level));
+                }
+                break;
             case 0xba:
                 if (dispatched.track == 0 && value < 128) {
                     const auto mode = value & 7;
@@ -274,6 +292,8 @@ MfiNotePlan route_mfi_notes(const Bytes& bytes, const DispatchLimits& limits) {
                     emit(gates.stop(tick));
                     std::iota(voice_map.begin(), voice_map.end(), 0u);
                     patches.fill(MfiPatch{});
+                    for (unsigned channel = 0; channel < 16; ++channel)
+                        set_level(tick, channel, mfi_full_channel_level);
                 }
                 break;
             }

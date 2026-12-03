@@ -91,6 +91,37 @@ class PreviewTests(unittest.TestCase):
         self.assertEqual(len(samples), 30 * 48000)
         self.assertEqual(samples[-1], 0)
 
+    def test_level_changes_follow_tempo_without_retrigger_or_channel_leak(self):
+        other_track = note(0, 31, 33) + end(33)
+        tempo = system(10, 0xc3, 250)
+        baseline = note(0, 24, 33) + tempo + end(23)
+        self.assertEqual(self.render(mfi(baseline, other_track)).returncode, 0)
+        full = self.samples()
+        self.output.unlink()
+        self.assertEqual(self.render(mfi(tempo + end(23), other_track)).returncode, 0)
+        other_only = self.samples()
+        self.output.unlink()
+        track = (note(0, 24, 33) + tempo + system(0, 0xe2, 0)
+                 + system(8, 0xe6, 63) + system(4, 0xe2, 63) + end(11))
+        result = self.render(mfi(track, other_track))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        controlled = self.samples()
+        self.assertEqual(controlled[:4800], full[:4800])
+        self.assertEqual(controlled[4800:6720], other_only[4800:6720])
+        self.assertNotEqual(controlled[6720:7680], other_only[6720:7680])
+        self.assertNotEqual(controlled[6720:7680], full[6720:7680])
+        self.assertEqual(controlled[7680:], full[7680:])
+
+    def test_reset_restores_level_without_reviving_a_muted_tail(self):
+        track = (note(0, 24, 20) + system(4, 0xe2, 0) + system(4, 0xbf, 0)
+                 + note(1, 24, 10) + end(10))
+        result = self.render(mfi(track))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        samples = self.samples()
+        self.assertTrue(any(samples[:1920]))
+        self.assertFalse(any(samples[1920:4320]))
+        self.assertGreater(max(abs(i) for i in samples[4800:8500]), 4000)
+
     def test_too_many_preview_voices_produces_no_file(self):
         track = b"".join(note(0, key, 100) for key in range(62))
         track += note(0, 0x40, 100) + note(0, 0x41, 100) + note(0, 0x42, 100)

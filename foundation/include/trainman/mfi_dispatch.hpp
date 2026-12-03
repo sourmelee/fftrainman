@@ -64,11 +64,20 @@ struct MfiPatch {
     unsigned mode = 0, bank = 0, program = 0;
 };
 
+inline constexpr unsigned mfi_full_channel_level = 63;
+
 struct MfiNoteAction {
     GateAction gate;
     std::uint64_t microseconds;
     // Snapshot on attack. Releases address the already active channel/key.
     MfiPatch patch;
+    // The channel level at a gate release, before subsequent controllers.
+    unsigned release_level = mfi_full_channel_level;
+};
+
+struct MfiLevelChange {
+    std::uint64_t tick, microseconds;
+    unsigned channel, level;
 };
 
 struct MfiNotePlan {
@@ -77,6 +86,7 @@ struct MfiNotePlan {
     std::string stop_reason;
     std::uint64_t end_tick = 0, end_microseconds = 0;
     std::size_t open_gates = 0;
+    std::vector<MfiLevelChange> level_changes;
 };
 
 // Ordinary modes 0 and 1 only. A complete stream can drain ending gates at

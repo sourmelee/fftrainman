@@ -11,7 +11,7 @@
 | M6 | Original title and chapter selection | Original JVM title references captured locally; native implementation pending |
 | M7 | Original field exploration and dialogue | Walkable scene, save-point message/session flag, bounded VM subset, read-only party/inventory/equipment/status menu; full field/menu behavior and gameplay pending |
 | M8 | Original battle behavior with differential regressions | Pending |
-| M9 | Native MFi playback, measured sequencing and synthesis | Timing and ordinary note plans support diagnostic WAV export and SDL2 playback. Handset instruments and in-game playback pending |
+| M9 | Native MFi playback, measured sequencing and synthesis | Timing, ordinary notes and channel volume support diagnostic WAV export and SDL2 playback. Handset instruments and in-game playback pending |
 | M10 | Independent saves, episodic/continuous chapter management | Pending |
 | M11 | First verified playable chapter | Pending |
 | M12 | Console feasibility and memory benchmarks | Deferred |

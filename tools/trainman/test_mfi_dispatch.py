@@ -141,6 +141,21 @@ class DispatchTests(unittest.TestCase):
             [False, 3, 30000, 7, 47, 126, None],
         ])
 
+    def test_channel_level_follows_voice_map_loop_and_reset(self):
+        track = (system(0, 0xe5, 0x43) + system(0, 0xe2, 0x4a) + dd()
+                 + system(1, 0xe6, 0x40) + system(1, 0xe6, 0x7f)
+                 + dd(1, operation=1, repeats=1)
+                 + system(0, 0xe6, 0x7f) + system(0, 0xe6, 0x7f)
+                 + system(0, 0xe2, 0x45) + system(0, 0xe5, 0x60)
+                 + system(0, 0xe2, 0x79) + system(1, 0xbf, 0) + end(1))
+        plan = self.run_mfi(mfi(track), "--notes")["note_plan"]
+        self.assertEqual(plan["reason"], "complete")
+        self.assertEqual(plan["level_changes"], [
+            [0, 0, 3, 10], [1, 10000, 3, 0], [2, 20000, 3, 31],
+            [4, 40000, 3, 0], [5, 50000, 3, 31], [6, 60000, 3, 62],
+            [6, 60000, 3, 63], [6, 60000, 3, 5], [7, 70000, 3, 63],
+        ])
+
     def test_note_plan_limits_leave_open_gates_without_guessed_releases(self):
         track = note(0, 1, 5) + system(1, 0xba, 2) + note() + end()
         result = self.run_mfi(mfi(track), "--notes")

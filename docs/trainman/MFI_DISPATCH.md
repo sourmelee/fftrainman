@@ -133,6 +133,22 @@ patch is `[mode, bank, program]`. A release carries null in that field.
 The opt-in output includes the existing timing fields. Raw and `--timed` output
 retain their previous shapes.
 
+### Channel levels
+
+The planner records `E2` absolute level and `E6` relative level on the currently
+mapped channel when it is in range 0–15. The initial level is 63. Relative commands
+add the low six bits minus 32 and clamp the result to 0–63. Levels persist across
+loop rewinds. Track-zero `BF` releases gates before restoring channel defaults.
+These rules use the pinned Soundlib research for the Mobile edition.
+[MFi channel commands](https://raw.githubusercontent.com/Magstic/MLD_Player/511c07235cbd3b1f90615745cb30da380359097c/docs/mld_canonical_spec.md).
+
+The additive `--notes` field `level_changes` contains
+`[tick, microseconds, channel, level]` entries in dispatch order. It excludes
+commands that leave the level unchanged. The planner records each gate release's
+channel level separately for the diagnostic renderer. Synthetic Windows Release
+tests cover remapping, both clamps, changes at the same tick, rewind, reset, and
+ignored controller destinations. No RNG is consumed.
+
 Synthetic Windows Release checks cover mapped pitch and patch metadata,
 cross-track refresh, tempo changes during a gate, held gates at bounded stops,
 same-tick expiries, force stops, resets and loop-carried assignments.
@@ -161,5 +177,5 @@ counters, tie ordering, zero-duration loops and gate lifecycle behavior. CTest r
 these when Python is available; manual unittest runs can set
 `TRAINMAN_MFI_DISPATCH_PROBE` to the built probe's absolute path.
 
-The [diagnostic WAV renderer](AUDIO.md#diagnostic-wav-preview) consumes this
+The [diagnostic renderer](AUDIO.md#diagnostic-preview) consumes this
 plan with reference tones. Handset instruments and device commands remain open.

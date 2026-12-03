@@ -1,6 +1,7 @@
 #include "trainman/mfi_preview.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdio>
 #include <limits>
@@ -15,23 +16,28 @@ constexpr double turn = 6.283185307179586;
 constexpr auto sustained = std::numeric_limits<std::size_t>::max();
 constexpr std::uint64_t micros_per_second = 1000000;
 
+double channel_gain(unsigned level) {
+    return double(level) / mfi_full_channel_level;
+}
+
 struct Voice {
     unsigned channel, key;
     std::size_t start;
     double amplitude, step;
     bool percussion;
     std::size_t release = sustained;
-    double phase = 0, release_level = 1;
+    double phase = 0, release_level = 1, release_gain = 1;
     double decay = 1;
 
     double attack_at(std::size_t frame) const {
         return std::min(1.0, double(frame - start) / attack_frames);
     }
 
-    void release_at(std::size_t frame) {
+    void release_at(std::size_t frame, double gain) {
         if (release != sustained)
             return;
         release_level = attack_at(frame);
+        release_gain = gain;
         release = frame;
     }
 
@@ -39,9 +45,11 @@ struct Voice {
         return release != sustained && (release_level == 0 || frame - release >= release_frames);
     }
 
-    double render(std::size_t frame) {
+    double render(std::size_t frame, double gain) {
         const double envelope = release == sustained ? attack_at(frame)
             : release_level * (1.0 - double(frame - release) / release_frames);
+        if (release != sustained)
+            gain = release_gain;
         double wave = std::sin(phase);
         if (percussion) {
             wave = (0.65 * wave + 0.35 * std::sin(2 * phase)) * decay;
@@ -50,7 +58,7 @@ struct Voice {
         phase += step;
         if (phase >= turn)
             phase -= turn;
-        return amplitude * envelope * wave;
+        return amplitude * envelope * wave * gain;
     }
 };
 
@@ -82,6 +90,9 @@ MfiPreview render_mfi_preview(const Bytes& data) {
     std::vector<Voice> voices;
     voices.reserve(max_voices);
     std::size_t next = 0;
+    std::size_t next_level = 0;
+    std::array<double, 64> gains;
+    gains.fill(1);
     auto drop_finished = [&](std::size_t frame) {
         voices.erase(std::remove_if(voices.begin(), voices.end(), [&](const Voice& voice) {
             return voice.finished(frame);
@@ -92,7 +103,12 @@ MfiPreview render_mfi_preview(const Bytes& data) {
         drop_finished(frame);
         if (frame == cutoff)
             for (auto& voice : voices)
-                voice.release_at(frame);
+                voice.release_at(frame, gains[voice.channel]);
+        while (frame < cutoff && next_level < plan.level_changes.size() &&
+               sample_from_us(plan.level_changes[next_level].microseconds) == frame) {
+            const auto& change = plan.level_changes[next_level++];
+            gains[change.channel] = channel_gain(change.level);
+        }
         while (frame < cutoff && next < plan.actions.size() &&
                sample_from_us(plan.actions[next].microseconds) == frame) {
             const auto& action = plan.actions[next++];
@@ -100,7 +116,7 @@ MfiPreview render_mfi_preview(const Bytes& data) {
             if (!note.on) {
                 for (auto& voice : voices)
                     if (voice.channel == note.channel && voice.key == note.key)
-                        voice.release_at(frame);
+                        voice.release_at(frame, channel_gain(action.release_level));
             } else if (note.velocity) {
                 drop_finished(frame);
                 if (voices.size() == max_voices)
@@ -113,7 +129,7 @@ MfiPreview render_mfi_preview(const Bytes& data) {
         }
         double mixed = 0;
         for (auto& voice : voices)
-            mixed += voice.render(frame);
+            mixed += voice.render(frame, gains[voice.channel]);
         if (frame >= cutoff) {
             // End at zero even if a note was already partway through release at cutoff.
             mixed *= double(cutoff + release_frames - 1 - frame) / (release_frames - 1);
