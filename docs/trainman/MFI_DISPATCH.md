@@ -168,6 +168,21 @@ applied settings. A gate release retains the pitch applied when it ends.
 Synthetic Windows Release tests cover remapping, deferred controls, an ignored
 range and channel, and reset. No RNG is consumed.
 
+### Channel pan
+
+`E3` takes its pan value from the low six bits and resolves the high two bits
+through the current track's voice map. The command applies to channels 0–15.
+Pan starts at 32 and persists during loop rewinds. Track-zero `BF` releases
+active gates before restoring center. These Mobile rules use the pinned
+Soundlib research. [MFi channel commands](https://raw.githubusercontent.com/Magstic/MLD_Player/511c07235cbd3b1f90615745cb30da380359097c/docs/mld_canonical_spec.md) ·
+[Reference channel state](https://github.com/Magstic/MLD_Player/blob/511c07235cbd3b1f90615745cb30da380359097c/src/mld/semantic/MelodyState.java).
+
+The `--notes` field `pan_changes` contains
+`[tick, microseconds, channel, pan]` for changed values. A release retains the
+pan of its channel at the end of the gate. Synthetic Windows Release coverage
+checks mapped channels, ignored destinations, repeated values and reset.
+No RNG is consumed.
+
 Synthetic Windows Release checks cover mapped pitch and patch metadata,
 cross-track refresh, tempo changes during a gate, held gates at bounded stops,
 same-tick expiries, force stops, resets and loop-carried assignments.

@@ -170,6 +170,16 @@ class DispatchTests(unittest.TestCase):
             [5, 50000, 3, 0, 2], [6, 60000, 3, 4096, 2],
         ])
 
+    def test_pan_uses_mapped_channel_and_resets_to_center(self):
+        track = (system(0, 0xe5, 0x43) + system(0, 0xe3, 0x40)
+                 + system(1, 0xe3, 0x7f) + system(0, 0xe3, 0x7f)
+                 + system(0, 0xe5, 0x60) + system(1, 0xe3, 0x40)
+                 + system(1, 0xbf, 0) + system(1, 0xe3, 0x40) + end(1))
+        plan = self.run_mfi(mfi(track), "--notes")["note_plan"]
+        self.assertEqual(plan["pan_changes"], [
+            [0, 0, 3, 0], [1, 10000, 3, 63], [3, 30000, 3, 32], [4, 40000, 1, 0],
+        ])
+
     def test_note_plan_limits_leave_open_gates_without_guessed_releases(self):
         track = note(0, 1, 5) + system(1, 0xba, 2) + note() + end()
         result = self.run_mfi(mfi(track), "--notes")

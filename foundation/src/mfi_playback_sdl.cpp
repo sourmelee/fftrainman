@@ -28,7 +28,7 @@ void play_mfi_preview_sdl(const trainman::doja::MfiPreview& preview) {
     SDL_AudioSpec desired{};
     desired.freq = preview.sample_rate;
     desired.format = AUDIO_S16SYS;
-    desired.channels = 1;
+    desired.channels = static_cast<Uint8>(preview.channel_count());
     desired.samples = 512;
     SDL_AudioSpec opened{};
     audio.device = SDL_OpenAudioDevice(nullptr, 0, &desired, &opened, 0);
@@ -40,7 +40,7 @@ void play_mfi_preview_sdl(const trainman::doja::MfiPreview& preview) {
         throw std::runtime_error(std::string("Could not queue the preview: ") + SDL_GetError());
 
     using namespace std::chrono;
-    const auto duration = milliseconds(preview.samples.size() * 1000 / preview.sample_rate);
+    const auto duration = milliseconds(preview.frame_count() * 1000 / preview.sample_rate);
     const auto deadline = steady_clock::now() + duration + seconds(3);
     SDL_PauseAudioDevice(audio.device, 0);
     while (SDL_GetQueuedAudioSize(audio.device) != 0) {

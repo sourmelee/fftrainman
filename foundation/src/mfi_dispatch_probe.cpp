@@ -110,6 +110,14 @@ int main(int argc, char** argv) {
                 std::cout << '[' << change.tick << ',' << change.microseconds << ',' << change.channel
                           << ',' << change.pitch.bend << ',' << change.pitch.range << ']';
             }
+            std::cout << "],\"pan_changes\":[";
+            first = true;
+            for (const auto& change : note_plan->pan_changes) {
+                if (!first) std::cout << ',';
+                first = false;
+                std::cout << '[' << change.tick << ',' << change.microseconds << ','
+                          << change.channel << ',' << change.pan << ']';
+            }
             std::cout << "]}";
         }
         std::cout << "}\n";

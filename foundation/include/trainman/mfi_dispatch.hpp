@@ -65,6 +65,7 @@ struct MfiPatch {
 };
 
 inline constexpr unsigned mfi_full_channel_level = 63;
+inline constexpr unsigned mfi_center_pan = 32;
 
 struct MfiPitch {
     // Signed displacement from the center of the 14-bit bend scale.
@@ -80,6 +81,7 @@ struct MfiNoteAction {
     // Channel state at gate release, before subsequent controllers.
     unsigned release_level = mfi_full_channel_level;
     MfiPitch release_pitch;
+    unsigned release_pan = mfi_center_pan;
 };
 
 struct MfiLevelChange {
@@ -93,6 +95,11 @@ struct MfiPitchChange {
     MfiPitch pitch;
 };
 
+struct MfiPanChange {
+    std::uint64_t tick, microseconds;
+    unsigned channel, pan;
+};
+
 struct MfiNotePlan {
     MfiTimeline timeline;
     std::vector<MfiNoteAction> actions;
@@ -101,6 +108,7 @@ struct MfiNotePlan {
     std::size_t open_gates = 0;
     std::vector<MfiLevelChange> level_changes;
     std::vector<MfiPitchChange> pitch_changes;
+    std::vector<MfiPanChange> pan_changes;
 };
 
 // Ordinary modes 0 and 1 only. A complete stream can drain ending gates at

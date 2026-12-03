@@ -24,8 +24,26 @@ double pitch_ratio(MfiPitch pitch) {
     return std::exp2(double(pitch.bend) * pitch.range / (8192 * 12));
 }
 
+struct Stereo {
+    double left, right;
+};
+
+Stereo pan_gains(unsigned pan) {
+    constexpr unsigned right_edge = 63;
+    return {
+        pan <= mfi_center_pan ? 1.0 : double(right_edge - pan) / (right_edge - mfi_center_pan),
+        pan >= mfi_center_pan ? 1.0 : double(pan) / mfi_center_pan,
+    };
+}
+
+std::int16_t to_pcm(double mix) {
+    const double limited = mix / (1 + std::abs(mix));
+    return static_cast<std::int16_t>(std::lround(limited * 32767));
+}
+
 struct ChannelPlayback {
     double gain = 1, pitch_ratio = 1;
+    Stereo pan{1, 1};
 };
 
 struct Voice {
@@ -54,7 +72,7 @@ struct Voice {
         return release != sustained && (release_level == 0 || frame - release >= release_frames);
     }
 
-    double render(std::size_t frame, ChannelPlayback channel_playback) {
+    Stereo render(std::size_t frame, ChannelPlayback channel_playback) {
         const double envelope = release == sustained ? attack_at(frame)
             : release_level * (1.0 - double(frame - release) / release_frames);
         if (release != sustained)
@@ -67,7 +85,8 @@ struct Voice {
         phase += step * channel_playback.pitch_ratio;
         if (phase >= turn)
             phase -= turn;
-        return amplitude * envelope * wave * channel_playback.gain;
+        const auto tone = amplitude * envelope * wave * channel_playback.gain;
+        return {tone * channel_playback.pan.left, tone * channel_playback.pan.right};
     }
 };
 
@@ -88,19 +107,22 @@ void append_little_endian(Bytes& bytes, std::uint32_t value, unsigned count) {
 
 MfiPreview render_mfi_preview(const Bytes& data) {
     const auto plan = route_mfi_notes(data);
-    constexpr auto last_event_frame = MfiPreview::sample_limit - release_frames;
+    constexpr auto last_event_frame = MfiPreview::frame_limit - release_frames;
     const auto plan_end = sample_from_us(plan.end_microseconds);
     const auto cutoff = std::min(plan_end, last_event_frame);
     MfiPreview preview;
     preview.plan_stop_reason = plan.stop_reason;
     preview.duration_capped = plan_end > cutoff;
-    preview.samples.reserve(cutoff + release_frames);
+    // The first recorded pan change is away from center.
+    preview.stereo = !plan.pan_changes.empty() && sample_from_us(plan.pan_changes.front().microseconds) < cutoff;
+    preview.samples.reserve((cutoff + release_frames) * preview.channel_count());
 
     std::vector<Voice> voices;
     voices.reserve(max_voices);
     std::size_t next = 0;
     std::size_t next_level = 0;
     std::size_t next_pitch = 0;
+    std::size_t next_pan = 0;
     std::array<ChannelPlayback, 64> channels{};
     auto drop_finished = [&](std::size_t frame) {
         voices.erase(std::remove_if(voices.begin(), voices.end(), [&](const Voice& voice) {
@@ -123,12 +145,18 @@ MfiPreview render_mfi_preview(const Bytes& data) {
             const auto& change = plan.pitch_changes[next_pitch++];
             channels[change.channel].pitch_ratio = pitch_ratio(change.pitch);
         }
+        while (frame < cutoff && next_pan < plan.pan_changes.size() &&
+               sample_from_us(plan.pan_changes[next_pan].microseconds) == frame) {
+            const auto& change = plan.pan_changes[next_pan++];
+            channels[change.channel].pan = pan_gains(change.pan);
+        }
         while (frame < cutoff && next < plan.actions.size() &&
                sample_from_us(plan.actions[next].microseconds) == frame) {
             const auto& action = plan.actions[next++];
             const auto& note = action.gate;
             if (!note.on) {
-                const ChannelPlayback release{channel_gain(action.release_level), pitch_ratio(action.release_pitch)};
+                const ChannelPlayback release{
+                    channel_gain(action.release_level), pitch_ratio(action.release_pitch), pan_gains(action.release_pan)};
                 for (auto& voice : voices)
                     if (voice.channel == note.channel && voice.key == note.key)
                         voice.release_at(frame, release);
@@ -142,22 +170,31 @@ MfiPreview render_mfi_preview(const Bytes& data) {
                                   turn * frequency / MfiPreview::sample_rate, action.patch.mode == 1});
             }
         }
-        double mixed = 0;
-        for (auto& voice : voices)
-            mixed += voice.render(frame, channels[voice.channel]);
+        Stereo mixed{};
+        for (auto& voice : voices) {
+            const auto tone = voice.render(frame, channels[voice.channel]);
+            mixed.left += tone.left;
+            mixed.right += tone.right;
+        }
         if (frame >= cutoff) {
             // End at zero even if a note was already partway through release at cutoff.
-            mixed *= double(cutoff + release_frames - 1 - frame) / (release_frames - 1);
+            const double fade = double(cutoff + release_frames - 1 - frame) / (release_frames - 1);
+            mixed.left *= fade;
+            mixed.right *= fade;
         }
-        const double limited = mixed / (1 + std::abs(mixed));
-        preview.samples.push_back(static_cast<std::int16_t>(std::lround(limited * 32767)));
+        preview.samples.push_back(to_pcm(mixed.left));
+        if (preview.stereo)
+            preview.samples.push_back(to_pcm(mixed.right));
     }
     return preview;
 }
 
 void write_mfi_preview_wav(const std::filesystem::path& path, const MfiPreview& preview) {
-    if (preview.samples.size() > MfiPreview::sample_limit)
+    if (preview.samples.size() % preview.channel_count() != 0)
+        throw std::invalid_argument("MFi preview contains an incomplete PCM frame.");
+    if (preview.frame_count() > MfiPreview::frame_limit)
         throw std::invalid_argument("MFi preview exceeds the WAV duration limit.");
+    const auto block_size = 2 * preview.channel_count();
     const auto data_size = static_cast<std::uint32_t>(2 * preview.samples.size());
     Bytes bytes;
     bytes.reserve(44 + data_size);
@@ -166,10 +203,10 @@ void write_mfi_preview_wav(const std::filesystem::path& path, const MfiPreview& 
     append_tag(bytes, "WAVEfmt ");
     append_little_endian(bytes, 16, 4);
     append_little_endian(bytes, 1, 2); // PCM
-    append_little_endian(bytes, 1, 2); // mono
+    append_little_endian(bytes, preview.channel_count(), 2);
     append_little_endian(bytes, MfiPreview::sample_rate, 4);
-    append_little_endian(bytes, 2 * MfiPreview::sample_rate, 4);
-    append_little_endian(bytes, 2, 2);
+    append_little_endian(bytes, block_size * MfiPreview::sample_rate, 4);
+    append_little_endian(bytes, block_size, 2);
     append_little_endian(bytes, 16, 2);
     append_tag(bytes, "data");
     append_little_endian(bytes, data_size, 4);

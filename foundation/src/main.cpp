@@ -21,8 +21,8 @@ int run_mfi_preview(const std::filesystem::path& source, const std::filesystem::
         if (wav)
             trainman::doja::write_mfi_preview_wav(*wav, preview);
         std::cout << (wav ? "Wrote diagnostic tones (" : "Playing diagnostic tones (")
-                  << preview.samples.size() << " samples at " << preview.sample_rate
-                  << " Hz). Note plan: " << preview.plan_stop_reason;
+                  << preview.frame_count() << " frames at " << preview.sample_rate
+                  << " Hz, " << (preview.stereo ? "stereo" : "mono") << "). Note plan: " << preview.plan_stop_reason;
         if (preview.duration_capped)
             std::cout << ". Limited to 30 seconds";
         std::cout << "." << std::endl;

@@ -34,11 +34,12 @@ class PreviewTests(unittest.TestCase):
         self.assertEqual(self.source.read_bytes(), data)
         return result
 
-    def samples(self):
+    def samples(self, channels=1):
         with wave.open(str(self.output), "rb") as wav:
-            self.assertEqual((wav.getnchannels(), wav.getsampwidth(), wav.getframerate()), (1, 2, 48000))
+            self.assertEqual((wav.getnchannels(), wav.getsampwidth(), wav.getframerate()), (channels, 2, 48000))
             count = wav.getnframes()
-            return struct.unpack("<" + str(count) + "h", wav.readframes(count))
+            values = struct.unpack("<" + str(count * channels) + "h", wav.readframes(count))
+            return values if channels == 1 else (values[::2], values[1::2])
 
     def test_pitch_and_gate_lifetime_across_tempo_change(self):
         # A4 starts at 100 ms. Its gate expires at 225 ms after tempo doubles.
@@ -147,6 +148,47 @@ class PreviewTests(unittest.TestCase):
             window = bent[start:stop]
             cycles = sum(a <= 0 < b for a, b in zip(window, window[1:]))
             self.assertAlmostEqual(cycles, frequency * (stop - start) / 48000, delta=1)
+
+    def test_pan_tracks_tempo_and_preserves_a_sustained_note(self):
+        note_on = note(0, 24, 43)
+        tempo = system(11, 0xc3, 250)
+        self.assertEqual(self.render(mfi(note_on + tempo + end(32))).returncode, 0)
+        mono = self.samples()
+        self.output.unlink()
+        track = (note_on + tempo + system(0, 0xe3, 0) + system(10, 0xe3, 63)
+                 + system(12, 0xe3, 32) + end(10))
+        result = self.render(mfi(track))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        left, right = self.samples(2)
+        self.assertEqual(left[:7680], mono[:7680])
+        self.assertEqual(right[:5280], mono[:5280])
+        self.assertFalse(any(right[5280:7680]))
+        self.assertFalse(any(left[7680:10560]))
+        self.assertEqual(right[7680:], mono[7680:])
+        self.assertEqual(left[10560:], mono[10560:])
+
+    def test_panned_release_stays_on_its_side_after_reset(self):
+        track0 = (system(0, 0xe3, 0) + note(0, 24, 40) + system(11, 0xbf, 0)
+                  + note(2, 24, 15) + end(15))
+        track1 = system(0, 0xe3, 63) + note(0, 31, 40) + end()
+        result = self.render(mfi(track0, track1))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        left, right = self.samples(2)
+        self.assertNotEqual(left[5280:5664], right[5280:5664])
+        self.assertTrue(any(left[5280:5664]))
+        self.assertTrue(any(right[5280:5664]))
+        self.assertEqual(left[5664:], right[5664:])
+        self.assertTrue(any(left[6300:7000]))
+
+    def test_stereo_keeps_the_same_duration_limit(self):
+        track = system(0, 0xe3, 63) + system(0, 0xc0, 20) + note(0, 24, 255) + end()
+        result = self.render(mfi(track))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("Limited to 30 seconds", result.stdout)
+        with wave.open(str(self.output), "rb") as wav:
+            self.assertEqual((wav.getnchannels(), wav.getnframes()), (2, 30 * 48000))
+            wav.setpos(wav.getnframes() - 1)
+            self.assertEqual(wav.readframes(1), bytes(4))
 
     def test_too_many_preview_voices_produces_no_file(self):
         track = b"".join(note(0, key, 100) for key in range(62))

@@ -13,8 +13,8 @@ APP = os.environ.get("TRAINMAN_APP")
 
 @unittest.skipUnless(APP, "set TRAINMAN_APP to the SDL2 executable")
 class PlaybackTests(unittest.TestCase):
-    def play(self, driver):
-        data = mfi(note(0, 24, 40) + end(40))
+    def play(self, driver, track):
+        data = mfi(track)
         with tempfile.TemporaryDirectory() as directory:
             source = Path(directory) / "synthetic input.mld"
             source.write_bytes(data)
@@ -30,14 +30,17 @@ class PlaybackTests(unittest.TestCase):
             return result, elapsed
 
     def test_waits_for_preview_to_play(self):
-        result, elapsed = self.play("dummy")
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("Playing diagnostic tones", result.stdout)
-        self.assertIn("Playback finished.", result.stdout)
-        self.assertGreaterEqual(elapsed, 0.25)
+        track = note(0, 24, 40) + end(40)
+        for layout, data in (("mono", track), ("stereo", bytes([0, 255, 0xe3, 63]) + track)):
+            with self.subTest(layout=layout):
+                result, elapsed = self.play("dummy", data)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIn("Playing diagnostic tones (19584 frames at 48000 Hz, " + layout + ")", result.stdout)
+                self.assertIn("Playback finished.", result.stdout)
+                self.assertGreaterEqual(elapsed, 0.25)
 
     def test_audio_driver_failure(self):
-        result, _ = self.play("fftrainman-missing-driver")
+        result, _ = self.play("fftrainman-missing-driver", note(0, 24, 40) + end(40))
         self.assertEqual(result.returncode, 1)
         self.assertIn("Could not start SDL audio", result.stderr)
         self.assertNotIn("Playback finished.", result.stdout)

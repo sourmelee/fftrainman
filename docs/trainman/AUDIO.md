@@ -110,7 +110,7 @@ waits for SDL to empty its audio queue, then allows two device buffer periods
 for the final samples. WAV export is also available in builds without SDL2.
 [SDL2 audio queue documentation](https://wiki.libsdl.org/SDL2/SDL_GetQueuedAudioSize).
 
-Contract `doja/audio/diagnostic-tone-preview-v3` renders mono, 48 kHz, 16-bit PCM.
+Contract `doja/audio/diagnostic-tone-preview-v4` renders 48 kHz, 16-bit PCM.
 The renderer converts elapsed microseconds to sample indices and preserves
 dispatch order when events land on the same sample. Mode 0 uses a sine wave.
 Mode 1 uses a decaying two-harmonic tone. Equal temperament with A4 at 440 Hz,
@@ -131,16 +131,27 @@ oscillator phase. Release tails keep the pitch at release. The diagnostic
 oscillators use equal temperament. Handset pitch and instrument response
 remain unverified.
 
+The [pan controller](MFI_DISPATCH.md#channel-pan) moves sustained tones at the
+controller's sample. Pan 0 is all left, 32 is center, and 63 is all right.
+The preview attenuates the opposite side linearly and limits each side
+independently. Release tails keep their pan at release. An off-center change
+before the preview cutoff selects stereo PCM with interleaved left/right
+samples. Center-only previews stay mono. This balance curve is a diagnostic
+choice.
+
 Output is capped at 30 seconds, including the final fade. A partial note plan can
 produce a faded prefix and the command reports why the plan stopped. A dense
 preview above 64 concurrent voices, including release tails, fails before
 creating the WAV. The command creates a new file and refuses to replace an
 existing destination. Source data stays read-only. [RIFF/WAVE format](https://learn.microsoft.com/en-us/windows/win32/xaudio2/resource-interchange-file-format--riff-).
 
-Windows Release tests check sample count, pitch bends, tempo changes, simultaneous
-tones, channel isolation, mute and restore during a sustained note, reset,
+Windows Release tests check frame count, pitch bends, tempo changes, simultaneous
+tones, channel isolation, pan and volume changes during a sustained note, reset,
 partial renders, output limits, and preservation of existing files. Direct
-playback tests use SDL's dummy driver to check queue draining
-and report driver initialization failures. Both use generated sequences only.
+playback tests use SDL's dummy driver to check mono and stereo queue draining
+and report driver initialization failures. A Windows Release check captured
+the stereo preview with SDL 2.32.10's disk driver and matched its PCM to the
+WAV payload byte-for-byte. These checks use generated sequences only.
+[SDL2 disk driver](https://github.com/libsdl-org/SDL/blob/release-2.32.10/src/audio/disk/SDL_diskaudio.c).
 Physical audio output, patch mapping, device-specific controls, handheld
 timbre and in-game audio playback remain unverified.

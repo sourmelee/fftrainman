@@ -226,6 +226,8 @@ MfiNotePlan route_mfi_notes(const Bytes& bytes, const DispatchLimits& limits) {
     std::array<unsigned, 64> levels;
     levels.fill(mfi_full_channel_level);
     std::array<ChannelPitch, 64> pitches{};
+    std::array<unsigned, 64> pans;
+    pans.fill(mfi_center_pan);
     NoteGates gates;
     const auto timestamp = [&](std::uint64_t tick) {
         if (tick <= dispatch.end_tick)
@@ -237,7 +239,8 @@ MfiNotePlan route_mfi_notes(const Bytes& bytes, const DispatchLimits& limits) {
             const auto patch = action.on ? patches[action.channel] : MfiPatch{};
             const auto release_level = action.on ? mfi_full_channel_level : levels[action.channel];
             const auto release_pitch = action.on ? MfiPitch{} : pitches[action.channel].applied;
-            result.actions.push_back({action, timestamp(action.tick), patch, release_level, release_pitch});
+            const auto release_pan = action.on ? mfi_center_pan : pans[action.channel];
+            result.actions.push_back({action, timestamp(action.tick), patch, release_level, release_pitch, release_pan});
             result.end_tick = std::max(result.end_tick, action.tick);
         }
     };
@@ -253,6 +256,12 @@ MfiNotePlan route_mfi_notes(const Bytes& bytes, const DispatchLimits& limits) {
             return;
         result.pitch_changes.push_back({tick, timestamp(tick), channel, pitch});
         current = pitch;
+    };
+    const auto set_pan = [&](std::uint64_t tick, unsigned channel, unsigned pan) {
+        if (pans[channel] == pan)
+            return;
+        result.pan_changes.push_back({tick, timestamp(tick), channel, pan});
+        pans[channel] = pan;
     };
     for (const auto& dispatched : dispatch.events) {
         const auto tick = dispatched.tick;
@@ -292,6 +301,10 @@ MfiNotePlan route_mfi_notes(const Bytes& bytes, const DispatchLimits& limits) {
                         : std::clamp(int(levels[channel]) + payload - 32, 0, int(mfi_full_channel_level));
                     set_level(tick, channel, unsigned(level));
                 }
+                break;
+            case 0xe3:
+                if (const auto channel = voice_map[lane]; channel < 16)
+                    set_pan(tick, channel, value & 63);
                 break;
             case 0xe4:
             case 0xe7:
@@ -335,6 +348,7 @@ MfiNotePlan route_mfi_notes(const Bytes& bytes, const DispatchLimits& limits) {
                         set_level(tick, channel, mfi_full_channel_level);
                         apply_pitch(tick, channel, MfiPitch{});
                         pitches[channel] = {};
+                        set_pan(tick, channel, mfi_center_pan);
                     }
                 }
                 break;
