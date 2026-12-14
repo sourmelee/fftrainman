@@ -83,3 +83,20 @@ The optional independent Java-parser comparison is documented in
 `trainman_mfi_dispatch_probe` previews bounded cross-track execution. Its tests use
 `TRAINMAN_MFI_DISPATCH_PROBE`; the native gate primitive has its own CTest target.
 See [MFI_DISPATCH.md](MFI_DISPATCH.md) for the optional independent scheduler check.
+
+## Native asset decoding and scenes
+
+The default build includes `trainman_mobile_assets` (native readers, see
+[NATIVE_ASSETS.md](NATIVE_ASSETS.md)), `trainman_asset_probe` (checksums for the
+FFOracle differential) and `trainman_native_asset_contracts` (synthetic CTest group;
+it reads only the bundled PixelMplus12 font). With SDL2, `fftrainman_field --sp`
+builds scenes at startup; the build copies `PixelMplus12-Regular.ttf` and its
+licence beside the executable. stb_truetype is vendored and pinned in
+`third_party/stb/stb_truetype.SOURCE.json`.
+
+Optional local differentials, with a clean FFOracle checkout at the pin:
+
+```powershell
+python -B tools/trainman/verify_native_assets.py --oracle ../Python --mobile ../Mobile --probe build-field/foundation/Release/trainman_asset_probe.exe --output local/native-assets
+python -B tools/trainman/verify_native_scene.py --oracle ../Python --mobile ../Mobile --field-app build-field/foundation/Release/fftrainman_field.exe --output local/native-scene
+```

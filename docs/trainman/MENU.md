@@ -51,8 +51,10 @@ ctest --test-dir build-field -C Release --output-on-failure
 & '.\Run FFTrainman Field.cmd'
 ```
 
-Both preparers require the exact clean FFOracle revision
-`b913dbefd22cb44987d5195b772adb431a9007ab`. A separate pinned local checkout works
+Both preparers require the exact clean FFOracle revision named by `PIN` in
+`tools/trainman/mobile_oracle_smoke.py` (`ead8b2c51698c78e43f06dcc869d0515239a8cd4`
+since 0.0.2; this snapshot was prepared at `b913dbefd22cb44987d5195b772adb431a9007ab`,
+whose Mobile models differ only in documentation). A separate pinned local checkout works
 when the active research checkout has edits. This build used an ignored local copy
 at `local/oracle-b913dbefd22c` for the final menu preparation, preserving concurrent
 changes in the active FFOracle and FFSeraph checkouts. Substitute that path for

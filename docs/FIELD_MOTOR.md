@@ -77,7 +77,7 @@ change, recording trigger0x1e for inspection. Bump checks never invent a talk.
 A later integration task is consuming the selected trigger in the owned event
 loop and following the original script to supported services. Opus's opening
 effect contract is now delivered and reviewed; that implementation takes priority
-(see HANDOFF.md). No replacement conversation or automatic service acknowledgement
+(see FFSERAPH_BASELINE_HANDOFF.md). No replacement conversation or automatic service acknowledgement
 is used here.
 
 ## Evidence

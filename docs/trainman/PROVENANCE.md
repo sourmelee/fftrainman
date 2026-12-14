@@ -40,6 +40,11 @@ offline resource baking, selected avatar and custom inspection notices are expli
 field dispatcher operations' compared state/request fields and message bank/string
 resolution. The event runner, activation, scheduler, SDL layout and silent sound
 request handling do not inherit that classification.
+[NATIVE_ASSETS.md](NATIVE_ASSETS.md) records M-ASSET native decoding of maps, chip
+attributes, tilesets, pictures, field animations, character sets and text, compared
+item by item with FFOracle's models. Natively built scenes match the offline preparer
+except for documented choices: member-name tags (MEDIUM), skipped unresolvable
+messages and thresholded text (ENHANCEMENT).
 [MENU.md](MENU.md) records M-ASSET menu labels/layout and original-slot reference
 data. Native menu navigation, rendering and Config remain prototype choices;
 menu behavior has no original-execution differential verification. The local

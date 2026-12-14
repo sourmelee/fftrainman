@@ -1,5 +1,7 @@
 # FFTrainman development rules
 
+Read HANDOFF.md first and update it, CHANGELOG.md and VERSION with each change set.
+Version PATCH freely; ask the user before a MINOR or MAJOR bump.
 Work only in FFTrainman. FFSeraph and FFOracle are read-only sources unless the user separately authorizes edits.
 Preserve the agreed pinned ancestry; never mirror-push, force-push, import tags, or add source branches.
 Never commit game JAR/JAM/SP files, decompiled game source, extracted assets, saves, or retail trace dumps.

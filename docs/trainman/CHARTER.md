@@ -45,9 +45,11 @@ fallbacks. Audio request parity does not establish acoustic fidelity.
 
 ## Honest current status
 
-No Mobile gameplay, native title screen, chapter reconstruction or sound synthesis is
-implemented. The first narrow original-game differential adapter verifies seeded
-RNG; the container and sound-bank/MFi event readers have separate recovered-file
-and independent-parser evidence. Bounded loop dispatch is available; routing,
-elapsed-time mapping and synthesis for audible playback remain pending.
-No claim of handset/emulator parity is made. Historical reports describe FFSeraph.
+No Mobile gameplay, native title screen, chapter reconstruction or handset sound
+synthesis is implemented. Seeded RNG and seven field dispatcher operations have
+narrow original-JVM verification. Recovered resources (containers, maps, chip
+attributes, tilesets, pictures, field animations, character sets, text) decode
+natively and agree with FFOracle's models; that is M-ASSET evidence, not behavior.
+A walkable field prototype builds any 2D map from a user scratchpad at startup.
+MFi sequences play as diagnostic tones only. No claim of handset/emulator parity is
+made. Historical reports describe FFSeraph.

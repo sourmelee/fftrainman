@@ -20,10 +20,16 @@ if(TRAINMAN_WITH_SDL2)
     target_link_libraries(fftrainman_sdl PRIVATE SDL2::SDL2main)
   endif()
   add_executable(fftrainman_field src/field_sdl.cpp src/menu_sdl.cpp)
-  target_link_libraries(fftrainman_field PRIVATE trainman_field trainman_menu SDL2::SDL2)
+  target_link_libraries(fftrainman_field PRIVATE trainman_field trainman_menu trainman_native_field SDL2::SDL2)
+  target_compile_definitions(fftrainman_field PRIVATE
+    "TRAINMAN_SOURCE_FONT=\"${CMAKE_CURRENT_SOURCE_DIR}/../third_party/pixelmplus/PixelMplus12-Regular.ttf\"")
   add_custom_command(TARGET fftrainman_field POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_if_different
-      $<TARGET_FILE:SDL2::SDL2> $<TARGET_FILE_DIR:fftrainman_field>)
+      $<TARGET_FILE:SDL2::SDL2> $<TARGET_FILE_DIR:fftrainman_field>
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+      ${CMAKE_CURRENT_SOURCE_DIR}/../third_party/pixelmplus/PixelMplus12-Regular.ttf
+      ${CMAKE_CURRENT_SOURCE_DIR}/../third_party/pixelmplus/LICENSE_E
+      $<TARGET_FILE_DIR:fftrainman_field>)
   add_executable(fftrainman_survey src/survey_sdl.cpp)
   target_link_libraries(fftrainman_survey PRIVATE trainman_survey SDL2::SDL2)
   add_custom_command(TARGET fftrainman_survey POST_BUILD
@@ -40,6 +46,10 @@ target_link_libraries(trainman_mobile_rng_tests PRIVATE trainman_foundation)
 add_test(NAME trainman_mobile_rng_contracts COMMAND trainman_mobile_rng_tests)
 add_library(trainman_mobile_import src/mobile_import.cpp src/mobile_inflate.cpp)
 target_link_libraries(trainman_mobile_import PUBLIC trainman_foundation)
+add_library(trainman_mobile_assets src/mobile_assets.cpp src/mobile_image.cpp)
+target_link_libraries(trainman_mobile_assets PUBLIC trainman_mobile_import)
+add_executable(trainman_asset_probe src/asset_probe.cpp)
+target_link_libraries(trainman_asset_probe PRIVATE trainman_mobile_assets)
 add_library(trainman_field_events src/field_events.cpp)
 target_link_libraries(trainman_field_events PUBLIC trainman_mobile_import)
 add_executable(trainman_field_event_probe src/field_event_probe.cpp)
@@ -49,6 +59,13 @@ target_link_libraries(trainman_field_event_tests PRIVATE trainman_field_events)
 add_test(NAME trainman_field_event_contracts COMMAND trainman_field_event_tests)
 add_library(trainman_field src/field.cpp)
 target_link_libraries(trainman_field PUBLIC trainman_field_events)
+add_library(trainman_native_field src/native_scene.cpp src/text_raster.cpp)
+target_link_libraries(trainman_native_field PUBLIC trainman_field trainman_mobile_assets)
+add_executable(trainman_native_asset_tests tests/native_asset_tests.cpp)
+target_link_libraries(trainman_native_asset_tests PRIVATE trainman_native_field)
+target_compile_definitions(trainman_native_asset_tests PRIVATE
+  "TRAINMAN_SOURCE_FONT=\"${CMAKE_CURRENT_SOURCE_DIR}/../third_party/pixelmplus/PixelMplus12-Regular.ttf\"")
+add_test(NAME trainman_native_asset_contracts COMMAND trainman_native_asset_tests)
 add_library(trainman_menu src/menu.cpp)
 target_link_libraries(trainman_menu PUBLIC trainman_field)
 add_executable(trainman_menu_tests tests/menu_tests.cpp)

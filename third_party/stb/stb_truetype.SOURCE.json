@@ -1,0 +1,9 @@
+{
+  "repository": "https://github.com/nothings/stb",
+  "commit": "1ee679ca2ef753a528db5ba6801e1067b40481b8",
+  "url": "https://raw.githubusercontent.com/nothings/stb/1ee679ca2ef753a528db5ba6801e1067b40481b8/stb_truetype.h",
+  "sha256": "7ccdb4b9365cffa0b8d002943cbfa3441ed98fabec0f7ef34a09b9f1cb72fae0",
+  "license": "MIT or public domain; original dual license retained at end of file",
+  "version": "1.25",
+  "use": "Native field text panels (foundation/src/text_raster.cpp) rasterize the bundled PixelMplus12 font"
+}

@@ -1,49 +1,55 @@
-# FFTrainman v0.0.1
+# FFTrainman v0.0.2
 
 Independent private preservation engine for Final Fantasy Legends Mobile (DoJa).
-A local walkable field prototype is available; no playable Mobile chapter yet.
-Verification is scoped per contract.
+It reads your own recovered JAR and scratchpads natively and offers a walkable field
+prototype. There is no playable Mobile chapter yet. Verification is scoped per contract.
 
-On the prepared Windows checkout, double-click `Run FFTrainman Field.cmd`.
-Arrow keys/WASD move; Enter/Z inspect; Tab/X/Esc opens the menu; F10 closes.
-See [field prototype setup and limits](docs/trainman/FIELD_PROTOTYPE.md).
-The [field menu](docs/trainman/MENU.md) shows the recovered five-member party,
-inventory, equipment and status. Config changes menu language, window scale,
-field help and fullscreen. Item use, equipment changes and saving remain pending.
-The forest save point now runs a bounded script subset, displays its recovered
-Japanese explanation and remembers dismissal for the current session.
-Seven dispatcher operations have narrow original-JVM comparison evidence;
-see [field event coverage](docs/trainman/FIELD_EVENTS.md).
+**Continuing development? Start with [HANDOFF.md](HANDOFF.md).** Changes: [CHANGELOG.md](CHANGELOG.md).
+
+## Play the prototype
+
+On the prepared Windows checkout (built with SDL2, see [BUILD.md](docs/trainman/BUILD.md)):
+
+- `Run FFTrainman Chapter 1.cmd` builds Lux Village from `..\Mobile\Scratchpads\Chapter1.sp`
+  in C++ at startup. Villagers whose scripts fit the supported opcodes speak, with
+  party names resolved.
+- `Run FFTrainman Field.cmd` opens the older offline-prepared Chapter3 forest scene with
+  the read-only field menu.
+
+Arrow keys/WASD move; Enter/Z inspect; Tab/X/Esc opens the menu (Chapter3 scene);
+F10 closes. Details and limits: [field prototype](docs/trainman/FIELD_PROTOTYPE.md),
+[field menu](docs/trainman/MENU.md), [field events](docs/trainman/FIELD_EVENTS.md).
+
+## What exists
+
+| Area | State | Evidence |
+| --- | --- | --- |
+| Containers | JAR/JAM/SP inspection with bounded ZIP/DEFLATE | M-ASSET, [IMPORTER.md](docs/trainman/IMPORTER.md) |
+| Asset decoding | Maps, chip attributes, tilesets, `ic` pictures, field animations, character sets, field/system text, CP932, tags — native C++ | M-ASSET, zero mismatches against FFOracle on all six dumps, [NATIVE_ASSETS.md](docs/trainman/NATIVE_ASSETS.md) |
+| Field | Native scene from any 2D map; provisional collision; 8 event opcodes | M-ASSET scene; 7 opcodes M-VERIFIED in narrow scope |
+| Menu | Read-only party, items, equipment, status, config (Chapter3 snapshot) | Values read by original routines; UI is ENHANCEMENT |
+| RNG | DoJa Rand | M-VERIFIED, [RNG_VERIFICATION.md](docs/trainman/RNG_VERIFICATION.md) |
+| Audio | MFi decoding, loop dispatch, tempo, notes, volume, pitch bend, pan; diagnostic tones to WAV or SDL2 | M-ASSET against an independent parser; handset instruments and in-game playback pending, [AUDIO.md](docs/trainman/AUDIO.md) |
+| Title, chapter flow, battle, game saves | Not started | — |
+
+## Ground rules
+
+Portable C++17, Windows first, SDL2 behind a hardware-independent renderer. Japanese
+and original episodic behavior are defaults; English menu labels are available.
+Android restoration is opt-in. The latest recoverable DoJa release of each chapter is
+canonical, with documented earlier differences preserved. Retail files, prepared
+bundles and captured screens stay local and must never be committed.
 
 FFSeraph ancestry is pinned to `1bd8a167f6db156dbc6bfe638437e4542802e084`.
-FFOracle research is pinned to `b913dbefd22cb44987d5195b772adb431a9007ab` in
-`sourmelee/ffl-ffd-analysis`. Neither upstream repository is modified.
+FFOracle research is pinned to `ead8b2c51698c78e43f06dcc869d0515239a8cd4` in
+`sourmelee/ffl-ffd-analysis` (moved from `b913dbef` in 0.0.2; the Mobile models
+differ only in documentation). Evidence records keep the revision they ran against.
+Neither upstream repository is modified.
 
-Portable C++17, Windows first, SDL2 behind a hardware-independent renderer.
-Japanese and original episodic behavior default. English menu labels are available;
-full-game English and continuous mode remain planned. Android restoration is opt-in. The latest recoverable DoJa release
-of each chapter is canonical, with documented earlier differences preserved.
-
-See the [build instructions](docs/trainman/BUILD.md), [charter](docs/trainman/CHARTER.md),
-[provenance rules](docs/trainman/PROVENANCE.md), [roadmap](docs/trainman/ROADMAP.md),
-and [original JVM oracle design](docs/trainman/ORACLE.md).
-The [baseline README](docs/FFSERAPH_BASELINE_README.md) describes FFSeraph only.
-Historical launchers, reports and Android tests are provisional reference material.
-The [native container inspector](docs/trainman/IMPORTER.md) validates explicit local
-JAR/JAM/SP inputs without executing or extracting them. The separate field preparer
-bakes one local exploration scene from explicitly selected Mobile resources.
-A playable chapter, native
-MFi playback and general gameplay oracle adapter remain pending.
-Supplied local retail materials were inventoried and exercised through
-the original JVM oracle; see [results and gaps](docs/trainman/MOBILE_INVENTORY.md).
-Retail files and captured screens stay local and must never be committed.
-
-The first native Mobile contract, [seeded RNG](docs/trainman/RNG_VERIFICATION.md),
-has been compared directly with original bytecode. This narrow result does not
-establish gameplay parity, handset timing or the rest of Java's Random API.
-
-[Audio recovery research](docs/trainman/AUDIO.md) confirms the Android OBB's leftover
-MFi bank is incomplete against the recovered Mobile set. Native sound-bank and MFi
-structure inspection, [event decoding](docs/trainman/MFI_EVENTS.md) and
-[bounded loop dispatch](docs/trainman/MFI_DISPATCH.md) are available. Tempo mapping,
-note routing, instrument handling and synthesis remain pending.
+See the [charter](docs/trainman/CHARTER.md), [roadmap](docs/trainman/ROADMAP.md),
+[provenance rules](docs/trainman/PROVENANCE.md), [original JVM oracle design](docs/trainman/ORACLE.md)
+and [recovery inventory](docs/trainman/MOBILE_INVENTORY.md). Inherited FFSeraph
+material is reference only: [baseline README](docs/FFSERAPH_BASELINE_README.md),
+[handoff](docs/FFSERAPH_BASELINE_HANDOFF.md), [current notes](docs/FFSERAPH_BASELINE_CURRENT.md),
+[changelog](docs/FFSERAPH_BASELINE_CHANGELOG.md). Historical launchers, reports and
+Android tests describe FFSeraph, not Mobile behavior.

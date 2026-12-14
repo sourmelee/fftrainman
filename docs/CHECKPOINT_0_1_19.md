@@ -116,7 +116,7 @@ wait to finish. Afterwards derive real actors and port the recovered battle
 models against pending vectors. Correction 2026-09-28: ChrAction/EneAction,
 Counter/Cover/Reflect/Runic/Backup/counter stance and Escape are now decoded and
 vector-covered upstream; they remain largely unimplemented in FFSeraph. Current
-priorities and the remaining effect research questions are in HANDOFF.md.
+priorities and the remaining effect research questions are in FFSERAPH_BASELINE_HANDOFF.md.
 
 Field fades/narration are the immediate UI-related work; movement/collision/camera
 follow with the native field loop. Battle menus and target selection follow real

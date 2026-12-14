@@ -189,7 +189,7 @@ Port the verified action stack/reaction order/Escape state machine subsequently.
 Do not import FFSmith approximations or ask Opus to rediscover general actions.
 Keep existing native readers/BSC/camera/controller/collision contracts and their
 unchanged expected outputs. Opening effect execution remains the immediate story
-blocker; the two specific research questions are in `../HANDOFF.md`.
+blocker; the two specific research questions are in `FFSERAPH_BASELINE_HANDOFF.md`.
 
 ## Historical inspected working trees (2026-09-26)
 

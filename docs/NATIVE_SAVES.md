@@ -3,7 +3,7 @@
 Audit snapshot: 2026-11-19.
 
 Current extension: 0.1.253 adds required `SUSP` continuations below. The
-historical persistent-save evidence remains intact. See `CURRENT.md` for
+historical persistent-save evidence remains intact. See `FFSERAPH_BASELINE_CURRENT.md` for
 current implementation and test scope.
 
 *FFSeraph 0.1.205. Code: `src/native_save.{h,cpp}`, `src/portable_random.h`,

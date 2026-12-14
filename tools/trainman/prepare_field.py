@@ -16,9 +16,12 @@ def main():
     parser.add_argument("--scratchpad", required=True)
     parser.add_argument("--map", type=int, default=102)
     parser.add_argument("--jar", help="explicit Mobile JAR, needed only for system-text references")
+    parser.add_argument("--output", help="output directory (default local/field)")
+    parser.add_argument("--expand-member-names", action="store_true",
+                        help="resolve <chaN> with default chara_set names, as the native builder does (MEDIUM)")
     args = parser.parse_args()
     root = Path(__file__).resolve().parents[2]
-    output = root / "local" / "field"
+    output = Path(args.output).resolve() if args.output else root / "local" / "field"
     oracle, scratchpad = Path(args.oracle).resolve(), Path(args.scratchpad).resolve()
     def git(*options):
         return subprocess.check_output(["git", "-C", str(oracle), *options], text=True).strip()
@@ -132,10 +135,22 @@ def main():
                 if system_text is None:
                     raise ValueError("system text needs an explicit --jar; no fallback is permitted")
                 text, speaker = system_text[message_id], ""
-            if "<" in text + speaker or ">" in text + speaker:
-                raise ValueError("dynamic text tags need runtime resolution; refusing placeholder dialogue")
-            lines = []
             combined = ((speaker + "\n") if speaker else "") + text
+            if "<" in combined or ">" in combined:
+                if not args.expand_member_names:
+                    raise ValueError("dynamic text tags need runtime resolution; refusing placeholder dialogue")
+                from ffd.mobile.text import expand
+                from ffd.characters.parser import parse_chara_set_mobile
+                names = [r["name"] for r in parse_chara_set_mobile(files["chara_set.dat"])]
+                def member(tag, number):
+                    if tag != "cha" or not 0 <= number < len(names):
+                        raise ValueError("tag needs game state")
+                    return names[number]
+                try:
+                    combined = expand(combined, member)
+                except ValueError:
+                    continue
+            lines = []
             measure = ImageDraw.Draw(info)
             for paragraph in combined.split("\n"):
                 line = ""

@@ -1,6 +1,7 @@
 #define SDL_MAIN_HANDLED
 #include <SDL.h>
 #include "trainman/field.hpp"
+#include "trainman/native_scene.hpp"
 #include "menu_sdl.hpp"
 #include <algorithm>
 #include <fstream>
@@ -12,8 +13,9 @@
 namespace {
 using namespace trainman::field;
 struct Options {
-    std::filesystem::path scene, menu, capture, report;
+    std::filesystem::path scene, menu, capture, report, scratchpad, jar, font, write_scene;
     std::string replay;
+    int map = 500;
     bool smoke = false;
 };
 Options options(int argc, char** argv) {
@@ -21,16 +23,30 @@ Options options(int argc, char** argv) {
     for (int i = 1; i < argc; ++i) {
         const std::string arg = argv[i];
         if (arg == "--smoke") result.smoke = true;
-        else if (arg == "--scene" || arg == "--menu" || arg == "--capture" || arg == "--report" || arg == "--replay") {
+        else if (arg == "--scene" || arg == "--menu" || arg == "--capture" || arg == "--report" || arg == "--replay" ||
+                 arg == "--sp" || arg == "--jar" || arg == "--font" || arg == "--map" || arg == "--write-scene") {
             if (++i == argc) throw std::runtime_error("missing option value");
             if (arg == "--scene") result.scene = std::filesystem::u8path(argv[i]);
+            else if (arg == "--sp") result.scratchpad = std::filesystem::u8path(argv[i]);
+            else if (arg == "--jar") result.jar = std::filesystem::u8path(argv[i]);
+            else if (arg == "--font") result.font = std::filesystem::u8path(argv[i]);
+            else if (arg == "--write-scene") result.write_scene = std::filesystem::u8path(argv[i]);
+            else if (arg == "--map") {
+                const std::string value = argv[i];
+                if (value.empty() || value.size() > 5 || value.find_first_not_of("0123456789") != std::string::npos)
+                    throw std::runtime_error("invalid map id");
+                result.map = std::stoi(value);
+            }
             else if (arg == "--menu") result.menu = std::filesystem::u8path(argv[i]);
             else if (arg == "--capture") result.capture = std::filesystem::u8path(argv[i]);
             else if (arg == "--report") result.report = std::filesystem::u8path(argv[i]);
             else result.replay = argv[i];
         } else throw std::runtime_error("unknown option: " + arg);
     }
-    if (result.scene.empty()) throw std::runtime_error("usage: fftrainman_field --scene scene.ftf [--menu menu.ftm] [--smoke --replay UDLRIMB. --capture image.bmp --report session.json]");
+    if (result.scene.empty() == result.scratchpad.empty())
+        throw std::runtime_error("usage: fftrainman_field (--scene scene.ftf | --sp Chapter.sp [--map ID] [--jar game.jar] [--font font.ttf]) "
+                                 "[--menu menu.ftm] [--write-scene out.ftf] [--smoke --replay UDLRIMB. --capture image.bmp --report session.json]");
+    if (!result.write_scene.empty() && result.scratchpad.empty()) throw std::runtime_error("--write-scene needs --sp");
     if (result.replay.size() > 4096 || result.replay.find_first_not_of("UDLRIMB.") != std::string::npos ||
         (!result.smoke && !result.replay.empty())) throw std::runtime_error("invalid smoke replay");
     return result;
@@ -70,8 +86,55 @@ void capture(SDL_Renderer* renderer, const std::filesystem::path& path) {
     checked(SDL_RenderReadPixels(renderer,nullptr,SDL_PIXELFORMAT_ARGB8888,image->pixels,image->pitch));
     checked(SDL_SaveBMP(image.get(),path.u8string().c_str()));
 }
+std::filesystem::path default_font() {
+    // Beside the executable first (copied by CMake), then the source tree.
+    if (char* base = SDL_GetBasePath()) {
+        const auto path = std::filesystem::u8path(base) / "PixelMplus12-Regular.ttf";
+        SDL_free(base);
+        if (std::filesystem::exists(path)) return path;
+    }
+    return std::filesystem::u8path(TRAINMAN_SOURCE_FONT);
+}
+std::string json_text(const std::string& value) {
+    std::string out = "\"";
+    for (unsigned char c : value) {
+        if (c == '"' || c == '\\') { out += '\\'; out += char(c); }
+        else if (c < 32) out += ' ';
+        else out += char(c);
+    }
+    return out + "\"";
+}
+Scene native_scene(const Options& config) {
+    NativeSceneRequest request;
+    request.scratchpad = config.scratchpad;
+    request.jar = config.jar;
+    request.font = config.font.empty() ? default_font() : config.font;
+    request.map_id = config.map;
+    NativeSceneReport report;
+    const auto bundle = build_native_scene_bundle(request, &report);
+    Scene scene = parse_scene(bundle);
+    std::cerr << "FFTrainman: native map " << report.map_id << ", " << report.width << "x" << report.height
+              << ", " << report.objects << " objects, " << report.messages << " messages";
+    if (!report.skipped_messages.empty()) std::cerr << ", " << report.skipped_messages.size() << " unsupported";
+    std::cerr << '\n';
+    if (!config.write_scene.empty()) {
+        std::ofstream out(config.write_scene, std::ios::binary | std::ios::trunc);
+        out.write(reinterpret_cast<const char*>(bundle.data()), std::streamsize(bundle.size()));
+        if (!out) throw std::runtime_error("cannot write scene bundle");
+        std::cout << "{\"map\": " << report.map_id << ", \"grid\": [" << report.width << ", " << report.height
+                  << "], \"spawn\": [" << report.spawn_x << ", " << report.spawn_y << "], \"objects\": " << report.objects
+                  << ", \"messages\": " << report.messages << ", \"resolved_names\": " << report.resolved_names
+                  << ", \"app_data_version\": " << report.app_data_version << ", \"bundle_crc32\": " << report.bundle_crc
+                  << ", \"skipped_messages\": [";
+        for (std::size_t i = 0; i < report.skipped_messages.size(); ++i)
+            std::cout << (i ? ", " : "") << json_text(report.skipped_messages[i]);
+        std::cout << "]}\n";
+    }
+    return scene;
+}
 int run(const Options& config) {
-    const Scene scene = load_scene(config.scene);
+    const Scene scene = config.scratchpad.empty() ? load_scene(config.scene) : native_scene(config);
+    if (!config.write_scene.empty()) return 0;
     Walker walker(scene);
     EventRunner events;
     std::unique_ptr<trainman::menu::Data> menu_data;
@@ -85,7 +148,7 @@ int run(const Options& config) {
     checked(SDL_Init(SDL_INIT_VIDEO | SDL_INIT_TIMER));
     struct QuitSDL { ~QuitSDL() { SDL_Quit(); } } quit;
     std::unique_ptr<SDL_Window, decltype(&SDL_DestroyWindow)> window(checked(SDL_CreateWindow(
-        "FFTrainman v0.0.1 - Field Prototype", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
+        (std::string("FFTrainman v") + trainman::version + " - Field Prototype").c_str(), SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
         480,640, SDL_WINDOW_RESIZABLE | (config.smoke ? SDL_WINDOW_HIDDEN : SDL_WINDOW_SHOWN))), SDL_DestroyWindow);
     SDL_SetWindowMinimumSize(window.get(),240,320);
     SDL_Renderer* raw = SDL_CreateRenderer(window.get(),-1,config.smoke ? SDL_RENDERER_SOFTWARE :

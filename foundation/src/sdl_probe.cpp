@@ -7,7 +7,7 @@ class SDLRenderer final : public trainman::Renderer {
 public:
     SDLRenderer() {
         if (SDL_Init(SDL_INIT_VIDEO) != 0) throw std::runtime_error(SDL_GetError());
-        window_ = SDL_CreateWindow("FFTrainman 0.0.1 - synthetic probe", SDL_WINDOWPOS_CENTERED,
+        window_ = SDL_CreateWindow((std::string("FFTrainman ") + trainman::version + " - synthetic probe").c_str(), SDL_WINDOWPOS_CENTERED,
             SDL_WINDOWPOS_CENTERED, 480, 640, SDL_WINDOW_RESIZABLE);
         if (window_) renderer_ = SDL_CreateRenderer(window_, -1, 0);
         if (!renderer_) {

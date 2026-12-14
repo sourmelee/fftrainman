@@ -1,4 +1,55 @@
-# Local field prototype — 2026-12-01
+# Local field prototype — updated 2026-12-14
+
+## Native scenes from your own files (Chapter 1 default)
+
+`fftrainman_field` can now build its scene directly from a scratchpad, in C++, with
+the [native asset readers](NATIVE_ASSETS.md). Python, FFOracle and the offline
+preparation step are no longer needed to play. The default is Chapter 1 (the
+Prologue/Dawn dump), map 500, Lux Village.
+
+Double-click `Run FFTrainman Chapter 1.cmd`. It reads `..\Mobile\Scratchpads\Chapter1.sp`
+and `..\Mobile\Final_Fantasy_Legends.jar` read-only and writes nothing. Pass another map:
+
+```powershell
+.\build-field\foundation\Release\fftrainman_field.exe --sp ..\Mobile\Scratchpads\Chapter1.sp --jar ..\Mobile\Final_Fantasy_Legends.jar --map 400
+```
+
+Options: `--sp` scratchpad, `--map` id (default 500), `--jar` for system-text
+messages, `--font` to override the bundled PixelMplus12 (copied beside the
+executable by the build), and `--write-scene out.ftf` to export the bundle without
+opening a window. Controls are unchanged (table below). The field menu needs a
+prepared `--menu` snapshot, which still comes from Chapter3 through Python and the
+JVM, so the Chapter 1 launcher starts without a menu.
+
+Chapter 1 maps that build: 200 Falgabard, 400 the checkpoint, 500/501/503 Lux Village
+and its interiors, 600, 700 and others. 300 (Forest Path) and 100 are refused because
+their default entry tile is blocked under the provisional collision policy; 1, 2 and
+101 are 3D maps and are refused. In Lux Village 11 of 21 villagers' scripts run on
+the current opcode subset; the rest show the unsupported-event notice.
+
+### Native builder versus the offline preparer
+
+`tools/trainman/verify_native_scene.py` builds each scene both ways and compares the
+decoded bundles. On Chapter1 maps 500, 501, 503, 400, 200, 600 and 700, and Chapter3
+map 102, these are **identical**: grid, spawn, collision masks, both tile layers, the
+avatar atlas, every object position and sprite, every event program and every message
+binding with its page count. Game text (map names, dialogue) matches glyph for glyph
+at 50% coverage. Evidence: [contracts/doja-native-scene-v1.json](contracts/doja-native-scene-v1.json).
+
+Deliberate differences:
+
+- **Member names (MEDIUM).** `<chaN>` tags expand to member N's default `chara_set`
+  name, so villagers address the party by name. Renames by event op 0x79 are not
+  modelled. The offline preparer refused every map with a tag; it now has an opt-in
+  `--expand-member-names` that does the same for comparison.
+- **Unresolvable messages are skipped, not fatal.** Lines needing game state
+  (`<tmp>` and other tags) are left unbound; talking to that character shows the
+  unsupported-event notice. The builder reports them as `skipped_messages`.
+- **Crisp text (ENHANCEMENT).** stb_truetype coverage is thresholded at 50% instead of
+  Pillow's anti-aliased fringe. On FFTrainman's own help panel, 19 pixels of ASCII
+  punctuation fall one row differently.
+
+## Offline-prepared scene (Chapter3, 2026-12-01)
 
 The first native walkable scene uses recovered Mobile forest map 102 from the
 supplied Chapter3 scratchpad. It offers animated four-direction movement, camera
@@ -55,7 +106,8 @@ paths, and refuses to replace modified SDK files. Installation is confined to
 beside the field executable. The default build still needs no SDL2 or retail data.
 
 The scene preparer verifies FFOracle HEAD
-`b913dbefd22cb44987d5195b772adb431a9007ab` and no tracked modifications. It reads
+`ead8b2c51698c78e43f06dcc869d0515239a8cd4` (the `PIN` in `mobile_oracle_smoke.py`;
+this scene was first prepared at `b913dbef`) and no tracked modifications. It reads
 the selected scratchpad through those research helpers with Python bytecode writes
 disabled. It checks the input hash before and after preparation. Every generated
 pixel bundle, preview, report and downloaded dependency stays in ignored `local/`.
