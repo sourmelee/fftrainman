@@ -7,6 +7,14 @@ canonical version is `VERSION` (mirrored in `CMakeLists.txt` and
 
 ## [Unreleased]
 
+## [0.0.3] - 2026-12-14
+
+### Fixed
+- MSVC builds now compile the foundation with `/utf-8`. Without it, BOM-less UTF-8
+  sources were read in the ANSI code page, mangling `u8""` literals and failing three
+  `trainman_native_asset_contracts` checks on Windows (CP932 replacement, font
+  advances, wrap width). Confirmed 16/16 CTest on Windows afterwards.
+
 ## [0.0.2] - 2026-12-14
 
 ### Added

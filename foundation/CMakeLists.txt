@@ -1,3 +1,8 @@
+# MSVC reads BOM-less sources in the ANSI code page and encodes u8"" literals
+# from that, so source and execution charsets must be pinned to UTF-8.
+if(MSVC)
+  add_compile_options(/utf-8)
+endif()
 add_library(trainman_foundation INTERFACE)
 target_include_directories(trainman_foundation INTERFACE include)
 target_compile_features(trainman_foundation INTERFACE cxx_std_17)
