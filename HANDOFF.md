@@ -1,7 +1,7 @@
 # FFTrainman handoff
 
 Entry point for anyone continuing FFTrainman, human or agent. Updated 2026-12-14
-for **0.0.3**. Rules for changes are in [AGENTS.md](AGENTS.md).
+for **0.0.4**. Rules for changes are in [AGENTS.md](AGENTS.md).
 
 ## What FFTrainman is
 
@@ -59,9 +59,10 @@ FFOracle pin: `ead8b2c51698c78e43f06dcc869d0515239a8cd4` (`PIN` in
 `tools/trainman/mobile_oracle_smoke.py`). Python tools refuse any other revision or a
 dirty checkout; use a separate clean clone if the active one has edits.
 
-## Latest results (0.0.3)
+## Latest results (0.0.4)
 
-- Windows (MSVC, Release): builds clean; 16/16 CTest after the `/utf-8` fix (reported by the owner; not re-run in the cloud workspace).
+- Windows (MSVC, Release): builds clean; 16/16 CTest after the 0.0.3 `/utf-8` fix (reported by the owner; not re-run in the cloud workspace). 0.0.4 (walk cadence) is Linux-tested only.
+- Walk cadence 0.0.4: `verify_walk_cadence.py` agrees with FFOracle on all six chapters; 16/16 CTest on Linux. Not eyeballed by the owner yet.
 
 - Native decoding: Chapter1 11,189, Chapter3 9,174, Chapter4 9,837, Chapter5 8,820,
   Gladiator Hall 9,901, Online 11,189 agreeing values; 0 mismatches; 439 `sysmes`

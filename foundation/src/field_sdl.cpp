@@ -238,7 +238,7 @@ int run(const Options& config) {
             const auto& object=scene.objects[i];
             sprites.push_back({int(object.y)*16+16,int(object.x)*16+8,objects[i].get(),{0,0,32,48}});
         }
-        const unsigned frame = walker.moving() ? 1 + walker.progress() : 0;
+        const unsigned frame = walker.pose();
         sprites.push_back({walker.pixel_y(),walker.pixel_x(),avatar.get(),
             {int(frame)*32,int(walker.facing())*48,32,48}});
         std::stable_sort(sprites.begin(),sprites.end(),[](const auto& a,const auto& b){return a.y < b.y;});
@@ -278,7 +278,7 @@ int run(const Options& config) {
                 command=='L' ? Direction::left : Direction::right;
             if(menu && menu->active()) menu_input(static_cast<trainman::menu::Input>(unsigned(d)));
             else if (!panel && !busy()) walker.move(d);
-            for (unsigned i=0;i<4;++i) tick();
+            for (unsigned i=0;i<Walker::ticks_per_tile;++i) tick();
         }
         render(); capture(raw,config.capture); SDL_RenderPresent(raw);
     } else {

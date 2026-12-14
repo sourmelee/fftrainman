@@ -16,8 +16,10 @@ int main() {
         scene.masks=std::vector<std::uint8_t>(9,15); scene.masks[0]=0;
         field::Walker walker(scene);
         need(walker.move(field::Direction::up)); need(!walker.move(field::Direction::right));
-        walker.tick(); need(walker.y()==1 && walker.pixel_y()==28);
-        walker.tick(); walker.tick(); walker.tick(); need(walker.y()==0 && walker.steps()==1);
+        walker.tick(); need(walker.y()==1 && walker.pixel_y()==30 && walker.pose()==1);
+        for (unsigned i=1;i<field::Walker::ticks_per_tile;++i) walker.tick();
+        need(walker.y()==0 && walker.steps()==1 && walker.pixel_y()==16 && walker.pose()==4); // last walk frame stays drawn
+        walker.tick(); need(walker.pose()==0); // stands on the next update
         need(!walker.move(field::Direction::up) && walker.blocked()==1);
         need(!walker.move(field::Direction::left) && walker.blocked()==2);
         walker.reset(); scene.masks[5]=0;
@@ -30,6 +32,25 @@ int main() {
         need(!walker.move(field::Direction::right) && walker.object_ahead()==0);
         walker.reset(); need(walker.object_ahead()==-1 && walker.steps()==0 && walker.blocked()==0);
         reject([&]{ walker.move(static_cast<field::Direction>(4)); });
+        {   // Decoded cadence (FFOracle frame_at, record 1 animations 5-8; Mobile class_10.method_230).
+            field::Scene row; row.width=5; row.height=1; row.spawn_x=0; row.spawn_y=0;
+            row.masks=std::vector<std::uint8_t>(5,15);
+            field::Walker w(row);
+            const unsigned expected[14]={1,1,2,2,3,3,4, 4,1,1,2,2,3,3};
+            const int offset[7]={2,4,6,9,11,13,16};
+            for (unsigned step=0; step<2; ++step) {
+                need(w.move(field::Direction::right));
+                for (unsigned t=0; t<7; ++t) {
+                    w.tick(); need(w.pose()==expected[step*7+t]);
+                    if (t<6) need(w.pixel_x()==int(step)*16+8+offset[t]);
+                }
+            }
+            need(w.x()==2 && w.pixel_x()==40);
+            w.tick(); need(w.pose()==0);
+            need(w.move(field::Direction::right)); w.tick(); need(w.pose()==1); // a fresh walk restarts the cycle
+            for (unsigned t=1;t<7;++t) w.tick();
+            need(w.move(field::Direction::down)==false && w.facing()==field::Direction::down);
+        }
         doja::Bytes body;
         word(body,1); word(body,1); word(body,0); word(body,0); body.push_back(15);
         surface(body,16,16); surface(body,16,16); surface(body,160,192);

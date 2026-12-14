@@ -124,7 +124,21 @@ bundle. The root launcher and implementation contain no recovered game payloads.
   and blocks visible objects. Elevation, conditional visibility, invisible event
   regions, vehicles and script state are not modeled. The avatar is selected
   member 4 for this demonstration, not a recovered canonical party/save state.
-- **ENHANCEMENT:** fixed 15 Hz controller, four ticks per tile, camera following,
+- **MEDIUM (decompile read + FFOracle model, not executed):** walk cadence. The game
+  loop runs at 15 Hz (`class_20`, `field_882 = 15`). A walking chara (action 2,
+  `class_10.method_230`) covers a tile in `field_constant[52 + speed class + 2]` ticks,
+  moving `16*n/ticks` pixels after tick *n*; the retail value for the default class 2 is
+  **7 ticks** (boot section 18 byte 56, identical in all six dumps). The finished step stays
+  drawn until the next update, and the next step starts on that update with no idle gap.
+  The pose is the party-template animation 5-8 (record 1): four frames of duration 2,
+  loop 0..3, clock speed `field_constant[75]` = 16, so frames hold 2 ticks and show
+  A, stand, B, stand. `method_244` replays the animation only when its id changes, so the
+  cycle keeps running across steps in the same direction (7-tick steps against an 8-tick
+  cycle) and restarts after a turn or a stop. Checked by `tools/trainman/verify_walk_cadence.py`
+  against FFOracle and by `trainman_field_contracts`. Not verified: the speed class for
+  other movement states (running, scripted moves) and whether original input latency
+  differs from the 15 Hz held-key poll.
+- **ENHANCEMENT:** the fixed 15 Hz controller (held-key polling), camera following,
   help, adjacent interaction, message layout/reset and debug overlay are prototype choices. They
   are not measurements of original handset movement or rendering behavior.
 - **UNKNOWN:** composition/animation fidelity against original execution. Pixels

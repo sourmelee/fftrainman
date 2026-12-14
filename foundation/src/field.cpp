@@ -100,12 +100,14 @@ Scene load_scene(const std::filesystem::path& path) {
 }
 void Walker::reset() {
     x_ = target_x_ = scene_.spawn_x; y_ = target_y_ = scene_.spawn_y;
-    progress_ = steps_ = blocked_ = 0; moving_ = false; facing_ = Direction::down;
+    progress_ = steps_ = blocked_ = 0; moving_ = finished_ = false; frame_ = accumulator_ = 0; facing_ = Direction::down;
 }
 bool Walker::move(Direction direction) {
     unsigned d = unsigned(direction);
     if (d >= 4) throw std::runtime_error("invalid_direction");
     if (moving_) return false;
+    // The animation restarts only when its id changes (class_10.method_244).
+    if (!finished_ || facing_ != direction) frame_ = accumulator_ = 0;
     facing_ = direction;
     const int nx = int(x_) + dx[d], ny = int(y_) + dy[d];
     bool pass = nx >= 0 && ny >= 0 && nx < int(scene_.width) && ny < int(scene_.height);
@@ -116,16 +118,27 @@ bool Walker::move(Direction direction) {
             if (object.x == unsigned(nx) && object.y == unsigned(ny)) pass = false;
     }
     if (!pass) { ++blocked_; return false; }
-    target_x_ = unsigned(nx); target_y_ = unsigned(ny); progress_ = 0; moving_ = true;
+    target_x_ = unsigned(nx); target_y_ = unsigned(ny); progress_ = 0; moving_ = true; finished_ = false;
     return true;
 }
-void Walker::tick() {
-    if (moving_ && ++progress_ == 4) {
-        x_ = target_x_; y_ = target_y_; progress_ = 0; moving_ = false; ++steps_;
+// class_18.method_840 for the retail party walk (record 1, animations 5-8):
+// four frames of duration 2, loop 0..3, clock speed 16.
+void Walker::tick_clock() {
+    for (;;) {
+        if (accumulator_ < (2u << 4)) { accumulator_ += 16; return; }
+        accumulator_ -= 2u << 4;
+        frame_ = frame_ == 3 ? 0 : frame_ + 1;
     }
 }
-int Walker::pixel_x() const { return int(x_) * 16 + 8 + (int(target_x_) - int(x_)) * int(progress_) * 4; }
-int Walker::pixel_y() const { return int(y_) * 16 + 16 + (int(target_y_) - int(y_)) * int(progress_) * 4; }
+void Walker::tick() {
+    if (!moving_) { finished_ = false; frame_ = accumulator_ = 0; return; }
+    tick_clock();
+    if (++progress_ == ticks_per_tile) {
+        x_ = target_x_; y_ = target_y_; progress_ = 0; moving_ = false; finished_ = true; ++steps_;
+    }
+}
+int Walker::pixel_x() const { return int(x_) * 16 + 8 + (int(target_x_) - int(x_)) * int(16 * progress_ / ticks_per_tile); }
+int Walker::pixel_y() const { return int(y_) * 16 + 16 + (int(target_y_) - int(y_)) * int(16 * progress_ / ticks_per_tile); }
 int Walker::object_ahead() const {
     if (moving_) return -1;
     const auto d = unsigned(facing_);

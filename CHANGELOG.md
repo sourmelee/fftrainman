@@ -7,6 +7,24 @@ canonical version is `VERSION` (mirrored in `CMakeLists.txt` and
 
 ## [Unreleased]
 
+## [0.0.4] - 2026-12-14
+
+### Fixed
+- Walking skipped the first walk frame and flashed the standing pose at the end of each
+  tile (the held-key loop moved and ticked together, and the pose was keyed to step
+  progress). The pose now comes from the decoded walk clock: four frames of two ticks,
+  running continuously across steps in one direction, with the finished step staying
+  drawn until the next update.
+
+### Changed
+- A tile now takes 7 ticks (was 4) with positions `16*n/7` px, per the decoded Mobile
+  walk duration (`field_constant[56]`). `Walker::ticks_per_tile` is the single constant;
+  headless replays use it.
+
+### Added
+- `tools/trainman/verify_walk_cadence.py` compares the cadence constants and pose
+  sequence with FFOracle on all six chapter dumps (all agree).
+
 ## [0.0.3] - 2026-12-14
 
 ### Fixed
