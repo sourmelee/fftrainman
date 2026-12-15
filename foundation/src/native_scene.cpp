@@ -90,7 +90,7 @@ doja::Bytes build_native_scene_bundle(const NativeSceneRequest& request, NativeS
     const PanelFont font(doja::read_local_file(request.font, 8 * 1024 * 1024));
     std::string title = map.name;
     std::replace(title.begin(), title.end(), '\n', ' ');
-    const Image name = font.panel(title, 24), help = font.panel(help_text, 84);
+    const Image name = font.panel(title, 24), help = font.panel(request.help_text.empty() ? std::string(help_text) : request.help_text, 84);
     const Image info = font.panel(info_text, 56), nothing = font.panel(nothing_text, 56);
 
     struct Npc { unsigned x, y; Image image; const std::vector<doja::Bytes>* commands; };

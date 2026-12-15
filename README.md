@@ -1,8 +1,8 @@
-# FFTrainman v0.0.4
+# FFTrainman v0.0.5
 
 Independent private preservation engine for Final Fantasy Legends Mobile (DoJa).
 It reads your own recovered JAR and scratchpads natively and offers a walkable field
-prototype. There is no playable Mobile chapter yet. Verification is scoped per contract.
+prototype with a title screen, native saves and the real chapter opening. There is no playable Mobile chapter yet (the opening ends at a 3D map). Verification is scoped per contract.
 
 **Continuing development? Start with [HANDOFF.md](HANDOFF.md).** Changes: [CHANGELOG.md](CHANGELOG.md).
 
@@ -10,6 +10,9 @@ prototype. There is no playable Mobile chapter yet. Verification is scoped per c
 
 On the prepared Windows checkout (built with SDL2, see [BUILD.md](docs/trainman/BUILD.md)):
 
+- `Run FFTrainman.cmd` opens the title screen: New Game (runs the real Chapter 1 opening up to
+  the 3D map it leads to), Load Game, Options and the Prototype Map. Saves live in `saves\`.
+  See [title and saves](docs/trainman/TITLE_AND_SAVES.md).
 - `Run FFTrainman Chapter 1.cmd` builds Lux Village from `..\Mobile\Scratchpads\Chapter1.sp`
   in C++ at startup. Villagers whose scripts fit the supported opcodes speak, with
   party names resolved.
@@ -30,7 +33,8 @@ F10 closes. Details and limits: [field prototype](docs/trainman/FIELD_PROTOTYPE.
 | Menu | Read-only party, items, equipment, status, config (Chapter3 snapshot) | Values read by original routines; UI is ENHANCEMENT |
 | RNG | DoJa Rand | M-VERIFIED, [RNG_VERIFICATION.md](docs/trainman/RNG_VERIFICATION.md) |
 | Audio | MFi decoding, loop dispatch, tempo, notes, volume, pitch bend, pan; diagnostic tones to WAV or SDL2 | M-ASSET against an independent parser; handset instruments and in-game playback pending, [AUDIO.md](docs/trainman/AUDIO.md) |
-| Title, chapter flow, battle, game saves | Not started | — |
+| Title, New Game, saves, options | Title, real Chapter 1 opening (to the 3D map), native save slots, options | Opening data/flow M-ASSET vs FFOracle; UI and save format ENHANCEMENT, [TITLE_AND_SAVES.md](docs/trainman/TITLE_AND_SAVES.md) |
+| 3D maps, battle, chapter flow beyond the opening | Not started | — |
 
 ## Ground rules
 

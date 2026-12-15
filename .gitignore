@@ -17,3 +17,8 @@ __pycache__/
 *.ftm
 *.ftc
 .ftcheckpoint-*/
+
+# Local FFTrainman saves and options (never committed)
+/saves/
+*.ftsave
+*.ftopt

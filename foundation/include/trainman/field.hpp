@@ -31,6 +31,9 @@ public:
     static constexpr unsigned ticks_per_tile = 7;
     explicit Walker(const Scene& scene) : scene_(scene) { reset(); }
     void reset();
+    // Restores a saved position: standing, facing `facing`, with the saved step count.
+    // Throws when (x, y) is outside the grid or not walkable.
+    void place(unsigned x, unsigned y, Direction facing, unsigned steps);
     bool move(Direction);
     void tick();
     int object_ahead() const;

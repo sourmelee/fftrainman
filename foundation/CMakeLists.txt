@@ -35,6 +35,17 @@ if(TRAINMAN_WITH_SDL2)
       ${CMAKE_CURRENT_SOURCE_DIR}/../third_party/pixelmplus/PixelMplus12-Regular.ttf
       ${CMAKE_CURRENT_SOURCE_DIR}/../third_party/pixelmplus/LICENSE_E
       $<TARGET_FILE_DIR:fftrainman_field>)
+  add_executable(fftrainman_game src/game_sdl.cpp)
+  target_link_libraries(fftrainman_game PRIVATE trainman_story trainman_save trainman_native_field SDL2::SDL2)
+  target_compile_definitions(fftrainman_game PRIVATE
+    "TRAINMAN_SOURCE_FONT=\"${CMAKE_CURRENT_SOURCE_DIR}/../third_party/pixelmplus/PixelMplus12-Regular.ttf\"")
+  add_custom_command(TARGET fftrainman_game POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+      $<TARGET_FILE:SDL2::SDL2> $<TARGET_FILE_DIR:fftrainman_game>
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+      ${CMAKE_CURRENT_SOURCE_DIR}/../third_party/pixelmplus/PixelMplus12-Regular.ttf
+      ${CMAKE_CURRENT_SOURCE_DIR}/../third_party/pixelmplus/LICENSE_E
+      $<TARGET_FILE_DIR:fftrainman_game>)
   add_executable(fftrainman_survey src/survey_sdl.cpp)
   target_link_libraries(fftrainman_survey PRIVATE trainman_survey SDL2::SDL2)
   add_custom_command(TARGET fftrainman_survey POST_BUILD
@@ -71,6 +82,15 @@ target_link_libraries(trainman_native_asset_tests PRIVATE trainman_native_field)
 target_compile_definitions(trainman_native_asset_tests PRIVATE
   "TRAINMAN_SOURCE_FONT=\"${CMAKE_CURRENT_SOURCE_DIR}/../third_party/pixelmplus/PixelMplus12-Regular.ttf\"")
 add_test(NAME trainman_native_asset_contracts COMMAND trainman_native_asset_tests)
+add_library(trainman_save src/save.cpp)
+target_link_libraries(trainman_save PUBLIC trainman_field_events)
+add_library(trainman_story src/story.cpp)
+target_link_libraries(trainman_story PUBLIC trainman_field trainman_mobile_assets)
+add_executable(trainman_story_probe src/story_probe.cpp)
+target_link_libraries(trainman_story_probe PRIVATE trainman_story)
+add_executable(trainman_story_tests tests/story_tests.cpp)
+target_link_libraries(trainman_story_tests PRIVATE trainman_story trainman_save)
+add_test(NAME trainman_story_contracts COMMAND trainman_story_tests)
 add_library(trainman_menu src/menu.cpp)
 target_link_libraries(trainman_menu PUBLIC trainman_field)
 add_executable(trainman_menu_tests tests/menu_tests.cpp)

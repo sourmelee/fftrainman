@@ -102,6 +102,13 @@ void Walker::reset() {
     x_ = target_x_ = scene_.spawn_x; y_ = target_y_ = scene_.spawn_y;
     progress_ = steps_ = blocked_ = 0; moving_ = finished_ = false; frame_ = accumulator_ = 0; facing_ = Direction::down;
 }
+void Walker::place(unsigned x, unsigned y, Direction facing, unsigned steps) {
+    if (x >= scene_.width || y >= scene_.height || !scene_.masks[std::size_t(y) * scene_.width + x])
+        throw std::runtime_error("saved_position_not_walkable");
+    if (unsigned(facing) >= 4) throw std::runtime_error("invalid_direction");
+    x_ = target_x_ = x; y_ = target_y_ = y;
+    progress_ = blocked_ = 0; steps_ = steps; moving_ = finished_ = false; frame_ = accumulator_ = 0; facing_ = facing;
+}
 bool Walker::move(Direction direction) {
     unsigned d = unsigned(direction);
     if (d >= 4) throw std::runtime_error("invalid_direction");

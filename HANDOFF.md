@@ -1,7 +1,7 @@
 # FFTrainman handoff
 
-Entry point for anyone continuing FFTrainman, human or agent. Updated 2026-12-14
-for **0.0.4**. Rules for changes are in [AGENTS.md](AGENTS.md).
+Entry point for anyone continuing FFTrainman, human or agent. Updated 2026-12-15
+for **0.0.5**. Rules for changes are in [AGENTS.md](AGENTS.md).
 
 ## What FFTrainman is
 
@@ -22,7 +22,8 @@ jar-verified through its JVM oracle. Nothing in FFSeraph or FFOracle is edited f
 | Menu | Read-only, Chapter3 save-slot snapshot prepared through Python + JVM | Values HIGH, UI ENHANCEMENT |
 | RNG | DoJa Rand | M-VERIFIED |
 | Audio | MFi to diagnostic tones; no handset instruments, not in game | M-ASSET (independent parser) |
-| Title, chapter flow, battle, saves | Not started | — |
+| Title, New Game, saves, options | `fftrainman_game`: title with original logo, real Chapter 1 opening via `story.cpp` (stops at the 3D map 101), 3 native save slots, options, pause menu | Opening data/flow M-ASSET vs FFOracle (`verify_story.py`); timing MEDIUM; UI/save format ENHANCEMENT |
+| 3D map renderer, battle, chapter flow beyond the opening | Not started | — |
 
 Default first playable target: **Chapter 1** (Prologue/Dawn dump, app-data version 6),
 starting from Lux Village (map 500). In Lux Village 11 of 21 villager scripts run on
@@ -36,10 +37,11 @@ Windows (MSVC, SDL2 via `tools/trainman/prepare_sdl2.py`):
 cmake -S . -B build-field -DTRAINMAN_WITH_SDL2=ON "-DSDL2_DIR=$((Get-Location).Path)/local/deps/SDL2-2.32.10/cmake"
 cmake --build build-field --config Release
 ctest --test-dir build-field -C Release --output-on-failure
-& '.\Run FFTrainman Chapter 1.cmd'
+& '.\Run FFTrainman.cmd'        # title screen
+& '.\Run FFTrainman Chapter 1.cmd'   # straight into Lux Village
 ```
 
-Linux also builds and passes all 16 CTest groups (GCC 13, system SDL2 2.30):
+Linux also builds and passes all 17 CTest groups (GCC 13, system SDL2 2.30):
 `cmake -S . -B build -DTRAINMAN_WITH_SDL2=ON && cmake --build build -j && ctest --test-dir build`.
 Use `SDL_VIDEODRIVER=dummy` with `--smoke --replay ... --capture x.bmp` for headless runs.
 
@@ -53,13 +55,23 @@ Inputs live outside the repository: `..\Mobile\Final_Fantasy_Legends.jar` and
 | Synthetic contracts | `ctest --test-dir build-field -C Release` | nothing |
 | Native decoding vs FFOracle | `python -B tools/trainman/verify_native_assets.py --oracle ../Python --mobile ../Mobile --probe <build>/trainman_asset_probe --output local/native-assets` | Python, clean FFOracle at the pin |
 | Native scene vs offline preparer | `python -B tools/trainman/verify_native_scene.py --oracle ../Python --mobile ../Mobile --field-app <build>/fftrainman_field --output local/native-scene` | + Pillow, SDL2 build |
+| Story runner vs FFOracle | `python -B tools/trainman/verify_story.py --oracle ../Python --mobile ../Mobile --probe <build>/trainman_story_probe` | Python, clean FFOracle at the pin |
 | RNG, field events, import, audio | see RNG_VERIFICATION, FIELD_EVENTS, IMPORTER, AUDIO, MFI_* in `docs/trainman/` | + JDK for JVM comparisons |
 
 FFOracle pin: `ead8b2c51698c78e43f06dcc869d0515239a8cd4` (`PIN` in
 `tools/trainman/mobile_oracle_smoke.py`). Python tools refuse any other revision or a
 dirty checkout; use a separate clean clone if the active one has edits.
 
-## Latest results (0.0.4)
+## Latest results (0.0.5)
+
+- Title/New Game/saves/options (`docs/trainman/TITLE_AND_SAVES.md`): 17/17 CTest on Linux
+  (new `trainman_story_contracts`); `verify_story.py` agrees with FFOracle on the Chapter 1
+  opening (49 commands -> MapChange to map 101); headless SDL smoke on a real Chapter 1
+  dump covered title, options, New Game to the 3D notice, save/load round trip, damaged
+  slot and option persistence (needs retail inputs, so not in CTest). **Not built with MSVC
+  or played interactively yet.**
+
+## Results (0.0.4)
 
 - Windows (MSVC, Release): builds clean; 16/16 CTest after the 0.0.3 `/utf-8` fix (reported by the owner; not re-run in the cloud workspace). 0.0.4 (walk cadence) is Linux-tested only.
 - Walk cadence 0.0.4: `verify_walk_cadence.py` agrees with FFOracle on all six chapters; 16/16 CTest on Linux. Not eyeballed by the owner yet.
@@ -77,6 +89,11 @@ dirty checkout; use a separate clean clone if the active one has edits.
 - Collision, spawn tile and the walk cadence are prototype policy. The Forest Path
   (300) and map 100 refuse to load because their default entry tile is blocked under
   that policy; the original entry comes from the calling script, which is not modelled.
+- New Game stops at a notice when the opening reaches map 101 (flag 2048 = 3D). The 3D
+  renderer is the blocker for going further. Presentation commands (palette, effects, NPC
+  sprites, audio) in the opening are counted but not drawn or played.
+- Chapters 3-5 New Game stop on opcodes the story runner does not implement (0x18 first).
+- Saves hold position and event banks only; no party, inventory or NPC state yet.
 - Unsupported opcodes most common in Chapter 1 scripts: 0x66, 0x68, 0x20, 0x69
   (FFOracle `ffd/mobile/events.py` has their layouts; `field_vm.py` models data/flow).
 - No map exits (triggers are parsed, target-18 encounter areas included, but unused).
@@ -87,7 +104,7 @@ dirty checkout; use a separate clean clone if the active one has edits.
 
 ## Suggested next steps
 
-1. Rebuild on Windows and run `Run FFTrainman Chapter 1.cmd`; fix anything MSVC-specific.
+1. Rebuild on Windows and run `Run FFTrainman.cmd` (and the walk fix in 0.0.4); fix anything MSVC-specific.
 2. Port FFOracle's jar-verified field VM data/flow ops and the opcodes above, with
    its `tests/fixtures/mobile_fieldvm_vectors.json` as native regression vectors.
 3. Map exits: triggers and the map-change op, so Lux Village connects to its interiors.

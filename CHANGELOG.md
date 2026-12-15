@@ -7,6 +7,25 @@ canonical version is `VERSION` (mirrored in `CMakeLists.txt` and
 
 ## [Unreleased]
 
+## [0.0.5] - 2026-12-15
+
+### Added
+- `fftrainman_game` and `Run FFTrainman.cmd`: a title screen (original logo, New Game, Load
+  Game, Options, Prototype Map), a pause menu in the field, native save slots and an options
+  screen. See `docs/trainman/TITLE_AND_SAVES.md`.
+- New Game runs the chapter's real start scripts (`foundation/src/story.cpp`): map 0, the
+  common-event pack, text boxes, fades, waits, calls, variable and flag opcodes and
+  `MapChange`. Chapter 1 reaches map 101 and then stops at a notice because that map is 3D.
+- `trainman::save` (`FTSAVE01` slots and `FTOPT001` options, CRC-checked, written
+  atomically; never touches the Mobile save slots).
+- `Walker::place`, `PanelFont::line`, `NativeSceneRequest::help_text`.
+- `trainman_story_probe` and `tools/trainman/verify_story.py` (FFOracle differential:
+  49-command Chapter 1 opening, trace, MapChange and variables agree) and the
+  `trainman_story_contracts` CTest group.
+
+### Changed
+- Saves and options are git-ignored (`/saves/`, `*.ftsave`, `*.ftopt`).
+
 ## [0.0.4] - 2026-12-14
 
 ### Fixed

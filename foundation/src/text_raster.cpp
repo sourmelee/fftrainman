@@ -1,3 +1,4 @@
+#include <algorithm>
 #include "trainman/native_scene.hpp"
 #include <cmath>
 #define STB_TRUETYPE_IMPLEMENTATION
@@ -103,6 +104,12 @@ std::vector<std::string> PanelFont::wrap(const std::string& utf8) const {
         start = end + 1;
     }
     return lines;
+}
+
+Image PanelFont::line(const std::string& utf8) const {
+    Image image(unsigned(std::max(1.0f, std::ceil(measure(utf8)) + 1)), 14, 0u);
+    draw(image, 0, 0, utf8);
+    return image;
 }
 
 Image PanelFont::panel(const std::string& utf8, unsigned height) const {

@@ -10,6 +10,7 @@ struct NativeSceneRequest {
     std::filesystem::path scratchpad, jar, font;
     int map_id = 500;
     int avatar_member = 4;
+    std::string help_text;       // UTF-8 override of the on-screen help panel; empty = the prototype default
 };
 struct NativeSceneReport {
     int map_id = 0;
@@ -29,6 +30,8 @@ public:
     PanelFont& operator=(const PanelFont&) = delete;
     float measure(const std::string& utf8) const;
     doja::assets::Image panel(const std::string& utf8, unsigned height) const;
+    // One line of white glyphs on a transparent image (12 px em, 14 px high), tinted by the caller.
+    doja::assets::Image line(const std::string& utf8) const;
     // Lines of at most 226 pixels, wrapped by character as the preparer does.
     std::vector<std::string> wrap(const std::string& utf8) const;
 private:
