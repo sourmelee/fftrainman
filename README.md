@@ -1,6 +1,6 @@
-# FFTrainman v0.0.5
+# FFTrainman v0.0.6
 
-Independent private preservation engine for Final Fantasy Legends Mobile (DoJa).
+Independent preservation engine for Final Fantasy Legends Mobile (DoJa).
 It reads your own recovered JAR and scratchpads natively and offers a walkable field
 prototype with a title screen, native saves and the real chapter opening. There is no playable Mobile chapter yet (the opening ends at a 3D map). Verification is scoped per contract.
 
@@ -57,3 +57,7 @@ material is reference only: [baseline README](docs/FFSERAPH_BASELINE_README.md),
 [handoff](docs/FFSERAPH_BASELINE_HANDOFF.md), [current notes](docs/FFSERAPH_BASELINE_CURRENT.md),
 [changelog](docs/FFSERAPH_BASELINE_CHANGELOG.md). Historical launchers, reports and
 Android tests describe FFSeraph, not Mobile behavior.
+
+## License and disclaimer
+
+Original code is licensed under [GPL-3.0-or-later](LICENSE). This independent project is unaffiliated with Square Enix. The license excludes game content and separately licensed components. See [credits, third-party terms and usage notes](NOTICE.md).

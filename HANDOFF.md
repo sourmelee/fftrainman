@@ -1,7 +1,7 @@
 # FFTrainman handoff
 
 Entry point for anyone continuing FFTrainman, human or agent. Updated 2026-12-15
-for **0.0.5**. Rules for changes are in [AGENTS.md](AGENTS.md).
+for **0.0.6**. Original code is now GPL-3.0-or-later. See [NOTICE.md](NOTICE.md). Rules for changes are in [AGENTS.md](AGENTS.md).
 
 ## What FFTrainman is
 

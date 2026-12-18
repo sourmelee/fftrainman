@@ -7,6 +7,10 @@ canonical version is `VERSION` (mirrored in `CMakeLists.txt` and
 
 ## [Unreleased]
 
+## [0.0.6] - 2026-12-18
+
+- Publish the GPL-3.0-or-later license for original code and credit the research, engine and third-party components.
+
 ## [0.0.5] - 2026-12-15
 
 ### Added
