@@ -11,6 +11,7 @@ struct NativeSceneRequest {
     int map_id = 500;
     int avatar_member = 4;
     std::string help_text;       // UTF-8 override of the on-screen help panel; empty = the prototype default
+    std::filesystem::path references; // opt-in, reviewed local field links only
 };
 struct NativeSceneReport {
     int map_id = 0;
@@ -18,7 +19,11 @@ struct NativeSceneReport {
     std::size_t objects = 0, messages = 0, resolved_names = 0;
     std::vector<std::string> skipped_messages;   // "bank:id reason"
     std::uint32_t bundle_crc = 0;
+    std::vector<std::string> references_used;
 };
+std::optional<doja::assets::Image> field_sheet(
+    const doja::Bytes& pack, int entry, int palette, int record, const doja::assets::Animation&,
+    const std::filesystem::path& directory, std::uint32_t sp_crc, NativeSceneReport&);
 doja::Bytes build_native_scene_bundle(const NativeSceneRequest&, NativeSceneReport* = nullptr);
 
 // Text panels: PixelMplus12 through stb_truetype, laid out like the offline preparer.

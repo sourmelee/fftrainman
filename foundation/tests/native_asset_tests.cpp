@@ -4,6 +4,8 @@
 #include "trainman/mobile_assets.hpp"
 #include "trainman/native_scene.hpp"
 #include <iostream>
+#include <chrono>
+#include <fstream>
 
 namespace {
 using namespace trainman::doja;
@@ -202,11 +204,56 @@ void panel_contracts() {
     for (unsigned y = 5; y < 18; ++y) for (unsigned x = 7; x < 13; ++x) glyph |= panel.pixels[y * 240 + x] == 0xFFFFFFFFu;
     check(glyph, "glyph drawn inside the text origin");
 }
+void reference_contracts() {
+    using namespace trainman::field;
+    namespace fs = std::filesystem;
+    const auto dir = fs::temp_directory_path() /
+        ("ft-reference-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+    if (!fs::create_directory(dir)) throw std::runtime_error("reference test directory unavailable");
+    const Bytes red{137,80,78,71,13,10,26,10,0,0,0,13,73,72,68,82,0,0,0,1,0,0,0,1,8,6,0,0,0,
+                    31,21,196,137,0,0,0,13,73,68,65,84,120,156,99,248,207,192,240,31,0,5,0,1,255,
+                    137,153,61,29,0,0,0,0,73,69,78,68,174,66,96,130};
+    const auto png = dir / "sample file.png", link = dir / "123-1-0-4.ftref";
+    std::ofstream(png, std::ios::binary).write(reinterpret_cast<const char*>(red.data()), red.size());
+    auto receipt = [&](const char* decision) {
+        std::ofstream(link, std::ios::binary) << "FTREF1 " << decision << " 123 1 0 4 " << crc32(red)
+                                             << "\n" << png.u8string() << "\n";
+    };
+    NativeSceneReport report;
+    Animation anim;
+    anim.sprites.push_back({0, 0, 1, 1, 0});
+    const Bytes empty{0,0,0,12, 0,0,0,12, 0,0,0,12};
+    auto read = [&] { return field_sheet(empty, 1, 0, 4, anim, dir, 123, report); };
+    check(!read(), "no receipt");
+    receipt("pending");
+    check(throws(read), "unreviewed rejected");
+    receipt("reviewed");
+    check(!field_sheet(empty, 1, 0, 4, anim, {}, 123, report), "opt-in required");
+    check(!field_sheet(empty, 1, 0, 4, anim, dir, 124, report), "other scratchpad");
+    auto native = picture_pack(ic_8x8(false, 0), {});
+    // Insert an empty first entry so the native sheet occupies the reviewed slot.
+    native.insert(native.begin(), 4, 0);
+    native[3] = native[7] = 12;
+    native[11] += 4;
+    auto image = field_sheet(native, 1, 0, 4, anim, dir, 123, report);
+    check(image && image->width == 8 && report.references_used.empty(), "native wins");
+    image = read();
+    check(image && image->pixels[0] == 0xffff0000u && report.references_used.size() == 1, "reviewed PNG");
+    anim.sprites[0].w = 2;
+    check(throws(read), "incompatible rectangle");
+    anim.sprites[0].w = 1;
+    std::ofstream(png, std::ios::binary) << "changed";
+    check(throws(read), "changed PNG rejected");
+    fs::remove(link);
+    fs::remove(png);
+    fs::remove(dir);
+}
 } // namespace
 
 int main() {
     text_contracts();
     image_contracts();
+    reference_contracts();
     animation_contracts();
     map_contracts();
     chapter_contracts();

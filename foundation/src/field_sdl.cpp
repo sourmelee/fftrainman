@@ -13,7 +13,7 @@
 namespace {
 using namespace trainman::field;
 struct Options {
-    std::filesystem::path scene, menu, capture, report, scratchpad, jar, font, write_scene;
+    std::filesystem::path scene, menu, capture, report, scratchpad, jar, font, write_scene, references;
     std::string replay;
     int map = 500;
     bool smoke = false;
@@ -24,12 +24,14 @@ Options options(int argc, char** argv) {
         const std::string arg = argv[i];
         if (arg == "--smoke") result.smoke = true;
         else if (arg == "--scene" || arg == "--menu" || arg == "--capture" || arg == "--report" || arg == "--replay" ||
-                 arg == "--sp" || arg == "--jar" || arg == "--font" || arg == "--map" || arg == "--write-scene") {
+                 arg == "--sp" || arg == "--jar" || arg == "--font" || arg == "--map" ||
+                 arg == "--field-references" || arg == "--write-scene") {
             if (++i == argc) throw std::runtime_error("missing option value");
             if (arg == "--scene") result.scene = std::filesystem::u8path(argv[i]);
             else if (arg == "--sp") result.scratchpad = std::filesystem::u8path(argv[i]);
             else if (arg == "--jar") result.jar = std::filesystem::u8path(argv[i]);
             else if (arg == "--font") result.font = std::filesystem::u8path(argv[i]);
+            else if (arg == "--field-references") result.references = std::filesystem::u8path(argv[i]);
             else if (arg == "--write-scene") result.write_scene = std::filesystem::u8path(argv[i]);
             else if (arg == "--map") {
                 const std::string value = argv[i];
@@ -45,7 +47,9 @@ Options options(int argc, char** argv) {
     }
     if (result.scene.empty() == result.scratchpad.empty())
         throw std::runtime_error("usage: fftrainman_field (--scene scene.ftf | --sp Chapter.sp [--map ID] [--jar game.jar] [--font font.ttf]) "
-                                 "[--menu menu.ftm] [--write-scene out.ftf] [--smoke --replay UDLRIMB. --capture image.bmp --report session.json]");
+                                 "[--field-references DIR] [--menu menu.ftm] [--write-scene out.ftf] [--smoke --replay UDLRIMB. --capture image.bmp --report session.json]");
+    if (!result.references.empty() && (result.scratchpad.empty() || !result.write_scene.empty()))
+        throw std::runtime_error("--field-references requires --sp and cannot be used with --write-scene");
     if (!result.write_scene.empty() && result.scratchpad.empty()) throw std::runtime_error("--write-scene needs --sp");
     if (result.replay.size() > 4096 || result.replay.find_first_not_of("UDLRIMB.") != std::string::npos ||
         (!result.smoke && !result.replay.empty())) throw std::runtime_error("invalid smoke replay");
@@ -107,11 +111,14 @@ std::string json_text(const std::string& value) {
 Scene native_scene(const Options& config) {
     NativeSceneRequest request;
     request.scratchpad = config.scratchpad;
+    request.references = config.references;
     request.jar = config.jar;
     request.font = config.font.empty() ? default_font() : config.font;
     request.map_id = config.map;
     NativeSceneReport report;
     const auto bundle = build_native_scene_bundle(request, &report);
+    for (const auto& link : report.references_used)
+        std::cerr << "FFTrainman: external field reference " << link << '\n';
     Scene scene = parse_scene(bundle);
     std::cerr << "FFTrainman: native map " << report.map_id << ", " << report.width << "x" << report.height
               << ", " << report.objects << " objects, " << report.messages << " messages";

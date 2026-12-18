@@ -7,6 +7,13 @@ canonical version is `VERSION` (mirrored in `CMakeLists.txt` and
 
 ## [Unreleased]
 
+## [0.0.7] - 2026-12-18
+
+- Add explicit `--field-references DIR` support to the field and game shells.
+  Reviewed local PNGs can supply missing field sheets only. Native entries
+  retain priority. Check the scratchpad, sheet, palette, record, PNG checksum
+  and sprite bounds, report usage and block scene export in this mode.
+
 ## [0.0.6] - 2026-12-18
 
 - Publish the GPL-3.0-or-later license for original code and credit the research, engine and third-party components.

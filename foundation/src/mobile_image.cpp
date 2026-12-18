@@ -221,6 +221,13 @@ std::size_t pack_entry_count(const Bytes& pack) {
     return first == 0 ? 0 : std::min<std::size_t>(first - 1, pack.size() / 4 - 1);
 }
 
+bool pack_entry_present(const Bytes& pack, int entry) {
+    if (entry < 0 || std::size_t(entry) >= pack_entry_count(pack)) return false;
+    const auto offset = 4 * std::size_t(entry);
+    // Unknown, malformed and unsupported entries still own their native slot.
+    return u32(pack, offset) != u32(pack, offset + 4);
+}
+
 PictureKind pack_picture_kind(const Bytes& pack, int entry) {
     const auto blob = entry_blob(pack, entry);
     if (!blob) return PictureKind::none;

@@ -81,6 +81,7 @@ enum class PictureKind { none, ic, gif, bmp };
 // Mobile picture packs (class_2.method_45..47): offset table of entries; an entry is an
 // offset table of subs (0 = picture, 1.. = RGB palettes); "PK" entries hold member "0".
 std::size_t pack_entry_count(const Bytes& pack);
+bool pack_entry_present(const Bytes& pack, int entry);
 PictureKind pack_picture_kind(const Bytes& pack, int entry);
 // images.entry_image(pack, entry, variant). Only ic pictures decode natively; GIF/BMP
 // entries (Chapter1/Online monsters) return nullopt with kind gif/bmp.

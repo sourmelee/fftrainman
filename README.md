@@ -1,10 +1,23 @@
-# FFTrainman v0.0.6
+# FFTrainman v0.0.7
 
 Independent preservation engine for Final Fantasy Legends Mobile (DoJa).
 It reads your own recovered JAR and scratchpads natively and offers a walkable field
 prototype with a title screen, native saves and the real chapter opening. There is no playable Mobile chapter yet (the opening ends at a 3D map). Verification is scoped per contract.
 
 **Continuing development? Start with [HANDOFF.md](HANDOFF.md).** Changes: [CHANGELOG.md](CHANGELOG.md).
+
+## Optional reviewed field references
+
+`fftrainman_field` and `fftrainman_game` accept `--field-references DIR` with
+`--sp`. Point it to FFOracle's local `local/recreation/remaster/trainman`
+directory only after reviewing and explicitly linking a reference. Leave the
+option out for native play. Remove a link to withdraw it.
+
+Only a missing character pack entry can use an external PNG. The original
+scratchpad, palettes, animation records, saves and conversion recipes stay
+unchanged. Known and unsupported native entries keep priority. The console
+identifies each external link used. These are unverified visual alternatives.
+Scene export is disabled with the option. See [the contract](HANDOFF.md#reviewed-field-reference-contract).
 
 ## Play the prototype
 

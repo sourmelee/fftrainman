@@ -1,7 +1,32 @@
 # FFTrainman handoff
 
-Entry point for anyone continuing FFTrainman, human or agent. Updated 2026-12-15
-for **0.0.6**. Original code is now GPL-3.0-or-later. See [NOTICE.md](NOTICE.md). Rules for changes are in [AGENTS.md](AGENTS.md).
+Entry point for anyone continuing FFTrainman, human or agent. Updated 2026-12-18
+for **0.0.7**. Original code is now GPL-3.0-or-later. See [NOTICE.md](NOTICE.md). Rules for changes are in [AGENTS.md](AGENTS.md).
+
+## Reviewed field reference contract
+
+Version 0.0.7 builds on `8e2f089` for the DoJa field prototype.
+This optional presentation feature is an ENHANCEMENT. Treat any Android
+stand-ins as A-FALLBACK. No original Mobile execution or M-VERIFIED claim.
+There is no game RNG consumption or change to frame timing. Local I/O and PNG
+decoding occur during scene construction. No battle, audio or menu changes.
+
+The two SDL shells default to native only. With `--field-references DIR`,
+an empty or out-of-range positive chpk entry may use a trusted FFOracle
+receipt named `<spCRC>-<entry>-<palette>-<record>.ftref`. The two UTF-8
+lines (LF) are `FTREF1 reviewed <spCRC> <entry> <palette> <record> <pngCRC>`
+and an absolute local PNG path. CRCs are unsigned decimal CRC-32 of the entire
+files and detect accidental changes. They provide no authentication. Trust only
+your own reviewed directory. Review status and catalog locks are checked by
+FFOracle at link creation. Withdraw obsolete links manually.
+
+The runtime checks the receipt, CRCs, image limits and every slot-zero
+rectangle before rendering. Other slots and invalid references fail closed.
+Native entries, including undecodable ones, take precedence. External links
+used appear in the scene report and console. The field shell rejects scene
+export with this switch. Synthetic contracts use a one-pixel sample and
+exercise priority, opt-in, stale data and bounds. Actual character identity
+and in-game visual quality still require human review.
 
 ## What FFTrainman is
 

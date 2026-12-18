@@ -31,7 +31,7 @@ using field::Surface;
 using Image = doja::assets::Image;
 
 struct Config {
-    std::filesystem::path scratchpad, jar, font, saves, capture, report;
+    std::filesystem::path scratchpad, jar, font, saves, capture, report, references;
     std::string replay;
     int map = 500;                 // the prototype map offered on the title screen
     bool smoke = false;
@@ -42,12 +42,13 @@ Config parse_args(int argc, char** argv) {
         const std::string arg = argv[i];
         if (arg == "--smoke") { c.smoke = true; continue; }
         if (arg != "--sp" && arg != "--jar" && arg != "--font" && arg != "--saves" && arg != "--map" &&
-            arg != "--capture" && arg != "--report" && arg != "--replay")
+            arg != "--capture" && arg != "--report" && arg != "--replay" && arg != "--field-references")
             throw std::runtime_error("unknown option: " + arg);
         if (++i == argc) throw std::runtime_error("missing option value");
         if (arg == "--sp") c.scratchpad = std::filesystem::u8path(argv[i]);
         else if (arg == "--jar") c.jar = std::filesystem::u8path(argv[i]);
         else if (arg == "--font") c.font = std::filesystem::u8path(argv[i]);
+        else if (arg == "--field-references") c.references = std::filesystem::u8path(argv[i]);
         else if (arg == "--saves") c.saves = std::filesystem::u8path(argv[i]);
         else if (arg == "--capture") c.capture = std::filesystem::u8path(argv[i]);
         else if (arg == "--report") c.report = std::filesystem::u8path(argv[i]);
@@ -60,7 +61,7 @@ Config parse_args(int argc, char** argv) {
         }
     }
     if (c.scratchpad.empty())
-        throw std::runtime_error("usage: fftrainman_game --sp Chapter1.sp [--jar game.jar] [--font font.ttf] [--saves DIR] [--map ID] "
+        throw std::runtime_error("usage: fftrainman_game --sp Chapter1.sp [--field-references DIR] [--jar game.jar] [--font font.ttf] [--saves DIR] [--map ID] "
                                  "[--smoke --replay UDLRIBMW. --capture image.bmp --report session.json]");
     if (c.replay.size() > 8192 || c.replay.find_first_not_of("UDLRIBMW.") != std::string::npos || (!c.smoke && !c.replay.empty()))
         throw std::runtime_error("invalid smoke replay");
@@ -394,12 +395,17 @@ std::string App::slot_label(int slot) const {
 std::unique_ptr<Field> App::make_field(int map) {
     field::NativeSceneRequest request;
     request.scratchpad = cfg_.scratchpad; request.jar = cfg_.jar;
+    request.references = cfg_.references;
     request.font = cfg_.font.empty() ? default_font() : cfg_.font;
     request.map_id = map;
     request.help_text = options_.language
         ? "FFTrainman field prototype\nArrows / WASD: move   Enter / Z: examine\nEsc / Tab / X: pause menu (save)\nC: collision   H: help\nF10: quit   Battles are not ready"
         : "FFTrainman フィールド試作版\n矢印 / WASD: 移動　Enter / Z: 調べる\nEsc / Tab / X: ポーズ(セーブ)\nC: 当たり判定　H: 操作表示\nF10: 終了　戦闘は準備中";
-    return std::make_unique<Field>(r_, field::parse_scene(field::build_native_scene_bundle(request)), map);
+    field::NativeSceneReport report;
+    const auto bundle = field::build_native_scene_bundle(request, &report);
+    for (const auto& link : report.references_used)
+        std::cerr << "FFTrainman: external field reference " << link << '\n';
+    return std::make_unique<Field>(r_, field::parse_scene(bundle), map);
 }
 void App::start_prototype() {
     try {

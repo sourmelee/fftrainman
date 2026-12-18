@@ -37,7 +37,9 @@ const char* const nothing_text = u8"ここには調べられる対象があり�
 doja::Bytes build_native_scene_bundle(const NativeSceneRequest& request, NativeSceneReport* report_out) {
     NativeSceneReport report;
     report.map_id = request.map_id;
-    const Chapter chapter(doja::read_scratchpad(doja::read_local_file(request.scratchpad, 800064)));
+    const auto sp = doja::read_local_file(request.scratchpad, 800064);
+    const auto sp_crc = request.references.empty() ? 0u : doja::crc32(sp);
+    const Chapter chapter(doja::read_scratchpad(sp));
     report.app_data_version = chapter.app_data_version();
     const auto record = map_bytes(chapter, request.map_id);
     if (record.empty()) fail("map_missing_from_selected_recovery");
@@ -73,7 +75,7 @@ doja::Bytes build_native_scene_bundle(const NativeSceneRequest& request, NativeS
     const auto& chpk = chapter.require("chpk.dat");
     auto sprite = [&](int record_id, int sheet_id, int palette, int animation, int frame) {
         const auto anim = field_animation_record(chapter, record_id);
-        const auto sheet = pack_entry_image(chpk, sheet_id, palette);
+        const auto sheet = field_sheet(chpk, sheet_id, palette, record_id, anim, request.references, sp_crc, report);
         if (!sheet) fail("character_sheet_missing");
         const std::map<int, const Image*> images{{0, &*sheet}};
         return render_animation_frame(anim, images, animation, frame, 16, 32, 32, 48);
