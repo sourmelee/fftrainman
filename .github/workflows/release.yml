@@ -50,7 +50,7 @@ jobs:
       - name: Install build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends cmake g++ libsdl2-dev python3
+          sudo apt-get install -y --no-install-recommends cmake g++ libsdl2-dev python3 desktop-file-utils
       - name: Configure
         run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DTRAINMAN_WITH_SDL2=ON
       - name: Build
