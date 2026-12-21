@@ -1,0 +1,144 @@
+{
+  "contract": "trainman/mobile-battle-layer3a-v1",
+  "edition": "Mobile (DoJa) Final_Fantasy_Legends.jar + Chapter1.sp",
+  "oracle_revision": "ead8b2c51698c78e43f06dcc869d0515239a8cd4",
+  "inputs": {
+    "Final_Fantasy_Legends.jar": "83bca60ee71ab558e5b700f1abf6971b2e2bd87675ac911bf31e40410a811eb7",
+    "Scratchpads/Chapter1.sp": "147e1b14ec10355b8162ead14d78e732742ec841fe58077503236a38afbf73e0"
+  },
+  "scope": "A monster's turn end to end: the scheduler's action dispatch (method_553 case 1), method_770 (kind 18), the Fight action method_765 (kind 1: the acting flash method_760, targets, hit and damage via method_711, impact effects method_750/751), the damage display and commit blocks of case 1 (field_592 / field_595: hit effects, damage numbers method_727, HP, KO), method_762 (kind 17), the hit reaction (kind 16, method_761) and the palettes of the battle pictures (class_2 fades and blends, method_659 / 760).",
+  "comparison": "Every frame up to the stop: 13 class_16 fields, the queues, script frames, flags, vars, waits (field_610 / 611), damage flags (592 / 593), and per actor 27 fields plus the whole action stack; the battle area and HUD outside text pixel for pixel; the ATB values.",
+  "runs": [
+    {
+      "contract": "trainman/mobile-battle-layer2-v1",
+      "oracle_revision": "ead8b2c51698c78e43f06dcc869d0515239a8cd4",
+      "native_probe_sha256": "c1bc1c65168c32158e9d64cf62ff4e40f38c0ad1e3afa1d0f27b095bc5293d4e",
+      "battle": {
+        "formation": 6,
+        "background": 8,
+        "palette": 0,
+        "bgm": 31,
+        "world_map_frames_walked": 51,
+        "seed": 18
+      },
+      "setup": {
+        "actor_fields": 200,
+        "mismatches": 0,
+        "examples": [],
+        "state_fields": 14,
+        "state_mismatches": [],
+        "rng_draws_jar": 3,
+        "rng_draws_native": 3,
+        "rng_agrees": true
+      },
+      "frames": {
+        "compared": 129,
+        "battle_area_pixels_differing": 0,
+        "jar_phase2_from_frame": 36,
+        "native_stop_frame": 122,
+        "hud_frames_compared": 121,
+        "hud_pixels_differing_outside_text": 0,
+        "battle_area_note": "compared up to the native stop, outside text boxes"
+      },
+      "top_message": {
+        "jar_draws": [
+          {
+            "frame": 6,
+            "text": "不意打ちだ！",
+            "x": 84,
+            "y": 152
+          },
+          {
+            "count": 1
+          }
+        ],
+        "native_text": [
+          "不意打ちだ！"
+        ],
+        "same_text": true
+      },
+      "atb": {
+        "actor_frames_compared": 492,
+        "mismatches": 0,
+        "first_mismatch": null
+      },
+      "vm_at_stop": {
+        "frame": 122,
+        "stop_frame": 122,
+        "fields_compared": 136,
+        "mismatches": [],
+        "mismatch_count": 0
+      },
+      "vm_every_frame": {
+        "frames": 123,
+        "fields_compared": 16728,
+        "frames_differing": 0,
+        "first": null
+      },
+      "inputs_unchanged": true,
+      "harness": "FFOracle JVM oracle: desktop JVM with stub DoJa graphics (integer alpha blending), virtual clock, seeded instrumented java.util.Random reseeded at the battle frame; the battle is a random world-map battle of the dump's own save, not battle 150."
+    },
+    {
+      "contract": "trainman/mobile-battle-layer2-v1",
+      "oracle_revision": "ead8b2c51698c78e43f06dcc869d0515239a8cd4",
+      "native_probe_sha256": "c1bc1c65168c32158e9d64cf62ff4e40f38c0ad1e3afa1d0f27b095bc5293d4e",
+      "battle": {
+        "formation": 6,
+        "background": 8,
+        "palette": 0,
+        "bgm": 31,
+        "world_map_frames_walked": 51,
+        "seed": 20261221
+      },
+      "setup": {
+        "actor_fields": 200,
+        "mismatches": 0,
+        "examples": [],
+        "state_fields": 14,
+        "state_mismatches": [],
+        "rng_draws_jar": 6,
+        "rng_draws_native": 6,
+        "rng_agrees": true
+      },
+      "frames": {
+        "compared": 59,
+        "battle_area_pixels_differing": 0,
+        "jar_phase2_from_frame": 9,
+        "native_stop_frame": 46,
+        "hud_frames_compared": 45,
+        "hud_pixels_differing_outside_text": 0,
+        "battle_area_note": "compared up to the native stop, outside text boxes"
+      },
+      "top_message": {
+        "jar_draws": [],
+        "native_text": [],
+        "same_text": true
+      },
+      "atb": {
+        "actor_frames_compared": 188,
+        "mismatches": 0,
+        "first_mismatch": null
+      },
+      "vm_at_stop": {
+        "frame": 46,
+        "stop_frame": 46,
+        "fields_compared": 136,
+        "mismatches": [],
+        "mismatch_count": 0
+      },
+      "vm_every_frame": {
+        "frames": 47,
+        "fields_compared": 6392,
+        "frames_differing": 0,
+        "first": null
+      },
+      "inputs_unchanged": true,
+      "harness": "FFOracle JVM oracle: desktop JVM with stub DoJa graphics (integer alpha blending), virtual clock, seeded instrumented java.util.Random reseeded at the battle frame; the battle is a random world-map battle of the dump's own save, not battle 150."
+    }
+  ],
+  "limitations": [
+    "FFOracle JVM oracle: stub DoJa graphics with an AWT text font (text pixels masked), virtual clock, seeded java.util.Random reseeded at the battle frame",
+    "Seed 18: the monster (formation 6) attacks ディアナ (38 -> 34), stop at ソール's command at frame 122 — the jar keeps the ATB running with the command window open (layer 3b)",
+    "Party actions, magic, items, the command window, the bottom message, victory / defeat presentation and rewards are not compared; KO and defeat paths run natively (a sweep of all 260 Chapter 1 formations: no exceptions) but are not jar-verified yet"
+  ]
+}

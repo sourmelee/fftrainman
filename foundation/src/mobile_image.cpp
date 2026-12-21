@@ -66,7 +66,7 @@ std::optional<Ic> parse_ic(const Bytes& buf, std::size_t off) {
     return ic;
 }
 // ffd.images.ic.render_ic: indices outside the palette and index 0 are transparent.
-Image render_ic(const Ic& ic, const Bytes& src, const Palette& palette) {
+std::vector<std::uint8_t> ic_indices(const Ic& ic, const Bytes& src) {
     const unsigned w = ic.width, h = ic.height, tiles_w = w / 8;
     std::vector<std::uint8_t> index(std::size_t(w) * h, 0);
     const std::size_t per_row = ic.tile_bytes == 32 ? 4 : 8;
@@ -97,7 +97,11 @@ Image render_ic(const Ic& ic, const Bytes& src, const Palette& palette) {
             }
         }
     }
-    Image out(w, h);
+    return index;
+}
+Image render_ic(const Ic& ic, const Bytes& src, const Palette& palette) {
+    const auto index = ic_indices(ic, src);
+    Image out(ic.width, ic.height);
     const std::size_t usable = std::min<std::size_t>(palette.size(), 256);
     for (std::size_t i = 0; i < index.size(); ++i) {
         const unsigned v = index[i];
@@ -265,6 +269,70 @@ std::optional<Image> pack_entry_image(const Bytes& pack, int entry, int variant)
             palette[i] = {(*blob)[a + 3 * i], (*blob)[a + 3 * i + 1], (*blob)[a + 3 * i + 2]};   // RGB
     }
     return render_ic(*ic, *blob, palette);
+}
+
+std::optional<PalettedImage> pack_entry_paletted(const Bytes& pack, int entry, int variant) {
+    const auto blob = entry_blob(pack, entry);
+    if (!blob) return std::nullopt;
+    const auto s = subs(*blob);
+    if (s.empty() || s[0].second <= s[0].first) return std::nullopt;
+    const auto p0 = s[0].first;
+    const auto le32 = [&](std::size_t at) -> std::uint32_t {
+        if (at + 4 > blob->size()) return 0;
+        return std::uint32_t((*blob)[at]) | std::uint32_t((*blob)[at + 1]) << 8 | std::uint32_t((*blob)[at + 2]) << 16 | std::uint32_t((*blob)[at + 3]) << 24;
+    };
+    PalettedImage out;
+    if (p0 + 2 <= blob->size() && ((*blob)[p0] == 'G' || (*blob)[p0] == 'B')) {
+        const std::size_t end = std::min(s[0].second, blob->size());
+        auto indexed = decode_indexed(blob->data() + p0, end - p0);
+        if (!indexed) return std::nullopt;
+        if (variant > 0 && std::size_t(variant) < s.size() && s[variant].second > s[variant].first) {
+            const auto a = s[variant].first, z = std::min(s[variant].second, blob->size());
+            if (z > a) apply_palette_variant(*indexed, blob->data() + a, z - a);
+        }
+        if ((*blob)[p0] == 'G') {                                        // class_2.method_45: the global table
+            const unsigned flags = p0 + 10 < blob->size() ? (*blob)[p0 + 10] : 0;
+            out.jar_colours = (flags & 128) ? 1u << ((flags & 7) + 1) : 0;
+        } else {                                                         // method_51: biClrUsed (header <= 12: none)
+            out.jar_colours = le32(p0 + 14) <= 12 ? 0 : le32(p0 + 46);
+        }
+        out.image = std::move(*indexed);
+        return out;
+    }
+    if (p0 + 2 > blob->size() || (*blob)[p0] != 'i' || (*blob)[p0 + 1] != 'c') return std::nullopt;
+    auto ic = parse_ic(*blob, p0);
+    if (!ic) return std::nullopt;
+    Palette palette = ic->palette;
+    if (variant > 0 && std::size_t(variant) < s.size() && s[variant].second > s[variant].first) {
+        const auto a = s[variant].first, z = std::min(s[variant].second, blob->size());
+        const std::size_t n = std::min<std::size_t>(ic->colors, z > a ? (z - a) / 3 : 0);
+        for (std::size_t i = 0; i < n; ++i)
+            palette[i] = {(*blob)[a + 3 * i], (*blob)[a + 3 * i + 1], (*blob)[a + 3 * i + 2]};
+    }
+    out.ic = true;
+    out.jar_colours = std::min(255u, ic->colors);                       // method_52's BMP: biClrUsed 255, capped at nc
+    out.image.width = ic->width;
+    out.image.height = ic->height;
+    out.image.index = ic_indices(*ic, *blob);
+    out.image.palette.assign(palette.begin(), palette.end());
+    return out;
+}
+
+Image render_paletted(const PalettedImage& p, const std::vector<std::int32_t>* live) {
+    Image out(p.image.width, p.image.height, 0);
+    const std::size_t n = live ? live->size() : p.image.palette.size();
+    const std::size_t usable = p.ic ? std::min<std::size_t>(n, 256) : n;
+    for (std::size_t i = 0; i < p.image.index.size(); ++i) {
+        const unsigned v = p.image.index[i];
+        std::uint32_t c = 0;
+        if (v < usable) {
+            if (live) c = std::uint32_t((*live)[v]) & 0xFFFFFFu;
+            else { const auto& e = p.image.palette[v]; c = std::uint32_t(e[0]) << 16 | std::uint32_t(e[1]) << 8 | e[2]; }
+        } else if (p.ic) continue;                                       // ic: outside the palette = transparent
+        if (p.ic && v == 0) continue;
+        out.pixels[i] = (v ? 0xFF000000u : 0u) | c;
+    }
+    return out;
 }
 
 std::optional<Image> tileset_image(const Chapter& chapter, int entry, int palette_index) {

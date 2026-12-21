@@ -28,6 +28,8 @@ ACTOR_FIELDS = (683, 686, 687, 688, 689, 690, 691, 692, 693, 694, 695, 696, 697,
                 705, 706, 707, 708, 711, 712, 713, 714, 715, 716, 717, 718, 721, 722, 723, 724, 737, 738, 739, 740,
                 741, 742, 743, 744, 745, 768, 769, 800, 813, 814)
 VM_ACTOR_FIELDS = (721, 722, 723, 724, 748, 756, 768, 771, 772, 773, 778, 779, 782, 797)
+TRACE_ACTOR_FIELDS = (694, 696, 725, 726, 744, 745, 749, 750, 793, 794, 795, 800, 802)
+TRACE_FIELDS = (541, 578, 580, 592, 593, 609, 610, 611, 634, 636, 549)
 STATE_FIELDS = (545, 546, 549, 605, 606, 607, 610, 611, 612, 613, 627, 628, 630, 631)
 TITLE_KEYS = ["select", None, "select", None, None, "select", None, "select", None, None, "select", None, None,
               "select", None, None, "select", None, None, None]
@@ -41,6 +43,7 @@ def main():
     parser.add_argument("--probe", required=True, help="trainman_battle_probe")
     parser.add_argument("--output", required=True)
     parser.add_argument("--frames", type=int, default=60)
+    parser.add_argument("--trace", action="store_true", help="also write the jar's per-frame battle state (jar_trace.json)")
     parser.add_argument("--seed", type=int, default=20261221, help="java.util.Random seed at the battle frame")
     args = parser.parse_args()
     SEED = args.seed
@@ -125,10 +128,15 @@ def main():
                 row = {n: a.get(f"field_{n}") for n in VM_ACTOR_FIELDS}
                 f796, f797 = a.get("field_796"), a.get("field_797") or 0
                 row[796] = list(f796[max(0, f797)]) if f796 else None
+                row["t"] = {n: a.get(f"field_{n}") for n in TRACE_ACTOR_FIELDS}
+                row["t"]["stack"] = [list(f796[i]) for i in range(max(0, f797) + 1)] if f796 else None
                 vm["actors"][k] = row
+            vm["t"] = {k: jvm.get(F(f"class_16.field_{k}")) for k in TRACE_FIELDS}
             vm_states.append(vm)
     finally:
         timer.cancel()
+    if args.trace:
+        (output / "jar_trace.json").write_text(json.dumps(vm_states, ensure_ascii=False, default=str), encoding="utf-8")
         if jvm.proc.poll() is None:
             jvm.proc.kill()
         jvm.close()
@@ -174,45 +182,96 @@ def main():
                 clock_mismatch += 1
                 if first_clock_mismatch is None:
                     first_clock_mismatch = {"frame": f, "actor": k, "jar": v, "native": native_clocks[f].get(k)}
+    def parse_blocks(text):
+        blocks, cur = [], None
+        for line in text.splitlines():
+            p = line.split()
+            if not p:
+                continue
+            h = p[0]
+            if h == "frame":
+                cur = {"frame": int(p[1]), "actors": {}, "673": [], "674": [], "675": {}}
+                blocks.append(cur)
+            elif h == "rng":
+                cur["rng"] = int(p[1])
+            elif h in ("c", "t"):
+                for x in p[1:]:
+                    k, v = x.split("=")
+                    cur[k] = int(v)
+            elif h == "649":
+                cur["649"] = [int(x) for x in p[1:]]
+            elif h.startswith("673."):
+                cur["673"].append([int(x) for x in p[1:]])
+            elif h == "674":
+                cur["674"] = [int(x) for x in p[1:]]
+            elif h == "675":
+                cur["675"] = {int(x.split("=")[0]): int(x.split("=")[1]) for x in p[1:]}
+            elif h.startswith("a"):
+                row = {}
+                for x in p[1:]:
+                    k, v = x.split("=")
+                    row[k] = v if k == "stack" else int(v)
+                cur["actors"][int(h[1:])] = row
+        return blocks
+
+    def compare(j, n):
+        """The jar's state after a frame against the native one: (fields compared, differences)."""
+        diffs, count = [], 0
+        for k in ("rng", 641, 643, 644, 647, 648, 670, 671, 672):
+            count += 1
+            nk = k if k == "rng" else str(k)
+            if j.get(k) != n.get(nk):
+                diffs.append((str(k), j.get(k), n.get(nk)))
+        for k, v in j["t"].items():
+            count += 1
+            if int(v) != n.get(str(k)):
+                diffs.append((str(k), v, n.get(str(k))))
+        for k in (649, 673, 674):
+            count += 1
+            if j[k] != n[str(k)]:
+                diffs.append((str(k), j[k], n[str(k)]))
+        count += 1
+        if j[675] != n["675"]:
+            diffs.append(("675", j[675], n["675"]))
+        for a, row in j["actors"].items():
+            na = n["actors"].get(a, {})
+            for k, v in list(row.items()) + list(row["t"].items()):
+                if k in ("t", 796):
+                    continue
+                count += 1
+                if k == "stack":
+                    js = "/".join(",".join(str(x) for x in r) for r in v) if v else ""
+                    ns = na.get("stack", "")
+                    if ns == "" and js == "0,0,0,0,0,0,0,0":
+                        ns = js
+                    if js != ns:
+                        diffs.append((f"a{a}.stack", js, ns))
+                    continue
+                if int(v) != na.get(str(k)):
+                    diffs.append((f"a{a}.{k}", v, na.get(str(k))))
+        return count, diffs
+
+    # At the stop: an action stop is compared on the frame before (the jar starts method_739 on
+    # the stop frame), a command stop on its own frame.
     vm_report = None
     vm_path = output / "native_vm.txt"
-    if vm_path.exists() and native_stop is not None and native_stop < len(vm_states):
-        nv = {"actors": {}, 673: [], 674: [], 675: {}, "frame": native_stop}
-        for line in vm_path.read_text(encoding="utf-8").splitlines():
-            head, *rest = line.split()
-            if head == "frame":
-                nv["frame"] = int(rest[0])
-            elif head == "rng":
-                nv["rng"] = int(rest[0])
-            elif head == "c":
-                for part in rest:
-                    k, v = part.split("=")
-                    nv[int(k)] = int(v)
-            elif head == "649":
-                nv[649] = [int(x) for x in rest]
-            elif head.startswith("673."):
-                nv[673].append([int(x) for x in rest])
-            elif head == "674":
-                nv[674] = [int(x) for x in rest]
-            elif head == "675":
-                nv[675] = {int(p.split("=")[0]): int(p.split("=")[1]) for p in rest}
-            elif head.startswith("a"):
-                row = {}
-                for part in rest:
-                    k, v = part.split("=")
-                    row[int(k)] = [int(x) for x in v.split(",")] if k == "796" else int(v)
-                nv["actors"][int(head[1:])] = row
-        jv = vm_states[nv["frame"]]
-        diffs = []
-        for key in ("rng", 641, 643, 644, 647, 648, 670, 671, 672, 649, 673, 674, 675):
-            if jv.get(key) != nv.get(key):
-                diffs.append({"field": str(key), "jar": jv.get(key), "native": nv.get(key)})
-        for k, row in jv["actors"].items():
-            for n, v in row.items():
-                if nv["actors"].get(k, {}).get(n) != v:
-                    diffs.append({"actor": k, "field": n, "jar": v, "native": nv["actors"].get(k, {}).get(n)})
-        vm_report = {"frame": nv["frame"], "stop_frame": native_stop, "fields_compared": 13 + sum(len(r) for r in jv["actors"].values()),
+    stop_state = parse_blocks(vm_path.read_text(encoding="utf-8")) if vm_path.exists() else []
+    if stop_state and stop_state[0]["frame"] < len(vm_states):
+        count, diffs = compare(vm_states[stop_state[0]["frame"]], stop_state[0])
+        vm_report = {"frame": stop_state[0]["frame"], "stop_frame": native_stop, "fields_compared": count,
                      "mismatches": diffs[:12], "mismatch_count": len(diffs)}
+    # Every frame before that.
+    blocks = parse_blocks((output / "native_vmtrace.txt").read_text(encoding="utf-8"))
+    last = stop_state[0]["frame"] if stop_state else min(len(blocks), len(vm_states)) - 1
+    frame_fields = frame_bad = 0
+    first_frame_bad = None
+    for f in range(0, min(last + 1, len(blocks), len(vm_states))):
+        count, diffs = compare(vm_states[f], blocks[f])
+        frame_fields += count
+        if diffs:
+            frame_bad += 1
+            if first_frame_bad is None:
+                first_frame_bad = {"frame": f, "diffs": diffs[:8]}
     native = {}
     for line in (output / "native_actors.txt").read_text(encoding="utf-8").splitlines():
         parts = line.split()
@@ -283,6 +342,8 @@ def main():
                               "same_text": sorted({t["text"] for t in top_strings}) == sorted(set(native_top))},
               "atb": {"actor_frames_compared": clock_compared, "mismatches": clock_mismatch, "first_mismatch": first_clock_mismatch},
               "vm_at_stop": vm_report,
+              "vm_every_frame": {"frames": min(last + 1, len(blocks), len(vm_states)), "fields_compared": frame_fields,
+                                 "frames_differing": frame_bad, "first": first_frame_bad},
               "inputs_unchanged": before == hashes(),
               "harness": ("FFOracle JVM oracle: desktop JVM with stub DoJa graphics (integer alpha blending), "
                           "virtual clock, seeded instrumented java.util.Random reseeded at the battle frame; the "
@@ -290,7 +351,7 @@ def main():
     (output / "report.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({k: v for k, v in report.items() if k != "inputs"}, indent=2))
     if (mismatches or state_mismatch or not rng_ok or area_bad or hud_bad or clock_mismatch or not report["top_message"]["same_text"]
-            or (vm_report is not None and vm_report["mismatch_count"]) or not report["inputs_unchanged"]):
+            or (vm_report is not None and vm_report["mismatch_count"]) or frame_bad or not report["inputs_unchanged"]):
         raise SystemExit(1)
 
 

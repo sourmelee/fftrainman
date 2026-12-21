@@ -11,6 +11,7 @@
 // victory and defeat are the next layers; until then the shell offers a labelled debug continue.
 #include "trainman/mobile_battle_math.hpp"
 #include "trainman/mobile_effects.hpp"
+#include "trainman/mobile_palette.hpp"
 #include "trainman/mobile_ui.hpp"
 #include <memory>
 #include <optional>
@@ -27,6 +28,8 @@ struct ActorGfx {
     mfx::Picture second;                    // f817
     std::array<mfx::Picture*, 2> body{};    // f818
     mfx::Picture overlay;                   // f819
+    mfx::Effect* attack = nullptr;          // f751 (the swing / cast effect)
+    mfx::Effect* stand = nullptr;           // f752 (the standing effect, field_753..755)
 };
 
 struct Start {                              // the 0x50 operands after method_406 (method_281)
@@ -92,18 +95,26 @@ public:
     std::array<std::array<int, 13>, 9> f676{};
     std::array<int, 9> f677{};
     Actor* f632 = nullptr;
-    int f641 = 0, f643 = 0, f644 = 0, f648 = 0;
+    int f640 = 0, f641 = 0, f643 = 0, f644 = 0, f648 = 0;
     std::array<Actor*, 13> f642{}, f645{};  // command queue, ready queue
     std::array<int, 13> f649{};             // actors with queued actions
     std::array<int, 17> f539{};             // battle-wide regen / degen (method_816)
     bool f553 = false, f554 = false, f564 = false, f573 = false;
     bool f578 = false, f580 = false, f581 = false, f592 = false, f594 = false, f595 = false, f596 = false;
     int f579 = 0, f614 = 0, f615 = 0, f616 = 0, f617 = 0, f618 = 0;
+    bool f593 = false, f665 = false;
+    int f666 = 0, f667 = 0, f668 = 0;     // an effect the script chose for the impact (ops 111..114)
+    int f597 = 0;                           // field magic to start (method_817)
+    int f619 = 0, f620 = 0, f621 = 0, f622 = 0, f623 = 0, f624 = 0;   // reward modifiers, drop count
+    std::array<int, 10> f625{}, f626{};     // dropped items, counts
+    mpal::Bank palettes;                    // class_2's palettes of the image slots
 
 private:
     // setup and actors
     void setup();                           // method_553 case 0
-    void frame();                           // method_553 case 1 (layer 1)
+    void frame();                           // method_553 case 1
+    bool waits();                           // method_642
+    std::uint32_t held_ = 0;
     void reset_actor(int slot);             // class_17.method_820
     void party_actor(Actor&, int member);   // method_652
     void member_stats(Actor&, int member);  // method_651
@@ -119,13 +130,48 @@ private:
     bool apply_timed(Actor&, int k, int time);   // method_730
     void timed(Actor&, int k, int time, bool force);   // method_731
     void pose(Actor&);                      // method_742
-    void walk_to(Actor&, int x, int y, int frames, int then);   // method_744
+    bool walk_to(Actor&, int x, int y, int frames, int then);   // method_744
     void enter(Actor&, int frames);         // method_745
     int atb_length(const Actor&) const;     // method_702
     void start_turn(Actor&);                // method_674
     bool low_hp(Actor&);                    // method_703
     int prio_of(const Actor&) const;        // method_645
-    static void drop_action(Actor&);        // method_738
+    void drop_action(Actor&);               // method_738
+    std::array<int, 8>& action_row(Actor&); // field_796[field_797], throwing like the jar
+    void end_action(Actor&);                // method_739
+    // layer 3: actions and their presentation
+    void escape_keys(bool& skip);           // case 1's held-key block (escape, field_608 bit 0)
+    bool show_damage();                     // case 1's field_592 block; true: the frame ends there
+    bool apply_damage();                    // case 1's field_595 block; true: no scheduler this frame
+    void act(Actor&);                       // the scheduler's dispatch on field_796[field_797][0]
+    void kind_fight(Actor&);                // method_765 (1)
+    void kind_return(Actor&);               // method_761 (16)
+    void kind_damage(Actor&);               // method_762 (17)
+    void kind_monster(Actor&);              // method_770 (18)
+    void finish_action(Actor&);             // method_740
+    mfx::Effect* effect(int bank, int entry, Actor* a, Actor* t, int variant = -1, int prio = 7);   // method_636
+    mfx::Effect* status_effect(int entry, Actor&);   // method_638
+    mfx::Effect* hit_effect(int entry, Actor&);      // method_639
+    mfx::Effect* number_effect(Actor&, bool hp);     // method_727
+    void swing(Actor&);                     // method_750
+    void impact(Actor&, bool all);          // method_751
+    void flash_actor(Actor&);               // method_760
+    void tint(Actor&);                      // method_659
+    void release_stand(Actor&);             // method_743
+    void hide_overlay(Actor&);              // method_660
+    bool home(Actor&, int frames, bool keep_facing);   // method_745
+    static void clear_action(Actor&);       // method_686
+    void reset_turn(Actor&);                // method_673
+    void kill(Actor&, bool hooks);          // method_667
+    void revive(Actor&);                    // method_666
+    void clear_status(Actor&);              // method_662 (+ 663 / 664 / 665 / 661)
+    void reward(Actor&);                    // method_670 (+ 669)
+    void vanish(Actor&);                    // method_672
+    void after_ko(Actor&);                  // method_657
+    void reshape(Actor&, int model, int palette, bool restart);   // method_658
+    void field_magic_end(bool wait);        // method_817
+    void sync_math();                       // Math's copies of field_635..639 / 539 / 609
+    void unsync_math();
     void set_phase(int p) { f549 = p; f550 = f551 = f552 = 0; }   // method_559
     void atb();                             // method_565
     void status_ticks(bool& blocked);       // method_565's battle-wide and timed statuses
@@ -193,7 +239,10 @@ private:
     mui::JarImages jar_;
     std::unique_ptr<mfx::Engine> fx_;       // class_16's object pool (method_624) and effects
     mfx::Picture bg_;                       // field_528
-    std::array<std::optional<Image>, 26> slots_{};   // class_20.field_1033
+    struct Slot { std::optional<doja::assets::PalettedImage> src; Image img; bool valid = false; };
+    mutable std::array<Slot, 26> slots_{};  // class_20.field_1033 (pictures with live palettes)
+    void set_slot(int slot, std::optional<doja::assets::PalettedImage>);
+    std::unique_ptr<mfx::ChapterImages> effect_images_;   // effect layers' pictures (engine slots >= 26)
     Image buffer0_{256, 336, 0xFF000000u};  // class_20.method_1062(0)
     bool buffer_dirty_ = true;
     std::array<std::array<int, 2>, 5> f660{};

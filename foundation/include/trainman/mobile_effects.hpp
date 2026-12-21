@@ -121,7 +121,8 @@ public:
     Record rec;
     std::vector<Obj*> objs;              // 462
     std::vector<int> lflags, prio0, cursor, mstate;
-    bool alive = true, kept = false;
+    bool alive = true, kept = false;     // 455, 443
+    bool background = false;             // 444: not waited for (method_630)
     int wait = 0, eflags = 0, ev = 0, t = 0;
     Obj* base = nullptr; Obj* target = nullptr;
     int bx = 0, by = 0, tx = 0, ty = 0, margin_x = 0, margin_y = 0;
@@ -130,6 +131,7 @@ public:
     void start();                        // method_540
     void update();                       // method_543
     void follow();                       // method_544
+    void chain(Effect* next);            // method_537: next runs when this one releases it
 private:
     Engine& engine_;
     std::pair<int, int> point(int src, int ha, int va, int x, int y, int lf) const;   // method_539
@@ -158,7 +160,9 @@ public:
     Effect* start(int bank, int entry, Obj* base = nullptr, Obj* target = nullptr, int variant = -1,
                   int prio = 7, int weapon = -1, int eflags = 0);
     void step();                         // method_631, 626, 632, 598
-    bool running() const;                // any effect still alive (c.a())
+    bool running() const;                // method_630: an effect still alive (not background)
+    void stop(Effect*);                  // method_629: free its objects and the effect
+    bool live(const Effect*) const;      // still in the pool
     bool any_moving() const;             // class_16.method_642 bit 4: an object still moving
     std::vector<const Picture*> draw_list() const;   // method_627 order
     std::optional<std::array<int, 4>> flash_fill() const;   // method_599 (r, g, b, a)

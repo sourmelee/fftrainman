@@ -7,6 +7,32 @@ canonical version is `VERSION` (mirrored in `CMakeLists.txt` and
 
 ## [Unreleased]
 
+## [0.0.17] - 2026-12-22
+
+### Added
+- Palettes (`mobile_palette`): class_2's per-slot base / current / target palettes, fades, colour
+  transforms, blends and rotations, and the field ops 0x27..0x29, from FFOracle's jar-verified
+  model; 400 jar-recorded vectors replay exactly (`trainman_mobile_palette_contracts`, fixture from
+  `tools/trainman/convert_palette_vectors.py`). Pictures keep their indices and the jar's palette
+  size (`pack_entry_paletted`, `render_paletted`; equal to the existing renderer on 4 036 pictures).
+- Battle layer 3a (`mobile_battle_action.cpp`): the action dispatch, a monster's turn and Fight,
+  the damage display and commit blocks (hit effects, damage numbers, HP, statuses, KO, revival,
+  rewards), the damage and return steps, the escape keys and the battle pictures' palette flashes
+  and tints. Verified against the original jar through a monster's attack: every frame's VM and
+  actor state and the screen match (`verify_battle.py --seed 18`, contract
+  `trainman/mobile-battle-layer3a-v1`).
+- `verify_battle.py` compares the whole battle state on every frame up to the stop (`--trace` also
+  writes the jar's per-frame state).
+
+### Changed
+- Battles in the game now run monsters' attacks and stop at the first party command.
+- VM ops 102 / 103 (the impact effect), 245 / 246 (show / commit damage) are ported.
+- The effect engine waits only for non-background effects (`method_630`) and can stop and chain
+  single effects (`method_629`, `method_537`).
+
+### Fixed
+- `method_738` (popping an action) keeps `field_541` in step.
+
 ## [0.0.16] - 2026-12-22
 
 ### Added

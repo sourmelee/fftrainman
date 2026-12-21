@@ -100,6 +100,17 @@ std::optional<IndexedImage> decode_indexed(const std::uint8_t* data, std::size_t
 void apply_palette_variant(IndexedImage&, const std::uint8_t* rgb, std::size_t size);
 // DoJa setTransparentIndex(0): index 0 transparent, others opaque palette colours.
 Image render_indexed(const IndexedImage&);
+// A picture slot as class_2.method_45 loads it: the indices, the picture's palette (variant
+// applied) and the number of entries the jar's palette effects work on (field_26[640 + slot]).
+struct PalettedImage {
+    IndexedImage image;
+    unsigned jar_colours = 0;
+    bool ic = false;               // ic: index 0 and indices outside the palette are transparent
+};
+std::optional<PalettedImage> pack_entry_paletted(const Bytes& pack, int entry, int variant = 0);
+// Renders with the live DoJa palette (ARGB entries; null: the picture's own), with the same
+// rules as pack_entry_image.
+Image render_paletted(const PalettedImage&, const std::vector<std::int32_t>* live = nullptr);
 // tilesets.parser.MobileTilesetResolver.get(entry, palette) for cpk tilesets.
 std::optional<Image> tileset_image(const Chapter&, int entry, int palette);
 // Pillow Image.alpha_composite arithmetic, clipped at the canvas edges.

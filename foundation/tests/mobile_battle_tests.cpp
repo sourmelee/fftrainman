@@ -178,9 +178,11 @@ int main() {
         need(m.f772 == pick && m.f778 == 0 && b.f671 == (pick ? 3 : 1), "ACTION_RANDOM's weighted pick sets the monster's command (method_799)");
         need(rng.draws() == ref.draws() && m.f768 == k * m.f769 / 24, "the script's draw comes between the setup rolls and the opening ATB");
         int frames = 0;
-        while (!b.waiting_for_command() && frames < 40) { b.update(0, 0); ++frames; }
-        need(b.stop() == mbattle::Battle::Stop::action && b.ready_member() == 5 && b.phase() == 1,
-             "the queued action outranks the phase: the scheduler stops at it before phase 1 ends");
+        // The jar's case 0 pops every actor's action stack (method_738) right after the opening
+        // script, but the actor stays in field_649: the next frame reads field_796[-1].
+        need(m.f797 == -1 && !m.f793 && b.f648 == 1 && b.f649[0] == 5, "method_738 after the opening script leaves the queued actor in field_649");
+        while (frames < 40 && b.error().empty()) { b.update(0, 0); ++frames; }
+        need(b.error().find("ArrayIndexOutOfBounds") != std::string::npos, "so the jar's ArrayIndexOutOfBounds follows once the waits are over");
     }
     // The painter: window geometry and colours, anchors, layout records.
     {

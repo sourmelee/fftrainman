@@ -663,7 +663,22 @@ void Engine::step() {
     ++frame;
 }
 bool Engine::running() const {
-    return std::any_of(effects_.begin(), effects_.end(), [](const auto& e) { return e->alive; });
+    return std::any_of(effects_.begin(), effects_.end(), [](const auto& e) { return e->alive && !e->background; });
+}
+void Engine::stop(Effect* ef) {
+    const auto it = std::find_if(effects_.begin(), effects_.end(), [&](const auto& e) { return e.get() == ef; });
+    if (it == effects_.end()) return;
+    for (Obj* o : ef->objs) if (o && !o->actor) free_obj(o);
+    effects_.erase(it);
+}
+bool Engine::live(const Effect* ef) const {
+    return ef && std::any_of(effects_.begin(), effects_.end(), [&](const auto& e) { return e.get() == ef; });
+}
+void Effect::chain(Effect* next) {
+    if (!next) return;
+    next->eflags |= 1;
+    for (Obj* o : next->objs) if (o) o->set_flag(128);
+    queued.push_back(next);
 }
 bool Engine::any_moving() const {
     return std::any_of(objects_.begin(), objects_.end(), [](const Obj* o) { return o->active && !o->f55 && (o->flags & 271); });

@@ -29,6 +29,8 @@ Battle::Battle(const doja::assets::Chapter& chapter, const mdata::Tables& tables
     if (const doja::Bytes* fx = chapter.find("btlefc.dat"))
         fx_ = std::make_unique<mfx::Engine>(*fx, chapter.find("btlanm.dat") ? *chapter.find("btlanm.dat") : doja::Bytes{});
     else fx_ = std::make_unique<mfx::Engine>(doja::Bytes{}, chapter.find("btlanm.dat") ? *chapter.find("btlanm.dat") : doja::Bytes{});
+    effect_images_ = std::make_unique<mfx::ChapterImages>(chapter, *fx_);
+    fx_->exists = [this](const mfx::ImageRef& r) { return effect_images_->exists(r); };
     try { section15_ = chapter.section(15); } catch (const std::exception&) { section15_.clear(); }
     if (const doja::Bytes* bsc = chapter.find("bsc.dat")) bsc_ = *bsc;      // class_20.field_1072.field_519
     for (int k = 0; k < 13; ++k) { actors[std::size_t(k)].f684 = k; reset_actor(k); }
@@ -126,15 +128,17 @@ bool Battle::load_sheet(int slot, int sheet, int palette) {               // met
     const doja::Bytes* chpk = chapter_.find("chpk.dat");
     if (!chpk) return false;
     const int entry = has_entry(*chpk, sheet) ? sheet : 2;
-    try { slots_[std::size_t(slot)] = doja::assets::pack_entry_image(*chpk, mfx::jar_entry(*chpk, entry), palette); }
-    catch (const std::exception&) { slots_[std::size_t(slot)].reset(); }
-    return slots_[std::size_t(slot)].has_value();
+    std::optional<doja::assets::PalettedImage> img;
+    try { img = doja::assets::pack_entry_paletted(*chpk, mfx::jar_entry(*chpk, entry), palette); } catch (const std::exception&) {}
+    set_slot(slot, std::move(img));
+    return slots_[std::size_t(slot)].valid;
 }
 bool Battle::load_monster_image(int slot, int model, int palette) {       // method_655
     if (model >= 512) { load_sheet(slot, model - 512, palette); return true; }
     if (const doja::Bytes* ene = chapter_.find("ene.dat")) {
-        try { slots_[std::size_t(slot)] = doja::assets::pack_entry_image(*ene, mfx::jar_entry(*ene, model), palette); }
-        catch (const std::exception&) { slots_[std::size_t(slot)].reset(); }
+        std::optional<doja::assets::PalettedImage> img;
+        try { img = doja::assets::pack_entry_paletted(*ene, mfx::jar_entry(*ene, model), palette); } catch (const std::exception&) {}
+        set_slot(slot, std::move(img));
     }
     return true;
 }
@@ -375,10 +379,16 @@ void Battle::start_turn(Actor& a) {                                       // met
     }
 }
 void Battle::drop_action(Actor& a) {                                      // method_738
-    if (a.f797 >= 0 && a.f797 < 8) a.f796[std::size_t(a.f797)].fill(0);
-    else throw JavaException("action_stack_index");
+    action_row(a).fill(0);
     --a.f797;
-    if (a.f797 < 0) { a.f793 = false; a.f795 = false; }   // field_541 counts queued actions (layer 2)
+    if (a.f797 < 0) {
+        a.f793 = false;
+        if (a.f795) { a.f795 = false; --f541; }
+    }
+}
+std::array<int, 8>& Battle::action_row(Actor& a) {                         // field_796[field_797]
+    if (a.f797 < 0 || a.f797 >= 8) throw JavaException("ArrayIndexOutOfBounds: field_796[field_797]");
+    return a.f796[std::size_t(a.f797)];
 }
 void Battle::pose(Actor& a) {                                             // method_742
     ActorGfx& g = gfx[std::size_t(a.f684)];
@@ -430,10 +440,10 @@ void Battle::pose(Actor& a) {                                             // met
     }
     (void)stand;   // the actor's standing effect (field_753, method_636) is a layer-2 effect
 }
-void Battle::walk_to(Actor& a, int x, int y, int frames, int then) {      // method_744
+bool Battle::walk_to(Actor& a, int x, int y, int frames, int then) {      // method_744
     mfx::Obj& o = *gfx[std::size_t(a.f684)].obj;
     const int dx = o.px - x;
-    if ((dx == 0 && o.py - y == 0) || (a.f722 & 1024)) return;
+    if ((dx == 0 && o.py - y == 0) || (a.f722 & 1024)) return false;
     if (frames == -1) frames = std::abs(dx) / 10;
     if (frames > 0) {
         o.move(x, y, frames, then);
@@ -446,6 +456,7 @@ void Battle::walk_to(Actor& a, int x, int y, int frames, int then) {      // met
         o.place(x, y);
         if (then >= 0) o.pic.play(then);
     }
+    return true;
 }
 void Battle::enter(Actor& a, int frames) {                                // method_745(a, frames, true)
     mfx::Obj& o = *gfx[std::size_t(a.f684)].obj;
@@ -456,13 +467,14 @@ void Battle::enter(Actor& a, int frames) {                                // met
 
 // ---------------------------------------------------------------------------- method_553
 void Battle::update(std::uint32_t pressed, std::uint32_t held) {
-    (void)held;
+    held_ = held;
     if (!error_.empty()) return;
     try {
         if (f545 != 4) ++f598;
         if (f545 != f546) { f545 = f546; f547 = 0; f548 = 0; }
         if (f545 == 0) setup();
         else if (f545 == 1) frame();
+        mpal::step_fades(palettes);                                       // class_2.method_53 (the main loop)
         (void)pressed;
     } catch (const std::exception& e) {
         error_ = e.what();
@@ -546,6 +558,7 @@ void Battle::setup() {                                                    // met
             }
         } else if (roll >= 224) f607 |= 1;
     }
+    fx_->party_left = (f607 & 4) != 0;                                    // method_624 reads field_607 bit 2 for new objects
     const int ratio = std::min(std::max(64, (level_e << 8) / level_p), 512);
     f630 = f605 * ratio / 256;
     if (f607 & 6) f628 = f613;
@@ -559,7 +572,9 @@ void Battle::setup() {                                                    // met
                     bg_.bind(k, -1);
                     const int id = bg_.ids[std::size_t(k)];
                     if (id >= 0 && has_entry(*bg, id)) {
-                        try { slots_[std::size_t(k + 3)] = doja::assets::pack_entry_image(*bg, id, f602); } catch (const std::exception&) {}
+                        std::optional<doja::assets::PalettedImage> img;
+                        try { img = doja::assets::pack_entry_paletted(*bg, id, f602); } catch (const std::exception&) {}
+                        set_slot(k + 3, std::move(img));
                         bg_.bind(k, k + 3);
                     }
                 }
@@ -617,64 +632,118 @@ void Battle::setup() {                                                    // met
     set_phase((f607 & 7) ? 0 : 1);
 }
 
-void Battle::frame() {                                                    // method_553 case 1 (layer 1)
-    bool waiting = false;                                                 // method_642
+bool Battle::waits() {                                                    // method_642
+    bool waiting = false;
     if (f610 & 2) { if (f611 > 0) { --f611; waiting = true; } else f610 &= ~2; }
-    if (f610 & 4) {
-        if (fx_->any_moving()) waiting = true; else f610 &= ~4;
-    }
-    if (f610 & 8) { if (fx_->running()) waiting = true; else f610 &= ~8; }   // effects (method_630)
-    if (f610 & 16) { if (fx_->flash[0] & 17) waiting = true; else f610 &= ~16; }   // field_534 fade
-    if (f610 & 32) { unported("fade"); f610 &= ~32; }                     // field_536 (layer 3)
+    if (f610 & 4) { if (fx_->any_moving()) waiting = true; else f610 &= ~4; }
+    if (f610 & 8) { if (fx_->running()) waiting = true; else f610 &= ~8; }   // method_630
+    if (f610 & 16) { if (fx_->flash[0] & 17) waiting = true; else f610 &= ~16; }   // field_534
+    if (f610 & 32) { unported("fade"); f610 &= ~32; }                     // field_536
     if (f610 & 256) { if (f578) waiting = true; else f610 &= ~256; }      // the top message
     if (f610 & 512) { if (f580 && !f581) waiting = true; else f610 &= ~512; }   // the bottom message
-    if (f610 & 1024) f610 &= ~1024;                                       // field_529 (background fade, layer 3)
-    if (!waiting && stop_ == Stop::none) {
-        // The scheduler (method_553 case 1): the newest work runs — an action (layer 3) or the
-        // top script frame — else the phase.
-        int top = -1;
-        bool work = false;
-        for (int k = 0; k < 13; ++k) {
-            const int s = f649[std::size_t(k)];
-            if (s < 0) continue;
-            const Actor& a = actors[std::size_t(s)];
-            const int pri = a.f796[std::size_t(std::max(0, a.f797))][1];
-            if (top < pri) { top = pri; work = true; }
+    if (f610 & 1024) f610 &= ~1024;                                       // field_529 (background fade)
+    return waiting;
+}
+void Battle::escape_keys(bool& skip) {                                    // case 1's held-key block
+    skip = false;
+    if (f549 != 2) return;
+    if ((held_ & 520) && !f580) {                                         // class_20.method_1057(520): escape
+        if ((f608 & 1) == 0) {
+            f629 = 0;
+            f608 |= 1;
+            for (int k = 0; k < 5; ++k) {
+                Actor& a = actors[std::size_t(k)];
+                if (a.f683 && !a.f793 && (a.f721 & 192) == 0) pose(a);
+            }
+            return;
         }
-        for (int k = 0; k <= f670; ++k) if (top < f673[std::size_t(k)].v[2]) { top = f673[std::size_t(k)].v[2]; work = true; }
-        if (top < f647) f647 = top;
-        if (work) {
-            bool acted = false;
-            if (f648 > 0)
-                for (int k = 0; k < 13 && !acted; ++k) {
-                    const int s = f649[std::size_t(k)];
-                    if (s < 0) continue;
-                    Actor& a = actors[std::size_t(s)];
-                    if (a.f796[std::size_t(std::max(0, a.f797))][1] < f647) continue;
-                    if (!a.f683) { unported("drop action"); continue; }      // method_739 (layer 3)
-                    if (f541 <= 0 || a.f795) { acted = true; stop_ = Stop::action; ready_ = a.f684; }
+        bool busy;
+        if (!f592 && !f594) {
+            busy = f681 <= 0 ? f647 >= 0 : f647 > 0;
+            if (!busy)
+                for (int k = 0; k < 13; ++k)
+                    if (f649[std::size_t(k)] >= 0 && actors[std::size_t(f649[std::size_t(k)])].f793) { busy = true; break; }
+        } else busy = true;
+        if (busy) return;
+        auto cannot = [&] {
+            if (!f578 && (f608 & 2) == 0) { f608 |= 2; top_message(sys(255), -1); }
+        };
+        if (!party_can_act()) { cannot(); return; }
+        if (f628 <= 0 && (f609 & 4) == 0) {
+            if ((g_.f974 == 0 && f573) || (f554 && g_.f974 == 0 && (f608 & 65536))) return;
+            if (!party_can_act()) { cannot(); return; }
+            if (++f629 >= f630) set_phase(5);
+        }
+    } else if (f608 & 1) {
+        if (f608 & 2) f578 = false;
+        f608 &= -4;
+        for (int k = 0; k < 5; ++k) {
+            Actor& a = actors[std::size_t(k)];
+            if (a.f683 && !a.f793 && (a.f721 & 192) == 0) pose(a);
+        }
+        skip = true;
+    }
+}
+void Battle::frame() {                                                    // method_553 case 1
+    bool skip = false;
+    escape_keys(skip);
+    if (!skip && stop_ == Stop::none && !waits()) {
+        bool rest = true;
+        if (f592 && show_damage()) rest = false;
+        if (rest && !(f595 && apply_damage())) {
+            // The scheduler: the newest work runs — queued actions, else the top script frame —
+            // and only with no work the phase.
+            int top = -1;
+            bool work = false;
+            for (int k = 0; k < 13; ++k) {
+                const int s = f649[std::size_t(k)];
+                if (s < 0) continue;
+                Actor& a = actors[std::size_t(s)];
+                const int pri = action_row(a)[1];
+                if (top < pri) { top = pri; work = true; }
+            }
+            for (int k = 0; k <= f670; ++k) if (top < f673[std::size_t(k)].v[2]) { top = f673[std::size_t(k)].v[2]; work = true; }
+            if (top < f647) f647 = top;
+            if (work) {
+                bool acted = false;
+                if (f648 > 0)
+                    for (int k = 0; k < 13; ++k) {
+                        const int s = f649[std::size_t(k)];
+                        if (s < 0) continue;
+                        Actor& a = actors[std::size_t(s)];
+                        if (action_row(a)[1] < f647) continue;
+                        if (!a.f683) end_action(a);
+                        else if (f541 <= 0 || a.f795) {
+                            acted = true;
+                            act(a);
+                            if (stop_ != Stop::none) break;
+                        }
+                    }
+                if (!acted && !script_run() && ((f609 &= -65537) & 131072)) { f609 &= -131073; end_check(); }
+            } else {
+                if (f608 & 16384) f608 = (f608 & -16385) | 32768;
+                switch (f549) {
+                case 0:
+                    if (f607 & 1) top_message(sys(265), 24);
+                    else if (f607 & 2) top_message(sys(266), 24);
+                    else if (f607 & 4) top_message(sys(267), 24);
+                    f610 |= 256;
+                    set_phase(1);
+                    break;
+                case 1:
+                    for (auto& a : actors) if (a.f683) pose(a);
+                    set_phase(2);
+                    break;
+                case 2: atb(); break;
+                default:                                                  // victory, defeat, escape
+                    stop_ = Stop::end; ready_ = -1;
+                    break;
                 }
-            if (!acted && !script_run() && ((f609 &= -65537) & 131072)) { f609 &= -131073; end_check(); }
-        } else {
-            switch (f549) {
-            case 0:
-                if (f607 & 1) top_message(sys(265), 24);
-                else if (f607 & 2) top_message(sys(266), 24);
-                else if (f607 & 4) top_message(sys(267), 24);
-                f610 |= 256;
-                set_phase(1);
-                break;
-            case 1:
-                for (auto& a : actors) if (a.f683) pose(a);
-                set_phase(2);
-                break;
-            case 2: atb(); break;
-            default:                                                      // victory, defeat, escape (layer 3)
-                stop_ = Stop::end; ready_ = -1;
-                break;
             }
         }
     }
+    // f580 (method_597, the bottom message) and the command window (method_571 / 582) belong to
+    // the next part of layer 3; the battle stops before a command can open.
     if (f578) top_tick();                                                 // method_594
     // method_562: the floating bob (no floating actors at layer 1) and the overlays' clocks
     for (int k = 0; k < 13; ++k) {
@@ -690,13 +759,33 @@ void Battle::frame() {                                                    // met
         }
     }
     fx_->step();                                                          // method_631 / 626 / 632 and field_534
+    mpal::step_fx(palettes);                                              // class_2.method_75
 }
 
 // ---------------------------------------------------------------------------- drawing
+void Battle::set_slot(int slot, std::optional<doja::assets::PalettedImage> img) {   // class_2.method_45
+    Slot& s = slots_[std::size_t(slot)];
+    s.src = std::move(img);
+    s.valid = s.src.has_value();
+    if (!s.valid) { mpal::unload(palettes, slot); return; }
+    s.img = doja::assets::render_paletted(*s.src);
+    mpal::load(palettes, slot, s.src->image.palette, int(s.src->jar_colours));
+    palettes.dirty[std::size_t(slot)] = false;
+}
 const Image* Battle::slot_image(int slot) const {
     if (slot == 0) return jar_.icon_all;
     if (slot == 1) return jar_.btl_system;
-    if (slot >= 0 && slot < int(slots_.size()) && slots_[std::size_t(slot)]) return &*slots_[std::size_t(slot)];
+    if (slot >= 0 && slot < int(slots_.size())) {
+        Slot& s = slots_[std::size_t(slot)];
+        if (!s.valid) return nullptr;
+        auto& bank = const_cast<mpal::Bank&>(palettes);
+        if (bank.dirty[std::size_t(slot)]) {                              // a palette effect changed the DoJa palette
+            s.img = doja::assets::render_paletted(*s.src, bank.pal[std::size_t(slot)] ? &*bank.pal[std::size_t(slot)] : nullptr);
+            bank.dirty[std::size_t(slot)] = false;
+        }
+        return &s.img;
+    }
+    if (effect_images_ && fx_ && fx_->slots.count(slot)) return (*effect_images_)(slot);
     return nullptr;
 }
 void Battle::overlap() {                                                  // method_698

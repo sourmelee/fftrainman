@@ -1,0 +1,19 @@
+{
+  "contract": "trainman/mobile-palette-v1",
+  "edition": "Mobile (DoJa) class_2 palettes",
+  "source": "FFOracle ffd/mobile/palette_fx.py (jar-verified, JVM oracle families palette / palette_op)",
+  "oracle_revision": "ead8b2c51698c78e43f06dcc869d0515239a8cd4",
+  "fixture": {
+    "path": "foundation/tests/fixtures/mobile_palette_vectors.txt",
+    "sha256": "d996692821f7524ac4c8be24ec51126a1df30dc6aa41acfcf2f03932b8697716",
+    "vectors": 400
+  },
+  "results": {
+    "palette": "200 / 200 (fades, colours, blends, show, keep, pause, finish; errors where the jar throws)",
+    "palette_op": "200 / 200 (field ops 0x27 / 0x28 / 0x29 with selection, refresh and waits)"
+  },
+  "pictures": "pack_entry_paletted + render_paletted equal pack_entry_image on every entry and palette variant 0..3 of the six dumped chapters (4036 pictures, 0 differences)",
+  "limitations": [
+    "The vectors are synthetic banks recorded from the jar; in the game the battle uses fades/blends for flashes and status tints (verified through the battle runs), the field ops 0x27..0x29 are not wired into the field runtime yet"
+  ]
+}

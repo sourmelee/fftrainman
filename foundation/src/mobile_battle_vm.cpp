@@ -698,8 +698,11 @@ bool Battle::script_run() {
             }
             break;
         }
-        case 102: { const int a = u8(b, pc), v = s16(b, pc + 1), c = u8(b, pc + 3); pc += 4; (void)a; (void)v; (void)c; unported("event param"); break; }
-        case 103: break;                                                  // field_665 = false
+        case 102:                                                         // IMPACT: the effect the next hits show
+            f665 = true; f666 = u8(b, pc) + 1; f667 = s16(b, pc + 1); f668 = u8(b, pc + 3);
+            pc += 4;
+            break;
+        case 103: f665 = false; break;
         case 111: {                                                       // POWER
             const int ind = u8(b, pc);
             int v = s16(b, pc + 1);
@@ -760,7 +763,12 @@ bool Battle::script_run() {
         case 110: unported("attack"); return end_frame();
         case 210: pc += 5; unported("palette fade"); break;
         case 220: case 221: pc += 1; unported("show / hide"); break;
-        case 245: case 246: unported("damage phase"); yield = true; go = false; break;
+        case 245:                                                         // method_725(false): show the damage
+            sync_math(); math_.build_targets(nullptr); unsync_math();
+            f592 = true; f593 = false;
+            yield = true; go = false;
+            break;
+        case 246: f595 = true; f596 = false; yield = true; go = false; break;   // method_728(false): commit it
         case 250: case 251: case 252: pc += 1; unported("event start"); break;
         default: return end_frame();                                      // every op without a handler ends the script
         }

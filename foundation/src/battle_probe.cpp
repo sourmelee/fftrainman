@@ -100,6 +100,7 @@ int main(int argc, char** argv) {
         std::ofstream trace(std::string(argv[4]) + "_trace.txt");
         std::ofstream top(std::string(argv[4]) + "_top.txt");
         bool stop_dumped = false;
+        std::ofstream vmtrace(std::string(argv[4]) + "_vmtrace.txt");
         for (int f = 0; f < frames; ++f) {
             battle.update(0, 0);
             battle.draw(screen, font);
@@ -110,13 +111,12 @@ int main(int argc, char** argv) {
                     trace << " a" << k << "=" << battle.actors[std::size_t(k)].f768 << '/' << battle.actors[std::size_t(k)].f769 << ':' << battle.actors[std::size_t(k)].f723;
             for (const auto& u : battle.unported()) trace << " [" << u << ']';
             if (!battle.top_message().empty()) top << battle.top_message() << '\n';
-            if (battle.stop() != mbattle::Battle::Stop::none && !stop_dumped) {   // the VM at the stop (layer 2)
-                stop_dumped = true;
-                std::ofstream v(std::string(argv[4]) + "_vm.txt");
-                // A command stop happens inside the frame's ATB work; an action stop happens before the frame
-                // does anything (the jar would start method_739 there), so its state is the previous frame's.
-                v << "frame " << (battle.stop() == mbattle::Battle::Stop::action ? f - 1 : f) << "\nrng " << rng.draws() << "\nc 641=" << battle.f641 << " 643=" << battle.f643 << " 644=" << battle.f644
+            auto dump_vm = [&](std::ostream& v, int frame_no) {
+                v << "frame " << frame_no << "\nrng " << rng.draws() << "\nc 641=" << battle.f641 << " 643=" << battle.f643 << " 644=" << battle.f644
                   << " 647=" << battle.f647 << " 648=" << battle.f648 << " 670=" << battle.f670 << " 671=" << battle.f671 << " 672=" << battle.f672 << '\n';
+                v << "t 541=" << battle.f541 << " 578=" << battle.f578 << " 580=" << battle.f580 << " 592=" << battle.f592 << " 593=" << battle.f593
+                  << " 609=" << battle.f609 << " 610=" << battle.f610 << " 611=" << battle.f611 << " 634=" << battle.f634 << " 636=" << battle.f636
+                  << " 549=" << battle.phase() << '\n';
                 v << "649"; for (int x : battle.f649) v << ' ' << x; v << '\n';
                 for (int k = 0; k <= battle.f670; ++k) { v << "673." << k; for (int x : battle.f673[std::size_t(k)].v) v << ' ' << x; v << '\n'; }
                 v << "674"; for (int k = 0; k < 128; ++k) if (battle.f674[std::size_t(k)]) v << ' ' << k; v << '\n';
@@ -125,12 +125,26 @@ int main(int argc, char** argv) {
                     auto& a = battle.actors[std::size_t(k)];
                     if (!a.f683) continue;
                     v << "a" << k;
-                    for (int n : {721, 722, 723, 724, 748, 756, 768, 771, 772, 773, 778, 779, 782, 797})
+                    for (int n : {721, 722, 723, 724, 748, 756, 768, 771, 772, 773, 778, 779, 782, 797, 694, 696, 725, 726, 744, 745, 749, 750, 793, 794, 795, 800, 802})
                         if (int* p = mbattle::actor_int(a, n)) v << ' ' << n << '=' << *p;
-                    const auto& row = a.f796[std::size_t(std::max(0, a.f797))];
-                    v << " 796="; for (std::size_t i = 0; i < row.size(); ++i) v << (i ? "," : "") << row[i];
+                        else if (bool* b = mbattle::actor_bool(a, n)) v << ' ' << n << '=' << (*b ? 1 : 0);
+                    v << " stack=";
+                    for (int i = 0; i <= a.f797 && i < 8; ++i) {
+                        if (i) v << '/';
+                        const auto& row = a.f796[std::size_t(i)];
+                        for (std::size_t j = 0; j < row.size(); ++j) v << (j ? "," : "") << row[j];
+                    }
                     v << '\n';
                 }
+            };
+            dump_vm(vmtrace, f);
+            vmtrace << "end\n";
+            if (battle.stop() != mbattle::Battle::Stop::none && !stop_dumped) {   // the VM at the stop (layer 2)
+                stop_dumped = true;
+                std::ofstream v(std::string(argv[4]) + "_vm.txt");
+                // A command stop happens inside the frame's ATB work; an action stop happens before the frame
+                // does anything (the jar would start method_739 there), so its state is the previous frame's.
+                dump_vm(v, battle.stop() == mbattle::Battle::Stop::action ? f - 1 : f);
             }
             trace << '\n';
             char name[32]; std::snprintf(name, sizeof name, "_%02d.ppm", f);
