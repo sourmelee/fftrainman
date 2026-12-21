@@ -7,6 +7,22 @@ canonical version is `VERSION` (mirrored in `CMakeLists.txt` and
 
 ## [Unreleased]
 
+## [0.0.15] - 2026-12-21
+
+### Added
+- Battle runtime, layer 1 (`mobile_battle`): battles start from the field's 0x50 command with their
+  formation (`form.bin`), party and monster actors, pictures, background, pre-emptive and
+  back-attack rolls, the party's walk-in and the battle screen (enemy and party windows, HP, MP,
+  ATB gauges). Verified against the original jar: actor and state fields, RNG draws and 39 frames
+  of the battle area match exactly (`tools/trainman/verify_battle.py`, contract
+  `trainman/mobile-battle-layer1-v1`).
+- `mobile_ui`: the jar's windows, string anchors and layout records, shared by the screens.
+- Battle contracts (`trainman_mobile_battle_tests`) and `trainman_battle_probe`.
+
+### Changed
+- The battle notice is replaced by the battle itself; when it reaches the commands (not ported
+  yet) the debug win is offered, naming any skipped later-layer step (e.g. an opening script).
+
 ## [0.0.14] - 2026-12-21
 
 ### Added

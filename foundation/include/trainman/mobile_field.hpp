@@ -83,7 +83,12 @@ public:
     // no message, fade, menu or map change pending, the player standing still.
     bool can_save() const;
     std::array<int, 4>& dungeon() { return dungeon_; }              // class_20.field_1011
-    // Debug only: resume the event after a battle that did not run (no battle system yet).
+    // The game's single java.util.Random (class_20.field_1035), shared with the battle.
+    doja::MobileRandom& rng() { return rng_; }
+    // method_412(0, 2) == 1: the battle keeps a fixed party (class_10.method_281).
+    bool battle_fixed_party() const;
+    // The return from a battle (modes 262146..266240): reload the map in load mode 3. Until the
+    // battle's result layer exists, every battle returns as won (debug).
     void skip_battle();
     // method_189 + method_190: the map loads at the next update.
     void request_map(int map, int layer, int x, int y, int dir, int mode = 0) { pending_ = Transition{map, layer, x, y, dir, mode}; }

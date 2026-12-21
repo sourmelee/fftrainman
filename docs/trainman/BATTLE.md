@@ -1,6 +1,6 @@
 # Battle port (class_16)
 
-Audit snapshot: 2026-12-21, FFTrainman 0.0.11. Status: **in progress** (full port chosen).
+Audit snapshot: 2026-12-21, FFTrainman 0.0.15. Status: **in progress** (full port chosen).
 Battles in the game still stop at the notice with the labelled debug continue.
 
 Authority: the original jar. The research decompile (`class_16`, 14,335 lines; `class_17` actors)
@@ -15,11 +15,35 @@ FFOracle's JVM oracle (as `verify_party.py` does for New Game).
 | Monster pictures (GIF/BMP) | done (0.0.9) | M-ASSET, [NATIVE_ASSETS.md](NATIVE_ASSETS.md) |
 | Record tables, party state, progression | done (0.0.10) | New Game M-VERIFIED, [PARTY_STATE.md](PARTY_STATE.md) |
 | Actor (`class_17`) and resolution routines | done (0.0.11) | **jar vectors**: 90/90 |
-| Battle setup (`method_553` case 0: actors from party and formation, pre-emptive roll) | next | — |
-| Battle-script VM (`method_785`, bsc.dat) | planned | FFOracle `ffd/mobile/bsc.py` |
+| **Layer 1** (0.0.15): start (`class_10.method_281`, `method_810` form.bin), setup (`method_553` case 0: party and monster actors, pictures, background, pre-emptive / back-attack rolls, opening ATB), the entrance (phases 0 and 1, walk-in), the screen (`method_554` / `555`, `method_699` / `701`) | done | **M-VERIFIED** with the JVM oracle ([record](contracts/trainman-mobile-battle-layer1-v1.json)): 200 actor + 14 state fields, RNG draws, 39 frames' battle area pixel-exact |
+| **Layer 2**: battle-script VM (`method_782` / `785`, bsc.dat) and the ATB clock of phase 2 (`method_565`) | next | FFOracle `ffd/mobile/bsc.py` |
 | Turn loop, commands (`method_582`, `method_763`..`778`), victory / defeat / escape, rewards | planned | — |
 | Effects (`class_12`), sprite objects (`class_4`), animation clocks (`class_18`) | ported in 0.0.14 ([EFFECTS.md](EFFECTS.md)); swing-layer weapon pictures pending | FFOracle `effects.py`, `anim.py` |
-| Drawing (`method_555`, `method_699`, `method_701`) and the field hand-off (load mode 3) | planned | — |
+| Field hand-off (load mode 3) | done (0.0.13), with a debug win until the result layer exists | contract `mobile_field_tests` |
+
+## Layer 1 (0.0.15) — `mobile_battle.hpp`, `mobile_ui.hpp`
+
+`mbattle::Battle` keeps class_16's fields under their decompile numbers. Its sprites are objects
+of the effect engine (`class_4` / `class_18`, [EFFECTS.md](EFFECTS.md)); image slots are
+`class_20.field_1033` (0 `icon_all.bmp`, 1 `btl_system.bmp`, 3.. the background, 5 + slot the
+party sheets, 10 + 2 (slot - 5) the monsters). The background and both HUD windows are drawn once
+into a 256 x 336 buffer, as the jar does; each frame copies its battle area, draws the pictures by
+priority, copies the HUD and draws HP, MP and the ATB gauges.
+
+Where layer 1 ends: phase 2 (`method_565`) first runs every actor's opening script, so the ATB
+clock needs the script VM (layer 2). The game shows the battle up to there, then offers the debug
+win. Paths that need later layers are skipped and named, not errors: `script` (a formation's
+opening script; battle 150 on the Forest Path has one), `guest`, `status` (kinds 3 / 16), `timer`,
+`mimic` (`Battle::unported()`). Not yet drawn: the pre-emptive message (phase 0), status icons in
+the HUD, palette tints by status (`method_659`), screen shake and the floating bob.
+
+Verification (`tools/trainman/verify_battle.py`, local; game data stays in `--output`): the jar
+boots Chapter1.sp, loads its save and walks the world map until a random battle starts (formation
+6, background 8); at that frame the RNG is reseeded and the start state dumped; the probe
+rebuilds the battle from the dump. Every compared actor field and state field, the RNG draw count
+(6), the battle area of 39 frames (walk-in and animation timing included) and the HUD outside the
+strings (the font differs) match; the HUD is compared until the jar's ATB clock starts (frame 9).
+Harness: the oracle's stub DoJa graphics and virtual clock.
 
 ## Resolution routines (0.0.11) — `mobile_battle_math.hpp`
 

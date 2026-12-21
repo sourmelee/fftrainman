@@ -123,6 +123,40 @@ void Picture::tick() {
     }
 }
 
+int Picture::bounds(int which) const {
+    if (kind != 1 || !data || slots.empty() || (flags & 32)) return 0;
+    const Bytes& d = *data;
+    const bool fx = flags & 2, fy = flags & 4, ft = flags & 8;
+    const int pa = o_anm + s16(d, o_anm + 1 + (anim << 1));
+    int q = pa + s16(d, pa + 3 + (current_frame() << 1));
+    const int n = u8(d, q + 1);
+    q += 2;
+    int x0 = 65535, x1 = -65535, y0 = 65535, y1 = -65535;
+    for (int part = 0; part < n; ++part) {
+        const int fl = u8(d, q++);
+        int spr = u8(d, q++), attr = 0, x, y;
+        if (fl & 8) x = s8(u8(d, q++)) << 3; else if (fl & 128) x = s8(u8(d, q++)); else { x = s16(d, q); q += 2; }
+        if (fl & 4) y = s8(u8(d, q++)) << 3; else if (fl & 64) y = s8(u8(d, q++)); else { y = s16(d, q); q += 2; }
+        if (fl & 32) attr = u8(d, q++);
+        if (fl & 16) ++q;
+        spr = n_images > 1 ? o_spr + 1 + spr * 5 : o_spr + 1 + (spr << 2);
+        const int w = u8(d, spr + 2), h = u8(d, spr + 3);
+        if (fx) { x = -x; if (attr & 4) { x -= h; attr ^= 2; } else { x -= w; attr ^= 1; } }
+        if (fy) { y = -y; if (attr & 4) { y -= w; attr ^= 1; } else { y -= h; attr ^= 2; } }
+        if (ft) { const int t = x; x = y; y = (attr & 4) ? -t - h : -t - w; }
+        x0 = std::min(x0, x); x1 = std::max(x1, x + w); y0 = std::min(y0, y); y1 = std::max(y1, y + h);
+    }
+    switch (which) {
+    case 0: return std::abs(x1 - x0);
+    case 1: return std::abs(y1 - y0);
+    case 2: return y0;
+    case 3: return y1;
+    case 4: return x0;
+    case 5: return x1;
+    default: return 0;
+    }
+}
+
 // ---------------------------------------------------------------------------- class_4
 void Obj::reset() {
     const int id = ident;
@@ -630,6 +664,9 @@ void Engine::step() {
 }
 bool Engine::running() const {
     return std::any_of(effects_.begin(), effects_.end(), [](const auto& e) { return e->alive; });
+}
+bool Engine::any_moving() const {
+    return std::any_of(objects_.begin(), objects_.end(), [](const Obj* o) { return o->active && !o->f55 && (o->flags & 271); });
 }
 std::vector<const Picture*> Engine::draw_list() const {
     std::vector<const Picture*> out;

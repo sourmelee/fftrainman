@@ -1,0 +1,127 @@
+// trainman_battle_probe CHAPTER.sp STATE.txt FRAMES OUT_PREFIX [JAR]: rebuild a battle from a
+// state dump (party members by research-decompile field, slots, speeds, RNG seed, the start
+// operands), run it FRAMES frames and write each frame as OUT_PREFIX_NN.ppm plus a summary of
+// the actors after setup. The dump comes from the original jar under the JVM oracle
+// (tools/trainman/verify_battle.py); this probe only reads its arguments and writes OUT_PREFIX*.
+#include "trainman/mobile_battle.hpp"
+#include <cstdio>
+#include <fstream>
+#include <iostream>
+#include <sstream>
+#include <type_traits>
+
+using namespace trainman;
+
+namespace {
+void set_member(mparty::MemberStatus& m, int field, const std::vector<long long>& v) {
+    auto one = [&] { return v.empty() ? 0 : int(v[0]); };
+    auto fill = [&](auto& arr) { for (std::size_t k = 0; k < arr.size() && k < v.size(); ++k) arr[k] = static_cast<std::remove_reference_t<decltype(arr[k])>>(v[k]); };
+    switch (field) {
+    case 172: m.id = one(); break; case 173: m.f173 = one(); break; case 174: m.side_mask = one(); break;
+    case 175: m.hand = one(); break; case 176: m.job = one(); break; case 177: m.exp = one(); break;
+    case 178: m.hp_bonus = one(); break; case 179: m.mp_bonus = one(); break; case 180: fill(m.flat); break;
+    case 181: fill(m.equip); break; case 182: m.equip_lock = one(); break; case 183: fill(m.magic_bits); break;
+    case 184: fill(m.ability_bits); break; case 185: m.ability_selection = one(); break;
+    case 186: m.sheet = one(); break; case 187: m.palette = one(); break; case 188: m.record = one(); break;
+    case 189: m.gfx_base = one(); break; case 190: m.gfx_palette = one(); break; case 191: m.chara_flags = one(); break;
+    case 192: m.custom_gfx = one() != 0; break; case 193: m.f193 = one(); break; case 194: m.f194 = one(); break;
+    case 195: m.f195 = one(); break; case 196: m.hero = one(); break; case 197: fill(m.job_level); break;
+    case 198: fill(m.job_cap); break; case 199: fill(m.job_points); break; case 200: m.level = one(); break;
+    case 201: m.hp = one(); break; case 202: m.mp = one(); break; case 203: m.condition = one(); break;
+    case 204: m.f204 = one(); break; case 205: m.f205 = one(); break; case 206: m.f206 = one(); break;
+    case 207: m.f207 = one(); break; case 208: m.row = one(); break; case 209: fill(m.mods); break;
+    case 210: fill(m.f210); break; case 211: fill(m.f211); break; case 212: fill(m.totals); break;
+    case 213: fill(m.f213); break; case 214: fill(m.f214); break; case 215: fill(m.f215); break;
+    case 216: fill(m.f216); break; case 217: fill(m.f217); break; case 218: fill(m.f218); break;
+    case 219: fill(m.f219); break; case 220: fill(m.f220); break; case 221: fill(m.f221); break;
+    case 222: fill(m.f222); break; case 223: m.f223 = one(); break; case 224: m.f224 = one(); break;
+    case 225: m.f225 = one(); break; case 226: fill(m.f226); break; case 227: fill(m.f227); break;
+    case 228: fill(m.f228); break; case 229: m.f229 = one(); break; case 230: fill(m.f230); break;
+    case 231: m.f231 = one(); break; case 232: fill(m.f232); break; case 233: m.f233 = one(); break;
+    case 234: fill(m.f234); break; case 235: m.f235 = one(); break; case 236: fill(m.f236); break;
+    case 237: m.f237 = one(); break; case 238: fill(m.f238); break; case 239: fill(m.f239); break;
+    case 240: fill(m.f240); break;
+    default: break;
+    }
+}
+std::string unhex(const std::string& h) {
+    std::string s;
+    for (std::size_t k = 0; k + 1 < h.size(); k += 2) s.push_back(char(std::stoi(h.substr(k, 2), nullptr, 16)));
+    return s;
+}
+void write_ppm(const doja::assets::Image& img, const std::string& path) {
+    std::ofstream out(path, std::ios::binary);
+    out << "P6\n" << img.width << ' ' << img.height << "\n255\n";
+    for (const std::uint32_t p : img.pixels) { const char c[3] = {char((p >> 16) & 255), char((p >> 8) & 255), char(p & 255)}; out.write(c, 3); }
+}
+}  // namespace
+
+int main(int argc, char** argv) {
+    if (argc < 5) { std::cerr << "usage: trainman_battle_probe CHAPTER.sp STATE.txt FRAMES OUT_PREFIX [JAR] [FONT]\n"; return 2; }
+    try {
+        const doja::assets::Chapter ch(doja::read_scratchpad(doja::read_local_file(std::filesystem::u8path(argv[1]), 800064)));
+        const auto tables = mdata::read_tables(ch);
+        mparty::GameState g;
+        std::int64_t seed = 0;
+        std::array<int, 6> start{};
+        std::ifstream in(argv[2]);
+        std::string line;
+        while (std::getline(in, line)) {
+            std::istringstream ls(line);
+            std::string tag; ls >> tag;
+            if (tag == "seed") ls >> seed;
+            else if (tag == "speed") ls >> g.battle_speed >> g.message_speed;
+            else if (tag == "side") ls >> g.side;
+            else if (tag == "slots") { int s; ls >> s; for (auto& v : g.slots[std::size_t(s)]) ls >> v; }
+            else if (tag == "caps") ls >> g.max_level >> g.max_job_level;
+            else if (tag == "name") { int m; std::string h; ls >> m >> h; g.members.at(std::size_t(m)).name = unhex(h); }
+            else if (tag == "mf") {
+                int m, f; ls >> m >> f;
+                std::vector<long long> v; long long x;
+                while (ls >> x) v.push_back(x);
+                set_member(g.members.at(std::size_t(m)), f, v);
+            } else if (tag == "start") for (auto& v : start) ls >> v;
+        }
+        doja::MobileRandom rng(seed);
+        std::optional<doja::assets::Image> icon_all, btl_system;
+        if (argc > 5)
+            for (const auto& m : doja::read_zip(doja::read_local_file(std::filesystem::u8path(argv[5]), 8 << 20))) {
+                if (!m.valid) continue;
+                if (m.name == "icon_all.bmp") if (auto ix = doja::assets::decode_indexed(m.data.data(), m.data.size())) icon_all = doja::assets::render_indexed(*ix);
+                if (m.name == "btl_system.bmp") if (auto ix = doja::assets::decode_indexed(m.data.data(), m.data.size())) btl_system = doja::assets::render_indexed(*ix);
+            }
+        const field::PanelFont font(doja::read_local_file(argc > 6 ? std::filesystem::u8path(argv[6]) : std::filesystem::path(TRAINMAN_SOURCE_FONT), 8 << 20));
+        mbattle::Battle battle(ch, tables, g, rng, {icon_all ? &*icon_all : nullptr, btl_system ? &*btl_system : nullptr});
+        battle.begin(start[0], start[1], start[2], start[3], start[4], start[5]);
+        doja::assets::Image screen(240, 320, 0xFF000000u);
+        const int frames = std::stoi(argv[3]);
+        for (int f = 0; f < frames; ++f) {
+            battle.update(0, 0);
+            battle.draw(screen, font);
+            char name[32]; std::snprintf(name, sizeof name, "_%02d.ppm", f);
+            write_ppm(screen, std::string(argv[4]) + name);
+            if (f == 0) {
+                std::ofstream s(std::string(argv[4]) + "_actors.txt");
+                for (int k = 0; k < 13; ++k) {
+                    auto& a = battle.actors[std::size_t(k)];
+                    if (!a.f683) continue;
+                    s << k;
+                    for (int n : {683, 686, 687, 688, 689, 690, 691, 692, 693, 694, 695, 696, 697, 698, 699, 700, 701, 702, 703, 704, 705, 706, 707, 708,
+                                  711, 712, 713, 714, 715, 716, 717, 718, 721, 722, 723, 724, 737, 738, 739, 740, 741, 742, 743, 744, 745, 768, 769, 800, 813, 814})
+                        if (int* p = mbattle::actor_int(a, n)) s << ' ' << n << '=' << *p;
+                        else if (bool* b = mbattle::actor_bool(a, n)) s << ' ' << n << '=' << (*b ? 1 : 0);
+                    s << '\n';
+                }
+                s << "c 545=" << battle.f545 << " 546=" << battle.f546 << " 549=" << battle.phase() << " 605=" << battle.f605
+                  << " 606=" << battle.f606 << " 607=" << battle.f607 << " 610=" << battle.f610 << " 611=" << battle.f611 << " 612=" << battle.f612
+                  << " 613=" << battle.f613 << " 627=" << battle.f627 << " 628=" << battle.f628 << " 630=" << battle.f630 << " 631=" << battle.f631
+                  << " rng=" << rng.draws() << '\n';
+            }
+        }
+        if (!battle.error().empty()) { std::cerr << "battle error: " << battle.error() << '\n'; return 1; }
+    } catch (const std::exception& e) {
+        std::cerr << e.what() << '\n';
+        return 1;
+    }
+    return 0;
+}

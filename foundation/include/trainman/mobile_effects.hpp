@@ -56,13 +56,16 @@ struct Picture {
     void tween_alpha(int a, int b, int n);                   // method_836
     void tick();                         // method_840
     int current_frame() const { return forced >= 0 ? forced : frame; }
+    // method_847: the current frame's bounds (0 width, 1 height, 2 top, 3 bottom, 4 left, 5 right);
+    // parts are read as sprites whatever their kind, sizes unswapped, as the jar does.
+    int bounds(int which) const;
 };
 
 // ---- class_4: an object
 struct Obj {
     int ident = 0;
     Picture pic;
-    bool active = false, actor = false, clone = false;
+    bool active = false, actor = false, clone = false, f55 = false;
     int ax = 0, ay = 0, px = 0, py = 0, sx = 0, sy = 0;
     int cx1 = 0, cy1 = 0, cx2 = 0, cy2 = 0, tx = 0, ty = 0, dx = 0, dy = 0;
     int flags = 0, mt = 0, mn = 0, after_anim = -1;
@@ -156,6 +159,7 @@ public:
                   int prio = 7, int weapon = -1, int eflags = 0);
     void step();                         // method_631, 626, 632, 598
     bool running() const;                // any effect still alive (c.a())
+    bool any_moving() const;             // class_16.method_642 bit 4: an object still moving
     std::vector<const Picture*> draw_list() const;   // method_627 order
     std::optional<std::array<int, 4>> flash_fill() const;   // method_599 (r, g, b, a)
 

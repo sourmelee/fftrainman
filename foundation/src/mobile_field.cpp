@@ -160,6 +160,7 @@ bool Field::can_save() const {
         if (depth_[i] > 0 && stacks_[i][0][0] == 1 && stacks_[i][0][4] == 0) return false;
     return true;
 }
+bool Field::battle_fixed_party() const { return state.variable(0, c(44)) == 1; }
 void Field::skip_battle() {                                                // stands in for modes 262144..266240
     if (!ui_ || ui_->kind != 2) return;
     ui_.reset();

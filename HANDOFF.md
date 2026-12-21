@@ -1,7 +1,7 @@
 # FFTrainman handoff
 
 Entry point for anyone continuing FFTrainman, human or agent. Updated 2026-12-21
-for **0.0.14**. Original code is now GPL-3.0-or-later. See [NOTICE.md](NOTICE.md). Rules for changes are in [AGENTS.md](AGENTS.md).
+for **0.0.15**. Original code is now GPL-3.0-or-later. See [NOTICE.md](NOTICE.md). Rules for changes are in [AGENTS.md](AGENTS.md).
 
 ## Reviewed field reference contract
 
@@ -70,7 +70,7 @@ ctest --test-dir build-field -C Release --output-on-failure
 & '.\Run FFTrainman Chapter 1.cmd'   # straight into Lux Village
 ```
 
-Linux also builds and passes all 19 CTest groups (GCC 13, system SDL2 2.30):
+Linux also builds and passes all 20 CTest groups (GCC 13, system SDL2 2.30):
 `cmake -S . -B build -DTRAINMAN_WITH_SDL2=ON && cmake --build build -j && ctest --test-dir build`.
 Use `SDL_VIDEODRIVER=dummy` with `--smoke --replay ... --capture x.bmp` for headless runs.
 
@@ -105,7 +105,18 @@ dirty checkout; use a separate clean clone if the active one has edits.
 - Order: visible bugs, then battles, then audio as a native MFi/MLD synthesizer (snd.dat).
 - Tags cannot be pushed from Claude's environment: releases need a tag pushed by Jack.
 
-## Latest results (0.0.14)
+## Latest results (0.0.15)
+
+- Battle layer 1 (`mobile_battle`, `mobile_ui`): start, setup, entrance and the battle screen,
+  M-VERIFIED against the jar (`tools/trainman/verify_battle.py`: actors, state, RNG and 39 frames'
+  battle area exact). The game shows real battles up to where the command window would open,
+  then a debug win; skipped later-layer paths are named on screen (battle 150: its opening script).
+- Next: layer 2 = the battle-script VM (`method_782` / `785`) and phase 2's ATB clock
+  (`method_565`), then commands and actions, victory / defeat / rewards; then the MFi synth.
+- FFOracle's clone moved past the pin (only non-`ffd/mobile` commits); verification uses a local
+  clone checked out at the pin (`git clone --no-checkout` + `checkout <pin>`).
+
+## Results (0.0.14)
 
 - The Mobile effect engine (`mobile_effects`, class_12 / class_4 / class_18 / class_16 loop) is
   ported: 595 effect frames equal FFOracle's model; it is the base of the battle port.

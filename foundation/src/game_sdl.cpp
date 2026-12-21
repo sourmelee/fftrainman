@@ -7,6 +7,7 @@
 // shell says so and offers a labelled debug continue. Nothing here is M-VERIFIED.
 #define SDL_MAIN_HANDLED
 #include <SDL.h>
+#include "trainman/mobile_battle.hpp"
 #include "trainman/mobile_effects.hpp"
 #include "trainman/mobile_field.hpp"
 #include "trainman/native_scene.hpp"
@@ -126,8 +127,11 @@ public:
         if (!cfg_.jar.empty())
             for (const auto& m : doja::read_zip(doja::read_local_file(cfg_.jar, 8 << 20)))
                 if (m.name == "sysmes.dat" && m.valid) system_ = doja::assets::system_messages(m.data);
-                else if (m.name == "icon_all.bmp" && m.valid)
+                else if (m.name == "icon_all.bmp" && m.valid) {
                     if (const auto ix = doja::assets::decode_indexed(m.data.data(), m.data.size())) icons_ = doja::assets::render_indexed(*ix);
+                } else if (m.name == "btl_system.bmp" && m.valid) {
+                    if (const auto ix = doja::assets::decode_indexed(m.data.data(), m.data.size())) btl_system_ = doja::assets::render_indexed(*ix);
+                }
     }
     int run();
 private:
@@ -146,6 +150,8 @@ private:
     Image title_{256, 336, 0xFFFFFFFFu};           // the jar's 256 x 336 title picture (t.a(0))
     std::uint32_t title_text_ = 0xFF000000u;       // record field 939 (j.ab)
     std::optional<Image> icons_;                   // icon_all.bmp from the jar (j.a[0])
+    std::optional<Image> btl_system_;              // btl_system.bmp from the jar (j.a[1])
+    std::unique_ptr<mbattle::Battle> battle_;
     bool title_menu_ = false;                      // j.V: 1 = PUSH ANY KEY, 2 = menu
     unsigned title_ticks_ = 0;                     // j.D
     std::map<std::string, Image> text_images_;
@@ -181,7 +187,7 @@ private:
     void refresh_slots();
     std::string slot_label(int slot) const;
 
-    void go_title() { mode_ = Mode::title; after_slots_ = Mode::title; cursor_ = 0; title_menu_ = false; title_ticks_ = 0; world_.reset(); SDL_StopTextInput(); }
+    void go_title() { mode_ = Mode::title; after_slots_ = Mode::title; cursor_ = 0; title_menu_ = false; title_ticks_ = 0; battle_.reset(); world_.reset(); SDL_StopTextInput(); }
     void show_notice(const std::string& text) { notice_ = text; mode_ = Mode::notice; }
     std::unique_ptr<mfield::Field> make_world();
     void new_game();
@@ -443,9 +449,10 @@ void App::press_name(Key key) {
     mode_ = Mode::play;
 }
 void App::press_battle(Key key) {
+    if (!battle_ || !battle_->waiting_for_command()) return;     // the battle is still entering
     if (key == Key::up || key == Key::down) cursor_ ^= 1;
     else if (key == Key::confirm) {
-        if (cursor_ == 0) { world_->skip_battle(); mode_ = Mode::play; }
+        if (cursor_ == 0) { battle_.reset(); world_->skip_battle(); mode_ = Mode::play; }
         else go_title();
     }
 }
@@ -482,6 +489,16 @@ std::uint32_t App::held_keys() const {
 void App::tick() {
     if (toast_ticks_) --toast_ticks_;
     if (mode_ == Mode::title) ++title_ticks_;
+    if (mode_ == Mode::battle && battle_) {
+        battle_->update(pressed_, cfg_.smoke ? 0u : held_keys());
+        pressed_ = 0;
+        if (!battle_->error().empty()) {
+            last_error_ = battle_->error();
+            show_notice(std::string(tr("この戦闘はまだ実行できません: ", "This battle cannot run yet: ")) + battle_->error());
+            battle_.reset();
+        }
+        return;
+    }
     if (mode_ != Mode::play || !world_) return;
     mfield::Input in;
     in.pressed = pressed_;
@@ -496,7 +513,12 @@ void App::tick() {
     ++play_ticks_;
     if (const auto& ui = world_->ui_request()) {
         if (ui->kind == 1) { name_.clear(); mode_ = Mode::name; if (!cfg_.smoke) SDL_StartTextInput(); }
-        else if (ui->kind == 2) { cursor_ = 0; mode_ = Mode::battle; }
+        else if (ui->kind == 2) {
+            cursor_ = 0; mode_ = Mode::battle;
+            battle_ = std::make_unique<mbattle::Battle>(*chapter_, world_->tables(), world_->party, world_->rng(),
+                mui::JarImages{icons_ ? &*icons_ : nullptr, btl_system_ ? &*btl_system_ : nullptr});
+            battle_->begin(mbattle::Start{ui->args, world_->battle_fixed_party()});
+        }
     }
 }
 
@@ -598,14 +620,26 @@ void App::draw_name() {                                                    // EN
     draw_panel(tr("文字を入力  Backspace: けす\nEnter: 決定 (空ならそのまま)", "Type a name  Backspace: delete\nEnter: accept (empty keeps the default)"), 38, 0, y + 30, false);
 }
 void App::draw_battle() {
-    draw_world();
-    const auto& a = world_->ui_request()->args;
-    char detail[96];
-    std::snprintf(detail, sizeof detail, "%d %d %d %d %d %d %d", a[0], a[1], a[2], a[3], a[4], a[5], a[6]);
-    draw_panel(std::string(tr("戦闘が始まります。モバイル版の戦闘はまだ実装されていません。\n戦闘データ: ",
-                              "A battle starts here. The Mobile battle system is not implemented yet.\nBattle data: ")) + detail, 66, 0, 70, true);
-    draw_panel(std::string(cursor_ == 0 ? "> " : "  ") + tr("勝ったことにして続ける (デバッグ)", "Continue as if won (debug)"), 24, 0, 146, cursor_ == 0);
-    draw_panel(std::string(cursor_ == 1 ? "> " : "  ") + tr("タイトルへ戻る", "Back to title"), 24, 0, 174, cursor_ == 1);
+    if (!battle_) { draw_world(); return; }
+    battle_->draw(screen_, font_);
+    if (!frame_) frame_ = Texture(checked(SDL_CreateTexture(r_, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, 240, 320)), SDL_DestroyTexture);
+    checked(SDL_UpdateTexture(frame_.get(), nullptr, screen_.pixels.data(), 240 * 4));
+    checked(SDL_RenderCopy(r_, frame_.get(), nullptr, nullptr));
+    if (!battle_->waiting_for_command()) return;
+    // Layer 1 of the battle port ends where the commands begin (docs/trainman/BATTLE.md).
+    std::string why = tr("コマンドと行動はまだ移植中です。", "Commands and actions are not ported yet.");
+    for (const auto& code : battle_->unported()) {
+        static const std::map<std::string, std::pair<const char*, const char*>> labels{
+            {"script", {"戦闘スクリプト", "battle script"}}, {"guest", {"ゲスト参加", "guest member"}},
+            {"status", {"ステータス", "status"}}, {"timer", {"タイマー", "timer"}}, {"mimic", {"ものまね", "mimic"}}};
+        const auto it = labels.find(code);
+        why += (code == battle_->unported().front() ? std::string(tr("\n未対応: ", "\nSkipped: ")) : std::string(", ")) +
+               (it == labels.end() ? code : std::string(tr(it->second.first, it->second.second)));
+    }
+    const unsigned h = battle_->unported().empty() ? 24 : 38;
+    draw_panel(why, h, 0, 316 - 56 - int(h), true);
+    draw_panel(std::string(cursor_ == 0 ? "> " : "  ") + tr("勝ったことにして続ける (デバッグ)", "Continue as if won (debug)"), 24, 0, 264, cursor_ == 0);
+    draw_panel(std::string(cursor_ == 1 ? "> " : "  ") + tr("タイトルへ戻る", "Back to title"), 24, 0, 292, cursor_ == 1);
 }
 void App::draw_notice() {
     const auto lines = font_.wrap(notice_);
@@ -734,7 +768,11 @@ int App::run() {
             if (c == 'I') { press(Key::confirm); continue; }
             if (c == 'B') { press(Key::back); continue; }
             if (c == 'M') { if (mode_ == Mode::play) { mode_ = Mode::pause; cursor_ = 0; after_slots_ = Mode::pause; } continue; }
-            if (c == 'K') { if (mode_ == Mode::battle) { cursor_ = 0; press(Key::confirm); } continue; }
+            if (c == 'K') {
+                for (int i = 0; i < 600 && mode_ == Mode::battle && battle_ && !battle_->waiting_for_command(); ++i) tick();
+                if (mode_ == Mode::battle) { cursor_ = 0; press(Key::confirm); }
+                continue;
+            }
             const Key key = c == 'U' ? Key::up : c == 'D' ? Key::down : c == 'L' ? Key::left : Key::right;
             if (mode_ == Mode::play) {
                 static const std::uint32_t masks[4] = {mfield::keys::up, mfield::keys::down, mfield::keys::left, mfield::keys::right};

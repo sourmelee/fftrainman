@@ -36,7 +36,7 @@ if(TRAINMAN_WITH_SDL2)
       ${CMAKE_CURRENT_SOURCE_DIR}/../third_party/pixelmplus/LICENSE_E
       $<TARGET_FILE_DIR:fftrainman_field>)
   add_executable(fftrainman_game src/game_sdl.cpp)
-  target_link_libraries(fftrainman_game PRIVATE trainman_mobile_field trainman_mobile_effects trainman_save SDL2::SDL2)
+  target_link_libraries(fftrainman_game PRIVATE trainman_mobile_field trainman_mobile_battle_runtime trainman_save SDL2::SDL2)
   target_compile_definitions(fftrainman_game PRIVATE
     "TRAINMAN_SOURCE_FONT=\"${CMAKE_CURRENT_SOURCE_DIR}/../third_party/pixelmplus/PixelMplus12-Regular.ttf\"")
   add_custom_command(TARGET fftrainman_game POST_BUILD
@@ -104,6 +104,17 @@ target_link_libraries(trainman_mobile_effects_tests PRIVATE trainman_mobile_effe
 add_test(NAME trainman_mobile_effects_contracts COMMAND trainman_mobile_effects_tests)
 add_executable(trainman_effects_probe src/effects_probe.cpp)
 target_link_libraries(trainman_effects_probe PRIVATE trainman_mobile_effects trainman_mobile_data)
+add_library(trainman_mobile_battle_runtime src/mobile_ui.cpp src/mobile_battle.cpp)
+target_link_libraries(trainman_mobile_battle_runtime PUBLIC trainman_mobile_battle trainman_mobile_effects trainman_native_field trainman_mobile_party)
+add_executable(trainman_mobile_battle_tests tests/mobile_battle_tests.cpp)
+target_link_libraries(trainman_mobile_battle_tests PRIVATE trainman_mobile_battle_runtime)
+target_compile_definitions(trainman_mobile_battle_tests PRIVATE
+  "TRAINMAN_SOURCE_FONT=\"${CMAKE_CURRENT_SOURCE_DIR}/../third_party/pixelmplus/PixelMplus12-Regular.ttf\"")
+add_test(NAME trainman_mobile_battle_contracts COMMAND trainman_mobile_battle_tests)
+add_executable(trainman_battle_probe src/battle_probe.cpp)
+target_link_libraries(trainman_battle_probe PRIVATE trainman_mobile_battle_runtime)
+target_compile_definitions(trainman_battle_probe PRIVATE
+  "TRAINMAN_SOURCE_FONT=\"${CMAKE_CURRENT_SOURCE_DIR}/../third_party/pixelmplus/PixelMplus12-Regular.ttf\"")
 add_library(trainman_mobile_field src/mobile_field.cpp src/mobile_field_draw.cpp)
 target_link_libraries(trainman_mobile_field PUBLIC trainman_native_field trainman_mobile_party trainman_field_events)
 add_executable(trainman_mobile_field_tests tests/mobile_field_tests.cpp)

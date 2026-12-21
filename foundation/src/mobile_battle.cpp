@@ -1,0 +1,754 @@
+// The Mobile battle runtime, layer 1: start, setup, the entrance and the battle screen.
+// Reimplemented from the research decompile (class_16 / class_17, method numbers in comments)
+// and compared frame by frame with the original jar under FFOracle's JVM oracle
+// (docs/trainman/BATTLE.md). Java int semantics as in mobile_battle_math.
+#include "trainman/mobile_battle.hpp"
+#include <algorithm>
+#include <cmath>
+
+namespace trainman::mbattle {
+namespace {
+std::uint32_t u32(const doja::Bytes& b, int o) {
+    if (o < 0 || std::size_t(o) + 4 > b.size()) return 0;
+    return std::uint32_t(b[std::size_t(o)]) << 24 | std::uint32_t(b[std::size_t(o) + 1]) << 16 | std::uint32_t(b[std::size_t(o) + 2]) << 8 | b[std::size_t(o) + 3];
+}
+int u16(const doja::Bytes& b, int o) { return o >= 0 && std::size_t(o) + 2 <= b.size() ? (int(b[std::size_t(o)]) << 8) | b[std::size_t(o) + 1] : 0; }
+int s16(const doja::Bytes& b, int o) { const int v = u16(b, o); return v & 0x8000 ? v - 0x10000 : v; }
+bool has_entry(const doja::Bytes& pack, int entry) {
+    const int p = entry << 2;
+    return entry >= 0 && std::size_t(p) + 8 <= pack.size() && std::int64_t(u32(pack, p + 4)) - std::int64_t(u32(pack, p)) > 0;
+}
+std::uint32_t rgb(int r, int g, int b) { return 0xFF000000u | std::uint32_t(r) << 16 | std::uint32_t(g) << 8 | std::uint32_t(b); }   // method_973
+constexpr int kSpeed[6] = {30, 38, 45, 50, 56, 62};    // class_16.field_524 (battle speed setting)
+constexpr int kMessage[6] = {8, 12, 16, 20, 24, 28};   // class_16.field_525 (message speed setting)
+}  // namespace
+
+Battle::Battle(const doja::assets::Chapter& chapter, const mdata::Tables& tables, mparty::GameState& state,
+               doja::MobileRandom& rng, mui::JarImages jar)
+    : chapter_(chapter), t_(tables), g_(state), rng_(rng), math_(&tables, &rng), jar_(jar) {
+    if (const doja::Bytes* fx = chapter.find("btlefc.dat"))
+        fx_ = std::make_unique<mfx::Engine>(*fx, chapter.find("btlanm.dat") ? *chapter.find("btlanm.dat") : doja::Bytes{});
+    else fx_ = std::make_unique<mfx::Engine>(doja::Bytes{}, chapter.find("btlanm.dat") ? *chapter.find("btlanm.dat") : doja::Bytes{});
+    try { section15_ = chapter.section(15); } catch (const std::exception&) { section15_.clear(); }
+    for (int k = 0; k < 13; ++k) { actors[std::size_t(k)].f684 = k; reset_actor(k); }
+    for (auto& a : actors) math_.actors.push_back(&a);
+}
+
+void Battle::unported(const char* what) {
+    if (std::find(unported_.begin(), unported_.end(), what) == unported_.end()) unported_.emplace_back(what);
+}
+
+// ---------------------------------------------------------------------------- start
+void Battle::begin(const Start& s) {                                      // class_10.method_281
+    f627 = 0;                                                             // method_668 (reward counters)
+    f604 = 0; f607 = 0;
+    f601 = s.args[1]; f602 = s.args[2]; f603 = s.args[4];
+    if ((s.args[6] & 1) == 0) f607 |= 16;                                 // escape not allowed
+    if (s.args[6] & 2) f604 |= 2;
+    if (f603 == s.args[5]) f604 |= 4;                                     // the field BGM continues
+    if (s.fixed_party) { f607 |= 8; f604 |= 8; }
+    f600 = s.args[0];
+    switch (s.args[3]) { case 1: f607 |= 1; break; case 2: f607 |= 2; break; case 3: f607 |= 4; break; default: break; }
+    begin(f600, f601, f602, f603, f604, f607);
+}
+void Battle::begin(int formation, int bg, int palette, int bgm, int flags604, int flags607) {
+    f600 = formation; f601 = bg; f602 = palette; f603 = bgm; f604 = flags604; f607 = flags607;
+    f682 = formation;                                                     // method_810
+    f542 = 0; f543.fill(-1);                                              // method_654
+    f680.reset(); f681 = 0;
+    const doja::Bytes* form = chapter_.find("form.bin");
+    const int at = form ? u16(*form, formation << 1) : 0;
+    if (form && at != 0) {
+        int p = at;
+        f681 = s16(*form, p); p += 2;
+        const int n = (*form).at(std::size_t(p++));
+        for (int k = 0; k < n; ++k) {
+            const int id = s16(*form, p), x = s16(*form, p + 2), y = s16(*form, p + 4), fl = (*form).at(std::size_t(p + 6));
+            p += 7;
+            if (f542 < 8) { const int q = f542 << 2; f543[std::size_t(q)] = id; f543[std::size_t(q) + 1] = x; f543[std::size_t(q) + 2] = y; f543[std::size_t(q) + 3] = fl; ++f542; }
+        }
+        const int fixed = (*form).at(std::size_t(p++));
+        if (fixed) {
+            std::array<std::array<int, 2>, 5> rows{};
+            for (auto& r : rows) r = {-1, 0};
+            for (int k = 0; k < fixed; ++k) {
+                const int slot = (*form).at(std::size_t(p++));
+                if (slot >= 5) throw JavaException("fixed_party_slot_index");   // field_680[slot]
+                const int member = (*form).at(std::size_t(p++));
+                const int script = s16(*form, p); p += 2;
+                rows[std::size_t(slot)] = {member, script};
+            }
+            f680 = rows;
+        }
+    }
+    f545 = f546 = 0;
+    ready_ = -1;
+    error_.clear();
+    unported_.clear();
+}
+
+// ---------------------------------------------------------------------------- actors
+void Battle::reset_actor(int slot) {                                      // class_17.method_820
+    Actor& a = actors[std::size_t(slot)];
+    const int keep = a.f684;
+    a = Actor{};
+    a.f684 = keep;
+    a.f745 = -1; a.f746 = {-1, -1};
+    a.f718 = 100; a.f738 = 100; a.f739 = 32; a.f740 = 32; a.f741 = 100; a.f742 = 32; a.f743 = 100;
+    a.f688 = -1; a.f764.fill(-1); a.f767.fill(-1);
+    a.f779 = -1; a.f780 = -1; a.f790 = -1; a.f791 = -1;
+    a.f794 = true; a.f799 = -1;
+    a.f804 = a.f805 = a.f806 = a.f808 = true;
+    ActorGfx& g = gfx[std::size_t(slot)];
+    g.obj = nullptr; g.body = {nullptr, nullptr};
+    g.second.reset(); g.overlay.reset();
+}
+int Battle::prio_of(const Actor& a) const { return a.f684 >= 0 && a.f684 < 5 && a.f687 == 0 ? 2 + a.f684 : 1; }   // method_645
+void Battle::anim(mfx::Picture& pic, int bank, int entry) {               // method_633
+    const doja::Bytes& d = fx_->btlanm;
+    const int b = int(u32(d, bank << 2));
+    pic.load(d, b + int(u32(d, b + (entry << 2))));
+}
+bool Battle::load_sheet(int slot, int sheet, int palette) {               // method_646
+    const doja::Bytes* chpk = chapter_.find("chpk.dat");
+    if (!chpk) return false;
+    const int entry = has_entry(*chpk, sheet) ? sheet : 2;
+    try { slots_[std::size_t(slot)] = doja::assets::pack_entry_image(*chpk, mfx::jar_entry(*chpk, entry), palette); }
+    catch (const std::exception&) { slots_[std::size_t(slot)].reset(); }
+    return slots_[std::size_t(slot)].has_value();
+}
+bool Battle::load_monster_image(int slot, int model, int palette) {       // method_655
+    if (model >= 512) { load_sheet(slot, model - 512, palette); return true; }
+    if (const doja::Bytes* ene = chapter_.find("ene.dat")) {
+        try { slots_[std::size_t(slot)] = doja::assets::pack_entry_image(*ene, mfx::jar_entry(*ene, model), palette); }
+        catch (const std::exception&) { slots_[std::size_t(slot)].reset(); }
+    }
+    return true;
+}
+void Battle::member_stats(Actor& a, int member) {                         // method_651
+    mparty::MemberStatus& m = g_.members[std::size_t(member)];
+    a.f685 = &m;
+    a.f692 = m.level + 1;
+    a.f693 = m.totals[0]; a.f695 = m.totals[1]; a.f697 = m.totals[2];
+    a.f698 = m.totals[4]; a.f699 = m.totals[5]; a.f700 = m.totals[6]; a.f701 = m.totals[7];
+    a.f703 = m.totals[8]; a.f704 = m.totals[9]; a.f705 = m.totals[10]; a.f706 = m.totals[11]; a.f707 = m.totals[12];
+    a.f708 = m.totals[3];
+    for (int k = 0; k < 5; ++k) a.f709[std::size_t(k)] = m.f221[std::size_t(k)];
+    for (int k = 0; k < 3; ++k) a.f710[std::size_t(k)] = m.f222[std::size_t(k)];
+    a.f711 = m.f223; a.f712 = 0; a.f713 = m.f224; a.f714 = 0; a.f715 = m.f225;
+}
+void Battle::party_actor(Actor& a, int member) {                          // method_652
+    if (member < 0) return;
+    mparty::MemberStatus& m = g_.members[std::size_t(member)];
+    ActorGfx& g = gfx[std::size_t(a.f684)];
+    g.obj = fx_->new_obj();
+    g.obj->actor = true;
+    a.has_sprite = true;
+    a.f683 = true; a.f687 = 0; a.f686 = member;
+    a.f814 = 70 + a.f684 * 25;
+    mparty::Progression(t_, g_).job_status(m, false);                     // class_20.method_907(member, false)
+    member_stats(a, member);
+    a.f694 = m.hp; a.f696 = m.mp; a.f721 = m.condition;
+    a.f737 = 16; a.f739 = 32; a.f740 = 32; a.f742 = 32;
+    a.f716 = m.row;
+    low_hp(a);                                                            // method_703
+    abilities(a);                                                         // method_653
+    party_sprite(a);                                                      // method_647
+    // method_659 (status palette tints): no tint at a battle start without statuses; the
+    // class_2 palette operations are not ported yet.
+    if (a.f721 & 1) a.f761[10] = atb_length(a) * 5 / 4;                   // method_732(a, 10)
+    anim(g.overlay, 6, 0);                                                // method_633(f819, 6, 0)
+    g.overlay.bind(0, 1);
+    g.overlay.prio = prio_of(a);
+    g.overlay.set_flag(32);
+    hands(a);                                                             // method_650
+}
+void Battle::party_sprite(Actor& a) {                                     // method_647 + method_648
+    if (a.f687 != 0) return;
+    const mparty::MemberStatus& m = *a.f685;
+    a.f800 = true;
+    mfx::Picture& pic = gfx[std::size_t(a.f684)].obj->pic;
+    const int slot = 5 + a.f684;
+    const int current = a.f689 << 24 | a.f691 << 16 | a.f690;
+    const int status = a.f721 & 48;
+    int animation, sheet, palette = m.gfx_palette;
+    if (status & 32) { animation = 3; sheet = 2; }
+    else if (status & 16) { animation = 0; sheet = 4; }
+    else if (m.custom_gfx) { animation = m.f195; sheet = m.f193; palette = m.f194; }
+    else {
+        const mdata::Job& job = t_.jobs.at(std::size_t(m.job));
+        animation = job.f245.at(std::size_t(m.f173));
+        sheet = job.f244.at(std::size_t(m.f173));
+        if (sheet <= 0 || (a.f721 & 128)) { animation = m.gfx_base; sheet = m.sheet; palette = m.palette; }
+    }
+    const int want = animation << 24 | palette << 16 | sheet;
+    if (want == current) return;
+    if (load_sheet(slot, sheet, palette)) anim(pic, 0, animation);
+    pic.bind(0, slot);
+    a.f689 = int(std::uint32_t(want) >> 24); a.f690 = want & 65535; a.f691 = (want >> 16) & 255;
+    pic.prio = prio_of(a);
+    pic.rw = 16; pic.rh = 24;
+    if (f607 & 4) pic.set_flag(1);
+}
+void Battle::monster_picture(Actor& a, int model, int palette, bool second) {   // method_649
+    ActorGfx& g = gfx[std::size_t(a.f684)];
+    mfx::Picture* pic = second ? g.body[1] : g.body[0];
+    int slot = 10 + ((a.f684 - 5) << 1);
+    if (pic == &g.second) ++slot;
+    load_monster_image(slot, model, palette);
+    a.f690 = model; a.f691 = palette;
+    pic->reset();
+    if (a.f800) {
+        anim(*pic, 0, a.f689);
+        pic->rw = pic->bounds(0); pic->rh = pic->bounds(1);
+        anim(g.overlay, 6, 0);
+        g.overlay.bind(0, 1);
+        g.overlay.prio = prio_of(a);
+        g.overlay.set_flag(32);
+    } else {
+        pic->rect_locked = true;
+        const Image* img = slot_image(slot);
+        pic->set_rect(0, 0, img ? int(img->width) : 0, img ? int(img->height) : 0);
+    }
+    if (f607 & 4) pic->set_flag(1);
+    pic->bind(0, slot);
+    pic->prio = prio_of(a);
+    if (second) pic->flags = g.obj->pic.flags;
+}
+void Battle::monster_actor(int index) {                                   // method_553 case 0, the f543 loop
+    const int q = index << 2;
+    Actor& a = actors[std::size_t(index + 5)];
+    ActorGfx& g = gfx[std::size_t(index + 5)];
+    const int id = f543[std::size_t(q)], x = f543[std::size_t(q) + 1], y = f543[std::size_t(q) + 2], flags = f543[std::size_t(q) + 3];
+    reset_actor(index + 5);
+    a.f683 = true;
+    g.obj = fx_->new_obj();
+    g.obj->actor = true; g.obj->clone = true;                             // field_53, field_54
+    a.has_sprite = true;
+    a.f687 = 1; a.f686 = id; a.f688 = id;
+    a.f813 = x; a.f814 = y;
+    if (id < 0 || std::size_t(id) >= t_.monsters.size() || !t_.monsters[std::size_t(id)]) throw JavaException("monster_record_missing");
+    const mdata::Monster& r = *t_.monsters[std::size_t(id)];
+    a.f692 = r.f480; a.f694 = r.f482;
+    a.f701 = r.f486[0]; a.f702 = r.f486[1]; a.f703 = r.f486[2]; a.f704 = r.f486[3];
+    a.f705 = r.f486[4]; a.f706 = r.f486[5]; a.f707 = r.f486[6]; a.f708 = r.f486[9];
+    a.f737 = 16; a.f739 = 32; a.f740 = 32; a.f741 = r.f486[7]; a.f742 = 32; a.f743 = r.f486[8];
+    a.f697 = a.f698 = a.f692;
+    a.f699 = a.f700 = r.f486[11];
+    a.f717 = r.f486[12] & 6;
+    a.f693 = a.f694; a.f695 = a.f694 / 8; a.f696 = a.f695;
+    const int spread = r.f486[10] - r.f486[9];
+    if (spread > 0) a.f708 += math_.rand(spread + 1);
+    a.f709[0] = 0;
+    for (int k = 1; k < 5; ++k) a.f709[std::size_t(k)] = r.f486[std::size_t(14 + k - 1)];
+    a.f710[1] = a.f710[0] = r.f486[13]; a.f710[2] = 0;
+    a.f711 = r.f487; a.f712 = r.f488; a.f713 = r.f489; a.f714 = r.f490; a.f715 = r.f491;
+    if (a.f715 & 1) a.f721 |= 8192;
+    if (r.f486[12] & 1) a.f723 |= 8192;
+    if (r.f493[2] <= 0 || r.f494[2] <= 0) a.f724 |= 2;
+    if (r.f484 <= 0) a.f724 |= 1;
+    int model, palette;
+    if (flags & 2) { a.f722 |= 65536; model = 66; palette = 0; }
+    else { model = r.f495; palette = r.f496; }
+    a.f689 = r.f497 - 1;
+    if (r.f497 > 0) a.f800 = true;
+    g.body = {&g.obj->pic, &g.second};
+    monster_picture(a, model, palette, false);
+    a.f813 += g.obj->pic.rw / 2;
+    a.f814 += g.obj->pic.rh / 2;
+    f627 += r.f484;
+    if (flags & 1) {                                                      // hidden until it appears
+        a.f694 = 0;
+        a.f723 |= 67108864;
+        if (a.f687 == 1) {                                                // method_672
+            a.f721 |= 128;
+            if (!a.f800) g.obj->pic.set_flag(32); else g.obj->pic.play(9);
+            // method_839 / 837 (picture clocks): no effect on a fresh picture
+        }
+    } else ++f613;
+    hands(a);
+    auto_status(a);
+}
+void Battle::hands(Actor& a) {                                            // method_650
+    int kinds = 0;
+    if (a.f687 == 0) { a.f746[0] = a.f685->equip[0]; a.f746[1] = a.f685->equip[1]; }
+    else {
+        const mdata::Monster& r = *t_.monsters.at(std::size_t(a.f686));
+        a.f746[0] = r.f498; a.f746[1] = r.f499;
+    }
+    a.f747 = {0, 0};
+    std::array<const mdata::Item*, 2> held{};
+    for (int k = 0; k < 2; ++k) {
+        const mdata::Item* it = math_.item(a.f746[std::size_t(k)]);
+        if (!it) throw JavaException("item_null");                        // class_20.method_935(id).field_258
+        if (it->f258 <= 0 || it->f258 >= 16) it = nullptr;
+        if (it) kinds |= 1 << it->f258;
+        held[std::size_t(k)] = it;
+    }
+    a.f745 = 0;
+    if (kinds) {
+        a.f744 = held[0] && held[1];
+        for (int k = 0; k < 2; ++k)
+            if (held[std::size_t(k)]) { a.f747[std::size_t(k)] = held[std::size_t(k)]->f258; a.f745 |= 1 << k; }
+    } else if (a.f687 == 0) { a.f744 = false; a.f745 = 1 << a.f685->hand; }
+    else { a.f744 = false; a.f745 = 1; }
+}
+void Battle::abilities(Actor& a) {                                        // method_653
+    if (a.f686 < 0) return;
+    const mparty::MemberStatus& m = g_.members[std::size_t(a.f686)];
+    a.f764.fill(-1); a.f765.fill(false);
+    if ((a.f724 & 1073741824) == 0) {
+        int n = 0;
+        for (int k = 0; k < 64; ++k) {
+            const int id = m.f236[std::size_t(k)];
+            if (id != 0 && id < 64) { a.f764[std::size_t(n++)] = id; a.f765[std::size_t(id)] = (m.ability_selection & (1 << k)) == 0; }
+        }
+    } else unported("mimic");
+}
+void Battle::auto_status(Actor& a) {                                      // method_819
+    for (int k = 0; k < 18; ++k) if (a.f715 & (1 << k)) apply_timed(a, k, 10);
+}
+void Battle::timed(Actor& a, int k, int time, bool force) {               // method_731
+    const int v = f605 * time;
+    if (v > a.f761[std::size_t(k)] || force) a.f761[std::size_t(k)] = v;
+}
+bool Battle::apply_timed(Actor& a, int k, int time) {                     // method_730
+    bool changed = false;
+    if (a.f714 & (1 << k)) return false;
+    switch (k) {
+    case 0: if (a.f713 & 8192) return false; a.f721 |= 8192; return true;
+    case 1: changed = a.f737 < 24; a.f737 = 24; timed(a, 1, time, changed); return changed;
+    case 2: changed = a.f737 > 8; a.f737 = 8; timed(a, 1, time, changed); return changed;
+    case 4: if (!(a.f722 & 128)) { a.f722 |= 128; a.f761[6] = f605; changed = true; } a.f761[7] = time; return changed;
+    case 5: if (!(a.f722 & 64)) { a.f722 |= 64; a.f761[8] = (f605 << 4) / 6; changed = true; } a.f761[9] = time; return changed;
+    case 6: changed = a.f739 < 40; a.f739 = 40; timed(a, 2, time, changed); return changed;
+    case 7: changed = a.f739 > 24; a.f739 = 24; timed(a, 2, time, changed); return changed;
+    case 8: changed = a.f740 > 24; a.f740 = 24; timed(a, 3, time, changed); return changed;
+    case 9: changed = a.f740 < 40; a.f740 = 40; timed(a, 3, time, changed); return changed;
+    case 10: changed = a.f742 > 24; a.f742 = 24; timed(a, 4, time, changed); return changed;
+    case 11: changed = a.f742 < 40; a.f742 = 40; timed(a, 4, time, changed); return changed;
+    case 12: changed = (a.f722 & 4) != 0; a.f722 |= 4; a.f761[11] = std::max(2, time); return changed;
+    case 13: changed = (a.f722 & 32) != 0; a.f722 |= 32; timed(a, 12, time, changed); return changed;
+    case 14: changed = (a.f722 & 8) != 0; a.f722 |= 8; timed(a, 13, time, changed); return changed;
+    case 15: changed = (a.f722 & 16) != 0; a.f722 |= 16; timed(a, 14, time, changed); return changed;
+    case 17:
+        if (!(a.f722 & 1) || a.f761[16] > std::min(99, time)) {
+            a.f722 |= 1; a.f761[15] = (f605 << 4 << 1) / 5; a.f761[16] = std::min(99, time);
+        }
+        return true;
+    case 3: case 16: unported("status"); return false;
+    default: return false;
+    }
+}
+bool Battle::low_hp(Actor& a) {                                           // method_703
+    const int before = a.f722;
+    if (a.f694 <= a.f693 / 8) a.f722 |= 536870912; else a.f722 &= ~536870912;
+    return before != a.f722;
+}
+int Battle::atb_length(const Actor& a) const {                            // method_702
+    return std::max(1, std::max(1, f631 * f605 / std::max(1, const_cast<Math&>(math_).stat(a, -1, 6))) << 4);
+}
+void Battle::start_turn(Actor& a) {                                       // method_674 (battle start: no timers run out)
+    if ((a.f723 & 16777216) == 0 || (f609 & 512) == 0) {
+        if (a.f724 & 4) { if (--a.f761[21] <= 0) unported("timer"); }
+        a.f723 &= -3670017;
+        a.f768 = 0;
+        a.f769 = std::max(1, atb_length(a) * a.f738 / 100);
+        a.f738 = 100;
+        if (a.f724 & 8) { if (--a.f761[23] <= 0) unported("timer"); }
+        if (a.f724 & 16) { if (--a.f761[25] <= 0) unported("timer"); }
+        if (a.f721 & 1024) { if (--a.f761[34] <= 0) unported("timer"); }
+        if (a.f721 & 512) { if (--a.f761[35] <= 0) a.f721 &= -513; }
+    }
+}
+void Battle::drop_action(Actor& a) {                                      // method_738
+    if (a.f797 >= 0 && a.f797 < 8) a.f796[std::size_t(a.f797)].fill(0);
+    else throw JavaException("action_stack_index");
+    --a.f797;
+    if (a.f797 < 0) { a.f793 = false; a.f795 = false; }   // field_541 counts queued actions (layer 2)
+}
+void Battle::pose(Actor& a) {                                             // method_742
+    ActorGfx& g = gfx[std::size_t(a.f684)];
+    mfx::Obj& o = *g.obj;
+    mfx::Picture& pic = o.pic;
+    int anim_id = a.f812;
+    bool shield = false, stand = true;
+    if (a.f722 & 131072) { anim_id = 10; if (a.f721 & 48) anim_id = 0; }
+    if (a.f801) return;
+    if ((a.f723 & 32768) == 0 && (a.f687 != 1 || (a.f721 & 1024) == 0)) o.clear_flag(4096);
+    else { o.set_flag(4096); shield = true; }
+    o.clear_flag(16);
+    if ((a.f721 & 7872) || (a.f722 & 2)) shield = true;
+    if (!a.f793) {
+        a.f803 = false;
+        if (a.f721 & 128) { anim_id = 9; stand = false; }
+        else if ((a.f721 & 22863) || (a.f722 & 536870913)) { anim_id = 3; stand = true; }
+        else if ((a.f722 & 328204288) || (a.f724 & 256)) { anim_id = 1; stand = false; }
+        if (a.f687 == 0 && (a.f722 & 2) == 0 && (a.f722 & 131072) == 0 && (f608 & 1) && !shield) {
+            a.f803 = true; o.set_flag(16); anim_id = 13; stand = false;
+        }
+    }
+    if (a.f722 & 2) {
+        // method_743 (the actor's own looping effect) has nothing to release at layer 1
+        if (anim_id == 9 || anim_id == 3) pic.play(anim_id);
+        pic.set_flag(16);
+        stand = false;
+    } else { pic.play(anim_id); pic.clear_flag(16); }
+    if (a.f724 & 16777216) { g.overlay.set_flag(32); a.f794 = false; return; }   // method_660
+    if (a.f793 || !a.f683) return;
+    if (a.f687 == 1 && (a.f722 & 4) && a.f761[11] > 0) {              // method_838
+        pic.flags |= 4096; pic.special = 2 + std::min(a.f761[11], 2) - 1; pic.special_t = 0;
+    }
+    if (a.f687 == 0 || a.f800) {
+        int overlay = -1;
+        if ((a.f721 & 128) == 0 && (a.f722 & 1) == 0) {
+            if (a.f721 & 4096) overlay = 4; else if (a.f721 & 2048) overlay = 2; else if (a.f721 & 512) overlay = 10;
+            else if (a.f721 & 8) overlay = 1; else if (a.f721 & 16384) overlay = 6; else if (a.f721 & 4) overlay = 0;
+            else if (a.f721 & 2) overlay = 9; else if (a.f721 & 1) overlay = 8; else if (a.f722 & 536870912) overlay = 7;
+            else if (a.f721 & 256) overlay = 5; else if (a.f721 & 1024) overlay = 3;
+        }
+        if ((a.f722 & 4) && a.f761[11] > 0) { pic.flags &= ~4096; pic.special = 2 + std::min(a.f761[11], 2) - 1; pic.special_t = 0; }
+        else { pic.special = 0; pic.special_t = 0; }                      // method_839
+        if (overlay >= 0 && !a.f803) {
+            g.overlay.play(overlay); g.overlay.clear_flag(32);
+            if (a.f687 == 1) g.overlay.set_flag(2);
+        } else g.overlay.set_flag(32);
+        a.f794 = true;
+    }
+    (void)stand;   // the actor's standing effect (field_753, method_636) is a layer-2 effect
+}
+void Battle::walk_to(Actor& a, int x, int y, int frames, int then) {      // method_744
+    mfx::Obj& o = *gfx[std::size_t(a.f684)].obj;
+    const int dx = o.px - x;
+    if ((dx == 0 && o.py - y == 0) || (a.f722 & 1024)) return;
+    if (frames == -1) frames = std::abs(dx) / 10;
+    if (frames > 0) {
+        o.move(x, y, frames, then);
+        if (a.f687 == 0 || a.f800) {
+            const bool left = (o.flags & 4096) == 0 ? dx < 0 : dx >= 0;
+            if (left) o.set_flag(16); else o.clear_flag(16);
+        }
+        o.pic.play(13);
+    } else {
+        o.place(x, y);
+        if (then >= 0) o.pic.play(then);
+    }
+}
+void Battle::enter(Actor& a, int frames) {                                // method_745(a, frames, true)
+    mfx::Obj& o = *gfx[std::size_t(a.f684)].obj;
+    if (a.f687 == 0 && (a.f721 & 1024)) { a.f723 |= 32768; o.anchor(180, a.f814); }
+    else { if (a.f687 == 0) a.f723 &= -32769; o.anchor(a.f813, a.f814); }
+    walk_to(a, o.ax, o.ay, frames, 0);
+}
+
+// ---------------------------------------------------------------------------- method_553
+void Battle::update(std::uint32_t pressed, std::uint32_t held) {
+    (void)held;
+    if (!error_.empty()) return;
+    try {
+        if (f545 != 4) ++f598;
+        if (f545 != f546) { f545 = f546; f547 = 0; f548 = 0; }
+        if (f545 == 0) setup();
+        else if (f545 == 1) frame();
+        (void)pressed;
+    } catch (const std::exception& e) {
+        error_ = e.what();
+    }
+}
+
+void Battle::setup() {                                                    // method_553 case 0
+    f598 = 0; f599 = 0;
+    for (int k = 0; k < 13; ++k) reset_actor(k);
+    if (!chapter_.find("bem.dat")) { error_ = "bem.dat missing"; return; }
+    f608 = f609 = f628 = f629 = f630 = f610 = f611 = 0;
+    f605 = kSpeed[std::clamp(g_.battle_speed, 0, 5)];
+    f606 = kMessage[std::clamp(g_.message_speed, 0, 5)];
+    math_.speed = f605;
+    f612 = 0;
+    if (!f680) {
+        for (int k = 0; k < 5; ++k) {
+            const int member = g_.member_at(k);
+            if (member != -1) { party_actor(actors[std::size_t(k)], member); ++f612; }
+        }
+    } else {
+        auto rows = *f680;
+        for (int r = 0; r < 5; ++r) {
+            if (rows[std::size_t(r)][0] == -1) continue;
+            for (int k = 0; k < 5; ++k) {
+                if (g_.member_at(k) != -1 && g_.member_at(k) == rows[std::size_t(r)][0]) {
+                    party_actor(actors[std::size_t(k)], g_.member_at(k));
+                    actors[std::size_t(k)].f688 = rows[std::size_t(r)][1];
+                    rows[std::size_t(r)][0] = -1;
+                    f607 |= 8; ++f612;
+                    break;
+                }
+            }
+        }
+        for (int r = 0; r < 5; ++r) {
+            const int member = rows[std::size_t(r)][0];
+            if (member == -1) continue;
+            Actor* a = &actors[std::size_t(r)];
+            if (a->f683) { a = nullptr; for (int k = 0; k < 5; ++k) if (!actors[std::size_t(k)].f683) { a = &actors[std::size_t(k)]; break; } }   // method_779
+            if (a) unported("guest");
+        }
+    }
+    f613 = 0;
+    for (int k = 0; k < f542; ++k) monster_actor(k);
+    bool boss = false;
+    int n = 0, level_e = 0;
+    for (int k = 5; k < 13; ++k) if (actors[std::size_t(k)].f683) { if (actors[std::size_t(k)].f717) boss = true; ++n; level_e += actors[std::size_t(k)].f692; }
+    if (n > 0) level_e /= n;
+    level_e = std::max(level_e, 1);
+    n = 0;
+    int level_p = 0;
+    for (int k = 0; k < 5; ++k) if (actors[std::size_t(k)].f683) { ++n; level_p += actors[std::size_t(k)].f692; }
+    if (n > 0) level_p /= n;
+    level_p = std::max(level_p, 1);
+    if (!boss && (f607 & 15) == 0) {                                      // the pre-emptive / back-attack rolls
+        const int bar = std::max(225, 239 + (level_p - level_e) / 4);
+        const int roll = math_.rand(256);
+        if (roll >= bar) {
+            if (math_.rand(256) >= 191) {
+                f607 |= 4;
+                for (int k = 0; k < 5; ++k)
+                    if (actors[std::size_t(k)].f683 && actors[std::size_t(k)].f685->mods[9] > 0 && math_.rand(100) < actors[std::size_t(k)].f685->mods[9]) { f607 &= -5; break; }
+            } else {
+                f607 |= 2;
+                for (int k = 0; k < 5; ++k)
+                    if (actors[std::size_t(k)].f683 && actors[std::size_t(k)].f685->mods[8] > 0 && math_.rand(100) < actors[std::size_t(k)].f685->mods[8]) { f607 &= -3; break; }
+            }
+        } else if (roll >= 224) f607 |= 1;
+    }
+    const int ratio = std::min(std::max(64, (level_e << 8) / level_p), 512);
+    f630 = f605 * ratio / 256;
+    if (f607 & 6) f628 = f613;
+    // method_608: the background picture (bganm.dat entry, bg.dat images in slots 3..)
+    bg_.reset();
+    if (const doja::Bytes* bganm = chapter_.find("bganm.dat"))
+        if (const doja::Bytes* bg = chapter_.find("bg.dat"))
+            if (f601 >= 0 && f601 < int(u32(*bganm, 0) / 4) - 1) {
+                bg_.load(*bganm, int(u32(*bganm, f601 << 2)));
+                for (int k = 0; k < bg_.n_images && k < 2; ++k) {
+                    bg_.bind(k, -1);
+                    const int id = bg_.ids[std::size_t(k)];
+                    if (id >= 0 && has_entry(*bg, id)) {
+                        try { slots_[std::size_t(k + 3)] = doja::assets::pack_entry_image(*bg, id, f602); } catch (const std::exception&) {}
+                        bg_.bind(k, k + 3);
+                    }
+                }
+            }
+    buffer_dirty_ = true;                                                 // method_609 / 701 / 699 into buffer 0
+    if (f681 > 0) unported("script");
+    const bool back = (f607 & 4) != 0;
+    for (int k = 0; k < 5; ++k) {
+        Actor& a = actors[std::size_t(k)];
+        if (!a.f683) continue;
+        mfx::Obj& o = *gfx[std::size_t(k)].obj;
+        if (f607 & 4) a.f716 = (a.f716 + 1) & 1;
+        drop_action(a);
+        a.f812 = 0;
+        pose(a);
+        gfx[std::size_t(k)].overlay.set_flag(32); a.f794 = false;       // method_660
+        if (a.f687 != 1) a.f813 = a.f716 == 0 ? 200 : 220;                // method_656
+        o.anchor(a.f813, a.f814);
+        if ((a.f721 & 192) || (f607 & 128)) o.place(a.f813, a.f814);
+        else if (f607 & 7) { o.place(a.f813, a.f814); if (f607 & 6) o.set_flag(16); }
+        else { o.place(a.f813 + 64, a.f814); enter(a, 7); }
+        if (back) { o.pic.set_flag(1); gfx[std::size_t(k)].overlay.set_flag(1); }
+    }
+    for (int k = 5; k < 13; ++k) {
+        Actor& a = actors[std::size_t(k)];
+        if (!a.f683) continue;
+        mfx::Obj& o = *gfx[std::size_t(k)].obj;
+        drop_action(a);
+        o.anchor(a.f813, a.f814);
+        o.place(a.f813, a.f814);
+        if (!((a.f721 & 192) || (a.f722 & 65536) || a.f800) && (f607 & 7) && (f607 & 1)) o.set_flag(16);
+        if (back) o.pic.set_flag(1);
+    }
+    for (auto& a : actors) if (a.f683) auto_status(a);                    // method_819 (+ method_659 tints)
+    f611 = 5; f610 |= 2;                                                  // method_644(5)
+    f610 |= 4;
+    overlap();                                                            // method_698
+    n = 0;
+    int speed = 0;
+    for (int k = 0; k < 5; ++k) if (actors[std::size_t(k)].f683) { ++n; speed += actors[std::size_t(k)].f708; }
+    if (n > 0) speed /= n;
+    f631 = std::max(1, speed);
+    for (auto& a : actors) {
+        if (!a.f683) continue;
+        start_turn(a);                                                    // method_674
+        if ((a.f721 & 192) == 0) {
+            if (f607 & 1) { if (a.f687 == 0) a.f768 = a.f769; else a.f769 <<= 1; }
+            else if (f607 & 2) { if (a.f687 == 1) a.f768 = a.f769; }
+            else a.f768 = math_.rand(8) * a.f769 / 24;
+        }
+    }
+    bgm_requests.push_back(f603);                                         // class_1.method_39
+    f546 = 1;
+    set_phase((f607 & 7) ? 0 : 1);
+}
+
+void Battle::frame() {                                                    // method_553 case 1 (layer 1)
+    bool waiting = false;                                                 // method_642
+    if (f610 & 2) { if (f611 > 0) { --f611; waiting = true; } else f610 &= ~2; }
+    if (f610 & 4) {
+        if (fx_->any_moving()) waiting = true; else f610 &= ~4;
+    }
+    if (f610 & 256) f610 &= ~256;                                         // field_578 (top message) not shown yet
+    if (!waiting) {
+        switch (f549) {
+        case 0:                                                           // the pre-emptive / back-attack message
+            f610 |= 256;
+            set_phase(1);
+            break;
+        case 1:
+            for (auto& a : actors) if (a.f683) pose(a);
+            set_phase(2);
+            break;
+        default:
+            // Phase 2 is method_565: the actors' opening scripts (method_782 / 785), then the ATB
+            // clock. Layer 2 ports it; layer 1 stops here, waiting for the shell.
+            if (ready_ < 0) ready_ = 0;
+            break;
+        }
+    }
+    // method_562: the floating bob (no floating actors at layer 1) and the overlays' clocks
+    for (int k = 0; k < 13; ++k) {
+        Actor& a = actors[std::size_t(k)];
+        if (!a.f683) continue;
+        mfx::Picture& pic = gfx[std::size_t(k)].obj->pic;
+        pic.oy = 0;
+        if ((a.f721 & 192) == 0 && (a.f722 & 1024) == 0 && (pic.flags & 32) == 0 && a.f794) {
+            mfx::Picture& ov = gfx[std::size_t(k)].overlay;
+            ov.x = pic.x; ov.y = pic.y; ov.ox = pic.ox; ov.oy = pic.oy;
+            ov.tick();
+            if (gfx[std::size_t(k)].obj->flags & 4096) ov.flags |= 2; else ov.flags &= ~2;
+        }
+    }
+    fx_->step();                                                          // method_631 / 626 / 632 and field_534
+}
+
+// ---------------------------------------------------------------------------- drawing
+const Image* Battle::slot_image(int slot) const {
+    if (slot == 0) return jar_.icon_all;
+    if (slot == 1) return jar_.btl_system;
+    if (slot >= 0 && slot < int(slots_.size()) && slots_[std::size_t(slot)]) return &*slots_[std::size_t(slot)];
+    return nullptr;
+}
+void Battle::overlap() {                                                  // method_698
+    for (int k = 5; k < 13; ++k) {
+        Actor& a = actors[std::size_t(k)];
+        if (!a.f683 || (a.f721 & 192)) continue;
+        const mfx::Picture& p = gfx[std::size_t(k)].obj->pic;
+        const int x2 = a.f813 + p.rw / 2, top = a.f814 - p.rh / 2, bottom = top + p.rh - 1;
+        a.f716 = 0;
+        for (int j = 5; j < 13; ++j) {
+            const Actor& b = actors[std::size_t(j)];
+            if (j == k || !b.f683 || (b.f721 & 192)) continue;
+            const mfx::Picture& q = gfx[std::size_t(j)].obj->pic;
+            const int bx = b.f813 + q.rw / 2, bt = b.f814 - q.rh / 2, bb = bt + q.rh - 1;
+            if (x2 < bx && bottom > bt && top < bb) { a.f716 = 1; break; }
+        }
+    }
+}
+void Battle::enemy_window(mui::Painter& p) {                              // method_701
+    overlap();
+    for (auto& g : f660) g = {-1, 0};
+    int hidden = 0, groups = 0;
+    for (int k = 5; k < 13; ++k) {
+        const Actor& a = actors[std::size_t(k)];
+        if (!a.f683 || (a.f721 & 192)) continue;
+        if (a.f722 & 65536) { ++hidden; continue; }
+        for (auto& g : f660) {
+            if (g[0] == a.f686) { ++g[1]; break; }
+            if (g[0] == -1) { g[0] = a.f686; ++g[1]; ++groups; break; }
+        }
+    }
+    if (hidden > 0) {
+        if (groups >= 5) throw JavaException("enemy_groups_index");      // field_660[5]: the jar throws
+        f660[std::size_t(groups)] = {223, hidden};
+    }
+    p.window(0, 184, 117, 136);
+    p.colour(0xFFFFFFFFu);
+    int row = 0;
+    for (const auto& g : f660) {
+        if (g[0] == -1) continue;
+        const int y = 194 + row * 25 + 1;
+        const auto& rec = g[0] >= 0 && std::size_t(g[0]) < t_.monsters.size() ? t_.monsters[std::size_t(g[0])] : std::nullopt;
+        if (rec) p.text(rec->name, 6, y, 9);
+        if (g[1] > 1) p.number(g[1], 112, y);
+        ++row;
+    }
+}
+void Battle::party_window(mui::Painter& p) {                              // method_699
+    p.window(117, 184, 123, 136);
+    p.record(413);
+    p.record(414);
+    for (int k = 0; k < 5; ++k) {
+        const int y = 194 + k * 25 + 1;
+        p.colour(0xFF808080u);
+        p.line(119, y - 2, 236, y - 2);
+        const Actor& a = actors[std::size_t(k)];
+        if (!a.f683) continue;
+        p.colour(0xFFFFFFFFu);
+        p.text(g_.members[std::size_t(a.f686)].name, 122, y, 9);
+        p.system(187, y + 12 + 1, 0, 64, 48, 7);
+    }
+}
+void Battle::draw_background(Image& target) {                             // method_609
+    mfx::Canvas cv{target};
+    cv.fill(0, 0, 240, 184, 0, 0, 0, 255);
+    Image area(240, 184, 0xFF000000u);
+    mfx::Canvas clip{area};
+    if (!bg_.slots.empty()) mfx::draw_picture(clip, bg_, [&](int s) { return slot_image(s); });
+    for (unsigned y = 0; y < 184; ++y)
+        std::copy_n(area.pixels.begin() + std::ptrdiff_t(y * 240), 240, target.pixels.begin() + std::ptrdiff_t(y * target.width));
+}
+void Battle::draw_setup_buffer(const field::PanelFont& font) {
+    buffer0_ = Image(256, 336, 0xFF000000u);                              // filled black at case 0
+    draw_background(buffer0_);
+    mui::Painter p(buffer0_, font, jar_, &section15_);
+    enemy_window(p);
+    party_window(p);
+    buffer_dirty_ = false;
+}
+void Battle::draw(Image& screen, const field::PanelFont& font) {           // method_554 / 555 (state 1)
+    if (screen.width != 240 || screen.height != 320) screen = Image(240, 320, 0xFF000000u);
+    if (buffer_dirty_ && f546 != 0) draw_setup_buffer(font);
+    if (f545 == 0) return;                                                // method_554 case 0 draws nothing
+    for (unsigned y = 0; y < 184; ++y)                                    // buffer 0's battle area (shake offset 0)
+        std::copy_n(buffer0_.pixels.begin() + std::ptrdiff_t(y * 256), 240, screen.pixels.begin() + std::ptrdiff_t(y * 240));
+    mfx::Canvas cv{screen};
+    const auto images = [&](int s) { return slot_image(s); };
+    // method_627 + the overlays (method_24), by priority; the HUD below is priority 9.
+    for (const mfx::Picture* pic : fx_->draw_list()) if (pic->prio < 9) mfx::draw_picture(cv, *pic, images);
+    for (int k = 0; k < 13; ++k)
+        if (actors[std::size_t(k)].f683 && (gfx[std::size_t(k)].overlay.flags & 32) == 0 && actors[std::size_t(k)].f794)
+            mfx::draw_picture(cv, gfx[std::size_t(k)].overlay, images);
+    for (unsigned y = 184; y < 320; ++y)                                  // method_16(0, 0, 184, 0, 184, 240, 136, 9)
+        std::copy_n(buffer0_.pixels.begin() + std::ptrdiff_t(y * 256), 240, screen.pixels.begin() + std::ptrdiff_t(y * 240));
+    mui::Painter p(screen, font, jar_, &section15_);
+    for (int k = 0; k < 5; ++k) {
+        const Actor& a = actors[std::size_t(k)];
+        if (!a.f683) continue;
+        const int dy = k * 25, y = 194 + dy + 1;
+        std::uint32_t colour = 0xFFFFFFFFu;
+        if (a.f721 & 128) colour = 0xFFFF0000u;
+        else if (a.f722 & 536870912) colour = rgb(242, 101, 34);
+        p.text(std::to_string(a.f694), 212, y, 12, colour);
+        p.text(std::to_string(a.f696), 236, y, 12, colour);
+        // status icons (layout records 415..432 through method_700's blink) come with layer 2
+        const int w = (a.f723 & 3145728) == 0 ? std::min(42, a.f769 > 0 ? a.f768 * 42 / a.f769 : 0) : 42;
+        if (w > 0) {
+            std::uint32_t c0, c1;
+            if (a.f768 >= a.f769 && (a.f723 & 3670016)) { c0 = rgb(40, 48, 144); c1 = rgb(248, 224, 0); }
+            else if (a.f737 > 16) { c0 = rgb(180, 24, 24); c1 = rgb(248, 48, 48); }
+            else if (a.f737 < 16) { c0 = rgb(16, 160, 160); c1 = rgb(40, 248, 248); }
+            else { c0 = rgb(208, 208, 208); c1 = rgb(248, 248, 240); }
+            p.fill(190, y + 15, w, 3, c0);
+            p.fill(190, y + 16, w, 1, c1);
+        }
+    }
+}
+}  // namespace trainman::mbattle
