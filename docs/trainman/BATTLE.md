@@ -40,3 +40,27 @@ value, exception parity, RNG draw count, target count and every actor field — 
 The vectors cover physical damage, the normal attack and the fixed-power spell; the ability
 paths (`magic_hit`, `ability_damage`, `magic_damage`) are ported from the same verified model but
 have no exported vectors yet (FFOracle verified them with 9,750 live oracle cases).
+
+## Jar ground truth (findings, 2026-12-21)
+
+The plan is to record the original jar playing battle 150 frame by frame under FFOracle's JVM oracle
+and compare the native battle with the same RNG seed. Notes from the first attempts (scripts were
+local, not committed):
+
+- Title: boot, step 180 frames, then SELECT ("PUSH ANY KEY"), UP (the cursor starts on ロードゲーム
+  because the retail Chapter1.sp holds a save), wait 10 frames, SELECT = ニューゲーム. A key press
+  during boot instead resumes the dump's suspend data (world map, airship).
+- `class_20.field_897` = game mode (1 title, 3 field, 4 battle), `class_10.field_350` = current map,
+  `class_10.field_312` = field mode, `class_10.field_386` = event stacks (via FFOracle's
+  declaration-order jar index).
+- The intro (map 0, event 1) advances its text pages on digit keys but not on SELECT or the soft keys;
+  it then waits at WaitKey (mask 0x1f, pc 13) and did not resume with SELECT or digit 1 sent with a held
+  mask through the oracle's step input. Not yet understood: either the oracle input needs another
+  form or FFTrainman's WaitKey / page-advance key handling differs from the jar (FFTrainman advances
+  the intro on its confirm key). **Open; check before relying on either.**
+- The jar draws the intro text on a dark blue background; FFTrainman draws white because the palette
+  ops (0x25-0x29) are skipped. A visible fidelity gap.
+- Battle entry (decompile): 0x50 → `class_10.method_281` (formation `field_600` via `method_810` from
+  `form.bin`, background `field_601/602`, BGM `field_603`, flags `field_604/607`), field mode 262144
+  (transition), `class_20.method_1013(4, 3, 3)`, battle mode 4 runs `class_16.method_553` each frame;
+  afterwards the field reloads the map with load mode 3 (`method_189`) and queues trigger (8, 0).

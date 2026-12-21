@@ -7,6 +7,9 @@ canonical version is `VERSION` (mirrored in `CMakeLists.txt` and
 
 ## [Unreleased]
 
+- Docs: jar ground-truth findings for the battle port (oracle title sequence, intro key-handling
+  question, the intro's blue background) in BATTLE.md and HANDOFF.md.
+
 ## [0.0.11] - 2026-12-21
 
 ### Added

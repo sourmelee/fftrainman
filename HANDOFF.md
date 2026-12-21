@@ -162,6 +162,10 @@ dirty checkout; use a separate clean clone if the active one has edits.
   bitmap; DoJa's 3D rasteriser and billboard scaling are approximated (MEDIUM); animated chips
   and palette animation are not drawn; far-backdrop rects are LOW.
 - Play time (target 11) is derived from updates; the handset clock is not modelled.
+- Under FFOracle's JVM oracle the jar's intro does not get past map 0's WaitKey (mask 0x1f) with
+  SELECT or digit 1, while FFTrainman's intro advances on confirm; see BATTLE.md "Jar ground truth".
+  Unresolved: oracle input form vs a real difference in key handling.
+- The jar's intro background is dark blue (palette ops 0x25-0x29, skipped here); FFTrainman shows white.
 - FFOracle's `events.py` labels MapChange as map, x, y, dir, mode; the Java reads map, layer,
   x, y, dir. Recorded here; FFOracle is not edited from this repository.
 - The older `fftrainman_field` shell (Lux Village / Chapter3 menu scene) is unchanged and still
