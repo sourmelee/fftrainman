@@ -19,6 +19,12 @@ canonical version is `VERSION` (mirrored in `CMakeLists.txt` and
 - Docs: jar ground-truth findings for the battle port (oracle title sequence, intro key-handling
   question, the intro's blue background) in BATTLE.md and HANDOFF.md.
 
+### Known issues
+- The title logo is drawn wrongly (broken letters, a stray block after the subtitle).
+- Some map layers are missing (for example a black cell on the forest map) and the screen keeps
+  shaking where the original does not.
+- No battles (a notice offers a labelled debug "continue as if won"), no music or sound, no field menu.
+
 ## [0.0.11] - 2026-12-21
 
 ### Added
