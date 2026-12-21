@@ -114,7 +114,7 @@ dirty checkout; use a separate clean clone if the active one has edits.
 - Next: layer 3 = the command menu (`method_582` ...), action execution (`method_739`, the first
   step pushes `field_671`), damage and effects through `mobile_battle_math` / `mobile_effects`, the
   bottom message (`method_595`..`597`), victory / defeat / rewards; then the MFi synth.
-- Tags: `v0.0.15` and `v0.0.16` still need pushing by Jack.
+- Tag `v0.0.16` still needs pushing by Jack (`v0.0.15` is released).
 
 ## Results (0.0.15)
 
