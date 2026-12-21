@@ -7,6 +7,16 @@ canonical version is `VERSION` (mirrored in `CMakeLists.txt` and
 
 ## [Unreleased]
 
+## [0.0.11] - 2026-12-21
+
+### Added
+- Battle actor (`class_17`) and resolution routines (`mbattle::Math`: physical damage, normal
+  attack, spells, magic hit, ability damage, statuses, side modifiers, target lists), ported
+  from FFOracle's jar-verified model.
+- `trainman_battle_math_contracts`: FFOracle's 90 Mobile battle vectors (jar outputs on synthetic
+  actors) replayed with 0 mismatches; `tools/trainman/convert_battle_vectors.py`.
+- `docs/trainman/BATTLE.md`: battle port plan and status.
+
 ## [0.0.10] - 2026-12-21
 
 ### Added

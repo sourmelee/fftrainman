@@ -6,7 +6,7 @@
 #include <vector>
 
 namespace trainman {
-inline constexpr const char* version = "0.0.10";
+inline constexpr const char* version = "0.0.11";
 enum class Evidence { MobileVerified, MobileStatic, MobileAsset, MobileReconstructed,
     SharedVerified, AndroidFallback, Hypothesis, Enhancement, Unknown };
 enum class Language { Japanese, English };
