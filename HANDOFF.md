@@ -1,7 +1,7 @@
 # FFTrainman handoff
 
-Entry point for anyone continuing FFTrainman, human or agent. Updated 2026-12-21
-for **0.0.15**. Original code is now GPL-3.0-or-later. See [NOTICE.md](NOTICE.md). Rules for changes are in [AGENTS.md](AGENTS.md).
+Entry point for anyone continuing FFTrainman, human or agent. Updated 2026-12-22
+for **0.0.16**. Original code is now GPL-3.0-or-later. See [NOTICE.md](NOTICE.md). Rules for changes are in [AGENTS.md](AGENTS.md).
 
 ## Reviewed field reference contract
 
@@ -41,7 +41,7 @@ jar-verified through its JVM oracle. Nothing in FFSeraph or FFOracle is edited f
 | Area | State | Confidence |
 | --- | --- | --- |
 | Asset decoding | Native: maps, chips, tilesets, `ic`, GIF and BMP pictures (monsters, jar UI bitmaps), field animations, character sets, text, tags, boot_data record tables | M-ASSET, zero mismatches on six dumps |
-| Battle | In progress: actor and resolution routines done (90/90 jar vectors); setup, script VM, turn loop, effects and drawing next. [BATTLE.md](docs/trainman/BATTLE.md) | Routines HIGH (jar vectors) |
+| Battle | In progress: routines (90/90 jar vectors), layer 1 (setup, entrance, screen) and layer 2 (script VM, scheduler, ATB) done; commands, actions and results next. [BATTLE.md](docs/trainman/BATTLE.md) | Layers 1-2 **M-VERIFIED** (JVM oracle) |
 | Party state and progression | `mparty::GameState` / `MemberStatus` (class_7), SetJobStatus/equipment/abilities/AddAp, New Game members from chara_set | New Game **M-VERIFIED** against the jar (7,000 member fields, 0 mismatches, 5 chapters); progression HIGH (FFOracle jar-verified model); [PARTY_STATE.md](docs/trainman/PARTY_STATE.md) |
 | Field | Scene built at startup from any 2D map; provisional collision (layer-0 pass bits); 15 Hz walk; camera | Scene M-ASSET; movement/collision HYPOTHESIS |
 | Mobile field runtime (`mobile_field.cpp`) | Native port of `class_10`: event scheduler with call stacks and waits, ~45 opcodes, map loads and changes, charas (player, wander, command lists, collision), message window, fades, shake, far backdrops, 3D view (op 0x42), party add/remove, name input and battle hand-offs | HIGH/MEDIUM per [MOBILE_FIELD_RUNTIME.md](docs/trainman/MOBILE_FIELD_RUNTIME.md); not M-VERIFIED |
@@ -52,7 +52,7 @@ jar-verified through its JVM oracle. Nothing in FFSeraph or FFOracle is edited f
 | Audio | MFi to diagnostic tones; no handset instruments, not in game | M-ASSET (independent parser) |
 | Title, New Game, saves, options | `fftrainman_game`: title with original logo; New Game runs Chapter 1 natively through the 3D airship flight, the forest, Falgabard and three name inputs to free play on the 3D world map; 3 native save slots (format v2, party included); options; pause menu | Runtime as above; UI/save format ENHANCEMENT |
 | 3D renderer | Ground sphere, view cone, fog, billboards (FFOracle `world_map.py` geometry); software affine raster | Geometry HIGH (FFOracle JVM numbers), raster MEDIUM |
-| Battle, menus, audio in the game | Not started. A script battle shows a notice with a labelled debug "continue as if won" | — |
+| Battle, menus, audio in the game | Battles run to the first command / action, then a labelled debug "continue as if won"; menus and audio not started | — |
 
 Default first playable target: **Chapter 1** (Prologue/Dawn dump, app-data version 6),
 starting from Lux Village (map 500). In Lux Village 11 of 21 villager scripts run on
@@ -105,7 +105,18 @@ dirty checkout; use a separate clean clone if the active one has edits.
 - Order: visible bugs, then battles, then audio as a native MFi/MLD synthesizer (snd.dat).
 - Tags cannot be pushed from Claude's environment: releases need a tag pushed by Jack.
 
-## Latest results (0.0.15)
+## Latest results (0.0.16)
+
+- Battle layer 2 (`mobile_battle_vm.cpp`): the bsc.dat script VM, the scheduler, phase 0's
+  message and phase 2's ATB. M-VERIFIED on two jar battles (`verify_battle.py --seed 20261221`
+  and `--seed 18`): ATB every frame, 73 VM fields at the stop, screen outside text. The game now
+  stops at the first command or action (`Battle::stop()`).
+- Next: layer 3 = the command menu (`method_582` ...), action execution (`method_739`, the first
+  step pushes `field_671`), damage and effects through `mobile_battle_math` / `mobile_effects`, the
+  bottom message (`method_595`..`597`), victory / defeat / rewards; then the MFi synth.
+- Tags: `v0.0.15` and `v0.0.16` still need pushing by Jack.
+
+## Results (0.0.15)
 
 - Battle layer 1 (`mobile_battle`, `mobile_ui`): start, setup, entrance and the battle screen,
   M-VERIFIED against the jar (`tools/trainman/verify_battle.py`: actors, state, RNG and 39 frames'

@@ -48,9 +48,15 @@ public:
     // method_554: the screen, into a 240 x 320 image.
     void draw(Image& screen, const field::PanelFont& font);
 
-    // Where layer 1 ends: a party member's gauge is full and the command window would open.
-    bool waiting_for_command() const { return ready_ >= 0; }
+    // Where the port ends for now (layer 2): a party member's gauge is full and the command
+    // window would open (stop_ = command), or an action would start (stop_ = action, the
+    // acting actor's slot in ready_member()).
+    enum class Stop { none, command, action, end };   // end: victory / defeat / escape (layer 3)
+    bool waiting_for_command() const { return stop_ != Stop::none; }
+    Stop stop() const { return stop_; }
     int ready_member() const { return ready_; }
+    // The top message (method_592), if one is showing.
+    const std::string& top_message() const { return f578 ? top_text_ : empty_; }
     const std::string& error() const { return error_; }
     // What this battle needed that the port does not have yet (skipped, not an error); empty when
     // the battle ran exactly as the jar would up to the command window. Codes: "script" (the
@@ -72,6 +78,27 @@ public:
     std::optional<std::array<std::array<int, 2>, 5>> f680;   // fixed party placements
     int f681 = 0, f682 = 0;
     std::vector<int> bgm_requests;          // class_1.method_39 calls (no audio yet)
+    std::vector<int> se_requests;           // class_1.method_38 calls
+
+    // ---- battle scripts (layer 2): the VM state (bsc.dat, method_782..799)
+    struct Frame { std::array<int, 11> v{}; };   // field_673[k]: bank, mode, priority, owner, selected, pc, op, attacker, target, preset mode, preset target
+    std::array<Frame, 32> f673{};
+    int f670 = -1, f647 = 0, f671 = 0, f672 = 0;
+    std::array<bool, 128> f674{};           // battle flags
+    std::array<int, 128> f675{};            // battle vars
+    std::array<bool, 13> f678{};            // init hook run
+    int f634 = 0, f636 = 0, f638 = 0;
+    std::array<Actor*, 13> f635{}, f637{}, f639{};   // target lists
+    std::array<std::array<int, 13>, 9> f676{};
+    std::array<int, 9> f677{};
+    Actor* f632 = nullptr;
+    int f641 = 0, f643 = 0, f644 = 0, f648 = 0;
+    std::array<Actor*, 13> f642{}, f645{};  // command queue, ready queue
+    std::array<int, 13> f649{};             // actors with queued actions
+    std::array<int, 17> f539{};             // battle-wide regen / degen (method_816)
+    bool f553 = false, f554 = false, f564 = false, f573 = false;
+    bool f578 = false, f580 = false, f581 = false, f592 = false, f594 = false, f595 = false, f596 = false;
+    int f579 = 0, f614 = 0, f615 = 0, f616 = 0, f617 = 0, f618 = 0;
 
 private:
     // setup and actors
@@ -100,7 +127,55 @@ private:
     int prio_of(const Actor&) const;        // method_645
     static void drop_action(Actor&);        // method_738
     void set_phase(int p) { f549 = p; f550 = f551 = f552 = 0; }   // method_559
-    void atb_tick();                        // method_565 (the clock only)
+    void atb();                             // method_565
+    void status_ticks(bool& blocked);       // method_565's battle-wide and timed statuses
+    int battle_end() const;                 // method_560
+    bool end_check();                       // method_561
+    bool party_can_act() const;             // method_563
+    static bool can_act(const Actor&);      // method_675
+    void command_queue(Actor&);             // method_677
+    Actor* ready_pop();                     // method_678
+    void ready_push(Actor&);                // method_679
+    bool auto_command(Actor&);              // method_564
+    void field_status();                    // method_816
+    // VM
+    bool script_start(int bank, Actor* a, int mode, int id);   // method_782
+    void script_pop() { if (f670 >= 0) --f670; }                // method_783
+    bool scripting() const { return f670 >= 0; }               // method_784
+    bool script_run();                                          // method_785
+    bool script_hook(int hook, int id) const;                   // method_781
+    void set_flag(int bank, int key, bool on);                  // method_786
+    bool flag(int bank, int key);                               // method_787
+    void set_value(int bank, int key, int value);               // method_788
+    int value(int bank, int key);                               // method_789
+    int param(const Actor*, int key);                           // method_790
+    void set_status(int field, int value);                      // method_791
+    int status(int field);                                      // method_792
+    Actor* selected();                                          // method_793
+    Actor* search(int kind, int id);                            // method_794
+    bool target(int mode);                                      // method_795
+    void load_targets(int slot);                                // method_796
+    static void attack_bits(Actor*, int bits);                  // method_797
+    static void clear_attack_bits(Actor*);                      // method_798
+    bool set_action(int type, int id);                          // method_799
+    Actor* find(int id, int side);                              // method_780
+    // targets
+    void clear_targets() { f634 = 0; f635.fill(nullptr); }     // method_687
+    bool add_target(Actor*, int flags);                         // method_690
+    bool dead_targets(int side, int flags);                     // method_691
+    bool random_target(int side, int flags);                    // method_692
+    void build_targets(int mode, Actor* self, Actor* preset, int flags);   // method_693
+    void restore_targets();                                     // method_694
+    bool wears(const Actor&, int bits) const;                   // method_680
+    // actions
+    int action_index(const Actor&) const;                       // method_733
+    void queue_action(Actor&, int kind, bool keep_overlay);     // method_734
+    void push_action(Actor&, int kind);                         // method_736
+    // messages
+    void top_message(const std::string&, int time);             // method_592
+    void top_tick();                                            // method_594
+    std::string sys(int index) const;                           // class_20.method_950
+    std::string bem(int index) const;                           // bem.dat (field_527)
 
     // drawing
     void draw_setup_buffer(const field::PanelFont&);                // method_609 + 701 + 699 into buffer 0
@@ -124,7 +199,13 @@ private:
     std::array<std::array<int, 2>, 5> f660{};
     doja::Bytes section15_;
     int ready_ = -1;
+    Stop stop_ = Stop::none;
     std::string error_;
+    doja::Bytes bsc_;                       // field_669
+    std::vector<std::string> bem_;          // field_527
+    std::string top_text_, empty_;
+    Image buffer1_{240, 320, 0xFF000000u};  // class_20.method_1062(1): message windows
+    bool top_dirty_ = false;
     std::vector<std::string> unported_;
     void unported(const char* what);
 };

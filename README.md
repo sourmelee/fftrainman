@@ -1,8 +1,8 @@
-# FFTrainman v0.0.15
+# FFTrainman v0.0.16
 
 Independent preservation engine for Final Fantasy Legends Mobile (DoJa).
 It reads your own recovered JAR and scratchpads natively and offers a walkable field
-prototype with a title screen, native saves and a native port of the Mobile field engine. New Game runs Chapter 1's own scripts to free play on the 3D world map; battles and menus are not implemented yet. Verification is scoped per contract.
+prototype with a title screen, native saves and a native port of the Mobile field engine. New Game runs Chapter 1's own scripts to free play on the 3D world map; battles run up to the first command or action (layers 1-2 of the port) and menus are not implemented yet. Verification is scoped per contract.
 
 **Continuing development? Start with [HANDOFF.md](HANDOFF.md).** Changes: [CHANGELOG.md](CHANGELOG.md).
 
@@ -54,9 +54,9 @@ F10 closes. Details and limits: [field prototype](docs/trainman/FIELD_PROTOTYPE.
 | Party state | Members, jobs, equipment, abilities and New Game from the chapter's own data | New Game M-VERIFIED against the original jar, [PARTY_STATE.md](docs/trainman/PARTY_STATE.md) |
 | Mobile field runtime | Event scheduler, ~45 opcodes, map changes, charas and collision, messages, fades, shake, far backdrops, 3D view, party | HIGH/MEDIUM per [MOBILE_FIELD_RUNTIME.md](docs/trainman/MOBILE_FIELD_RUNTIME.md) |
 | Title, New Game, saves, options | The jar's title, Chapter 1 to the world map, native save slots (v3), name entry, options | Title picture M-VERIFIED; save format and options ENHANCEMENT, [TITLE_AND_SAVES.md](docs/trainman/TITLE_AND_SAVES.md) |
-| Battles (layer 1) | Battle start, setup, entrance and screen; commands and actions next | M-VERIFIED, [BATTLE.md](docs/trainman/BATTLE.md) |
+| Battles (layers 1-2) | Battle start, setup, entrance and screen; battle-script VM, scheduler and ATB; commands and actions next | M-VERIFIED, [BATTLE.md](docs/trainman/BATTLE.md) |
 | Effect engine | Battle effects and the title logo (`btlefc.dat`, `btlanm.dat`) | Title M-VERIFIED, effect frames M-ASSET, [EFFECTS.md](docs/trainman/EFFECTS.md) |
-| Battle | In progress: damage/hit/status routines match the original jar's vectors; battles still show a notice with a debug continue | [BATTLE.md](docs/trainman/BATTLE.md) |
+| Battle | In progress: damage/hit/status routines match the original jar's vectors; battles stop at the first command or action with a debug continue | [BATTLE.md](docs/trainman/BATTLE.md) |
 | Menus, audio in the game | Not started | — |
 
 ## Ground rules

@@ -30,6 +30,7 @@ Battle::Battle(const doja::assets::Chapter& chapter, const mdata::Tables& tables
         fx_ = std::make_unique<mfx::Engine>(*fx, chapter.find("btlanm.dat") ? *chapter.find("btlanm.dat") : doja::Bytes{});
     else fx_ = std::make_unique<mfx::Engine>(doja::Bytes{}, chapter.find("btlanm.dat") ? *chapter.find("btlanm.dat") : doja::Bytes{});
     try { section15_ = chapter.section(15); } catch (const std::exception&) { section15_.clear(); }
+    if (const doja::Bytes* bsc = chapter.find("bsc.dat")) bsc_ = *bsc;      // class_20.field_1072.field_519
     for (int k = 0; k < 13; ++k) { actors[std::size_t(k)].f684 = k; reset_actor(k); }
     for (auto& a : actors) math_.actors.push_back(&a);
 }
@@ -81,8 +82,20 @@ void Battle::begin(int formation, int bg, int palette, int bgm, int flags604, in
             f680 = rows;
         }
     }
+    // method_551: the battle's queues, stacks, flags and vars
+    f541 = 0; f641 = f643 = f644 = 0;
+    f642.fill(nullptr); f645.fill(nullptr);
+    clear_targets(); f636 = 0; f637.fill(nullptr); f638 = 0; f639.fill(nullptr);
+    f670 = -1;
+    for (auto& fr : f673) { fr.v.fill(-1); fr.v[6] = 255; }
+    f674.fill(false); f675.fill(0); f678.fill(false);
+    f647 = -1; f648 = 0; f649.fill(-1);
+    f539.fill(0);
+    f553 = f554 = f564 = f573 = f578 = f580 = f581 = f592 = f594 = f595 = f596 = false;
+    f579 = f614 = f615 = f616 = f617 = f618 = 0;
     f545 = f546 = 0;
     ready_ = -1;
+    stop_ = Stop::none;
     error_.clear();
     unported_.clear();
 }
@@ -459,7 +472,21 @@ void Battle::update(std::uint32_t pressed, std::uint32_t held) {
 void Battle::setup() {                                                    // method_553 case 0
     f598 = 0; f599 = 0;
     for (int k = 0; k < 13; ++k) reset_actor(k);
-    if (!chapter_.find("bem.dat")) { error_ = "bem.dat missing"; return; }
+    const doja::Bytes* bem_file = chapter_.find("bem.dat");                // field_527 = method_934("bem.dat")
+    if (!bem_file) { error_ = "bem.dat missing"; return; }
+    bem_.clear();                                                         // class_20.method_934: s16 count, u8-length strings
+    {
+        const doja::Bytes& b = *bem_file;
+        std::size_t p = 2;
+        const int n = b.size() >= 2 ? s16(b, 0) : 0;
+        for (int k = 0; k < n; ++k) {
+            if (p >= b.size()) throw JavaException("bem_truncated");
+            const std::size_t len = b[p];
+            const std::size_t z = std::min(p + 1 + len, b.size());
+            bem_.push_back(z == p + 1 + len ? doja::assets::cp932_to_utf8(b.data() + p + 1, len) : std::string());   // new String() fails: ""
+            p += 1 + len;
+        }
+    }
     f608 = f609 = f628 = f629 = f630 = f610 = f611 = 0;
     f605 = kSpeed[std::clamp(g_.battle_speed, 0, 5)];
     f606 = kMessage[std::clamp(g_.message_speed, 0, 5)];
@@ -538,7 +565,8 @@ void Battle::setup() {                                                    // met
                 }
             }
     buffer_dirty_ = true;                                                 // method_609 / 701 / 699 into buffer 0
-    if (f681 > 0) unported("script");
+    if (f681 > 0 && script_hook(0, f681))                                // the formation script's init hook, once per actor
+        for (Actor& a : actors) if (a.f683 && script_start(0, &a, 0, f681)) script_run();
     const bool back = (f607 & 4) != 0;
     for (int k = 0; k < 5; ++k) {
         Actor& a = actors[std::size_t(k)];
@@ -595,24 +623,59 @@ void Battle::frame() {                                                    // met
     if (f610 & 4) {
         if (fx_->any_moving()) waiting = true; else f610 &= ~4;
     }
-    if (f610 & 256) f610 &= ~256;                                         // field_578 (top message) not shown yet
-    if (!waiting) {
-        switch (f549) {
-        case 0:                                                           // the pre-emptive / back-attack message
-            f610 |= 256;
-            set_phase(1);
-            break;
-        case 1:
-            for (auto& a : actors) if (a.f683) pose(a);
-            set_phase(2);
-            break;
-        default:
-            // Phase 2 is method_565: the actors' opening scripts (method_782 / 785), then the ATB
-            // clock. Layer 2 ports it; layer 1 stops here, waiting for the shell.
-            if (ready_ < 0) ready_ = 0;
-            break;
+    if (f610 & 8) { if (fx_->running()) waiting = true; else f610 &= ~8; }   // effects (method_630)
+    if (f610 & 16) { if (fx_->flash[0] & 17) waiting = true; else f610 &= ~16; }   // field_534 fade
+    if (f610 & 32) { unported("fade"); f610 &= ~32; }                     // field_536 (layer 3)
+    if (f610 & 256) { if (f578) waiting = true; else f610 &= ~256; }      // the top message
+    if (f610 & 512) { if (f580 && !f581) waiting = true; else f610 &= ~512; }   // the bottom message
+    if (f610 & 1024) f610 &= ~1024;                                       // field_529 (background fade, layer 3)
+    if (!waiting && stop_ == Stop::none) {
+        // The scheduler (method_553 case 1): the newest work runs — an action (layer 3) or the
+        // top script frame — else the phase.
+        int top = -1;
+        bool work = false;
+        for (int k = 0; k < 13; ++k) {
+            const int s = f649[std::size_t(k)];
+            if (s < 0) continue;
+            const Actor& a = actors[std::size_t(s)];
+            const int pri = a.f796[std::size_t(std::max(0, a.f797))][1];
+            if (top < pri) { top = pri; work = true; }
+        }
+        for (int k = 0; k <= f670; ++k) if (top < f673[std::size_t(k)].v[2]) { top = f673[std::size_t(k)].v[2]; work = true; }
+        if (top < f647) f647 = top;
+        if (work) {
+            bool acted = false;
+            if (f648 > 0)
+                for (int k = 0; k < 13 && !acted; ++k) {
+                    const int s = f649[std::size_t(k)];
+                    if (s < 0) continue;
+                    Actor& a = actors[std::size_t(s)];
+                    if (a.f796[std::size_t(std::max(0, a.f797))][1] < f647) continue;
+                    if (!a.f683) { unported("drop action"); continue; }      // method_739 (layer 3)
+                    if (f541 <= 0 || a.f795) { acted = true; stop_ = Stop::action; ready_ = a.f684; }
+                }
+            if (!acted && !script_run() && ((f609 &= -65537) & 131072)) { f609 &= -131073; end_check(); }
+        } else {
+            switch (f549) {
+            case 0:
+                if (f607 & 1) top_message(sys(265), 24);
+                else if (f607 & 2) top_message(sys(266), 24);
+                else if (f607 & 4) top_message(sys(267), 24);
+                f610 |= 256;
+                set_phase(1);
+                break;
+            case 1:
+                for (auto& a : actors) if (a.f683) pose(a);
+                set_phase(2);
+                break;
+            case 2: atb(); break;
+            default:                                                      // victory, defeat, escape (layer 3)
+                stop_ = Stop::end; ready_ = -1;
+                break;
+            }
         }
     }
+    if (f578) top_tick();                                                 // method_594
     // method_562: the floating bob (no floating actors at layer 1) and the overlays' clocks
     for (int k = 0; k < 13; ++k) {
         Actor& a = actors[std::size_t(k)];
@@ -733,6 +796,7 @@ void Battle::draw(Image& screen, const field::PanelFont& font) {           // me
         const Actor& a = actors[std::size_t(k)];
         if (!a.f683) continue;
         const int dy = k * 25, y = 194 + dy + 1;
+        (void)dy;
         std::uint32_t colour = 0xFFFFFFFFu;
         if (a.f721 & 128) colour = 0xFFFF0000u;
         else if (a.f722 & 536870912) colour = rgb(242, 101, 34);
@@ -749,6 +813,16 @@ void Battle::draw(Image& screen, const field::PanelFont& font) {           // me
             p.fill(190, y + 15, w, 3, c0);
             p.fill(190, y + 16, w, 1, c1);
         }
+    }
+    if (f578) {                                                           // method_592's window in buffer 1, at (0, 0)
+        if (top_dirty_) {
+            mui::Painter b(buffer1_, font, jar_, &section15_);
+            b.window(0, 136, 240, 24);
+            b.text(top_text_, 120, 142, 10, 0xFFFFFFFFu);
+            top_dirty_ = false;
+        }
+        for (unsigned y = 0; y < 24; ++y)
+            std::copy_n(buffer1_.pixels.begin() + std::ptrdiff_t((136 + y) * 240), 240, screen.pixels.begin() + std::ptrdiff_t(y * 240));
     }
 }
 }  // namespace trainman::mbattle

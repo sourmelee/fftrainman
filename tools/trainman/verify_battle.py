@@ -27,19 +27,23 @@ SEED = 20261221
 ACTOR_FIELDS = (683, 686, 687, 688, 689, 690, 691, 692, 693, 694, 695, 696, 697, 698, 699, 700, 701, 702, 703, 704,
                 705, 706, 707, 708, 711, 712, 713, 714, 715, 716, 717, 718, 721, 722, 723, 724, 737, 738, 739, 740,
                 741, 742, 743, 744, 745, 768, 769, 800, 813, 814)
+VM_ACTOR_FIELDS = (721, 722, 723, 724, 748, 756, 768, 771, 772, 773, 778, 779, 782, 797)
 STATE_FIELDS = (545, 546, 549, 605, 606, 607, 610, 611, 612, 613, 627, 628, 630, 631)
 TITLE_KEYS = ["select", None, "select", None, None, "select", None, "select", None, None, "select", None, None,
               "select", None, None, "select", None, None, None]
 
 
 def main():
+    global SEED
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--oracle", required=True)
     parser.add_argument("--mobile", required=True)
     parser.add_argument("--probe", required=True, help="trainman_battle_probe")
     parser.add_argument("--output", required=True)
-    parser.add_argument("--frames", type=int, default=40)
+    parser.add_argument("--frames", type=int, default=60)
+    parser.add_argument("--seed", type=int, default=20261221, help="java.util.Random seed at the battle frame")
     args = parser.parse_args()
+    SEED = args.seed
     oracle, mobile, probe, output = (Path(p).resolve() for p in (args.oracle, args.mobile, args.probe, args.output))
     if output == oracle or oracle in output.parents or output == mobile or mobile in output.parents:
         parser.error("output must be outside read-only source directories")
@@ -73,7 +77,7 @@ def main():
     jvm = J.MobileJVM(jar=jar)
     timer = threading.Timer(900, jvm.proc.kill)
     timer.start()
-    frames, actors, state = [], None, None
+    frames, actors, state, clocks, vm_states = [], None, None, [], []
     try:
         jvm.boot(sp, seed=1)
         jvm.step(180)
@@ -103,6 +107,26 @@ def main():
                 draws = jvm.rng()["draws"]
             if phase2 is None and jvm.get(F("class_16.field_549")) == 2:
                 phase2 = f
+            acts = [to_decomp(a, fm17) for a in jvm.get(F("class_16.field_540"), depth=2)]
+            clocks.append({k: (a.get("field_768"), a.get("field_723")) for k, a in enumerate(acts) if a.get("field_683")})
+            vm = {"rng": jvm.rng()["draws"]}
+            for k in (641, 643, 644, 647, 648, 670, 671, 672):
+                vm[k] = jvm.get(F(f"class_16.field_{k}"))
+            vm[649] = list(jvm.get(F("class_16.field_649")))
+            frames673 = jvm.get(F("class_16.field_673"), depth=2)
+            vm[673] = [list(frames673[k]) for k in range(vm[670] + 1)] if vm[670] is not None and vm[670] >= 0 else []
+            vm[674] = [k for k, on in enumerate(jvm.get(F("class_16.field_674"))) if on]
+            vm[675] = {k: v for k, v in enumerate(jvm.get(F("class_16.field_675"))) if v}
+            full = [to_decomp(a, fm17) for a in jvm.get(F("class_16.field_540"), depth=4)]
+            vm["actors"] = {}
+            for k, a in enumerate(full):
+                if not a.get("field_683"):
+                    continue
+                row = {n: a.get(f"field_{n}") for n in VM_ACTOR_FIELDS}
+                f796, f797 = a.get("field_796"), a.get("field_797") or 0
+                row[796] = list(f796[max(0, f797)]) if f796 else None
+                vm["actors"][k] = row
+            vm_states.append(vm)
     finally:
         timer.cancel()
         if jvm.proc.poll() is None:
@@ -128,6 +152,67 @@ def main():
     subprocess.run([str(probe), str(sp), str(output / "state.txt"), str(args.frames), str(output / "native"), str(jar)],
                    check=True, timeout=300)
 
+    native_clocks, native_stop = [], None
+    for line in (output / "native_trace.txt").read_text(encoding="utf-8").splitlines():
+        parts = line.split()
+        f = int(parts[0])
+        row = {}
+        for part in parts[1:]:
+            if part.startswith("stop=") and part != "stop=0" and native_stop is None:
+                native_stop = f
+            if part.startswith("a") and "=" in part and "/" in part:
+                k, rest = part[1:].split("=")
+                value, flags = rest.split("/")[0], rest.split(":")[1]
+                row[int(k)] = (int(value), int(flags))
+        native_clocks.append(row)
+    clock_compared = clock_mismatch = 0
+    first_clock_mismatch = None
+    for f in range(min(len(clocks), len(native_clocks), (native_stop or args.frames) + 1)):
+        for k, v in clocks[f].items():
+            clock_compared += 1
+            if native_clocks[f].get(k) != tuple(v):
+                clock_mismatch += 1
+                if first_clock_mismatch is None:
+                    first_clock_mismatch = {"frame": f, "actor": k, "jar": v, "native": native_clocks[f].get(k)}
+    vm_report = None
+    vm_path = output / "native_vm.txt"
+    if vm_path.exists() and native_stop is not None and native_stop < len(vm_states):
+        nv = {"actors": {}, 673: [], 674: [], 675: {}, "frame": native_stop}
+        for line in vm_path.read_text(encoding="utf-8").splitlines():
+            head, *rest = line.split()
+            if head == "frame":
+                nv["frame"] = int(rest[0])
+            elif head == "rng":
+                nv["rng"] = int(rest[0])
+            elif head == "c":
+                for part in rest:
+                    k, v = part.split("=")
+                    nv[int(k)] = int(v)
+            elif head == "649":
+                nv[649] = [int(x) for x in rest]
+            elif head.startswith("673."):
+                nv[673].append([int(x) for x in rest])
+            elif head == "674":
+                nv[674] = [int(x) for x in rest]
+            elif head == "675":
+                nv[675] = {int(p.split("=")[0]): int(p.split("=")[1]) for p in rest}
+            elif head.startswith("a"):
+                row = {}
+                for part in rest:
+                    k, v = part.split("=")
+                    row[int(k)] = [int(x) for x in v.split(",")] if k == "796" else int(v)
+                nv["actors"][int(head[1:])] = row
+        jv = vm_states[nv["frame"]]
+        diffs = []
+        for key in ("rng", 641, 643, 644, 647, 648, 670, 671, 672, 649, 673, 674, 675):
+            if jv.get(key) != nv.get(key):
+                diffs.append({"field": str(key), "jar": jv.get(key), "native": nv.get(key)})
+        for k, row in jv["actors"].items():
+            for n, v in row.items():
+                if nv["actors"].get(k, {}).get(n) != v:
+                    diffs.append({"actor": k, "field": n, "jar": v, "native": nv["actors"].get(k, {}).get(n)})
+        vm_report = {"frame": nv["frame"], "stop_frame": native_stop, "fields_compared": 13 + sum(len(r) for r in jv["actors"].values()),
+                     "mismatches": diffs[:12], "mismatch_count": len(diffs)}
     native = {}
     for line in (output / "native_actors.txt").read_text(encoding="utf-8").splitlines():
         parts = line.split()
@@ -161,19 +246,28 @@ def main():
         if call[1] == "drawString":
             text, x, y = call[2], call[3], call[4]
             boxes.append((x - 2, y - 13, x + 12 * len(text) + 4, y + 4))
+    # The top message (method_592) is drawn into buffer 1's window at (0, 136) and copied to (0, 0).
+    top_strings = []
+    for f, calls in enumerate(frames):
+        for call in calls:
+            if call[1] == "drawString" and 136 <= call[4] <= 160:
+                text, x, y = call[2], call[3], call[4] - 136
+                boxes.append((x - 2, y - 13, x + 12 * len(text) + 4, y + 4))
+                top_strings.append({"frame": f, "text": text, "x": x, "y": call[4]})
+    native_top = (output / "native_top.txt").read_text(encoding="utf-8").splitlines() if (output / "native_top.txt").exists() else []
     area_bad = hud_bad = 0
     hud_frames = 0
     for f in range(1, args.frames):
         a = np.asarray(Image.open(output / f"native_{f:02d}.ppm").convert("RGB")).astype(int)
         b = np.asarray(Image.open(output / f"jar_{f:02d}.png").convert("RGB")).astype(int)
         d = np.abs(a - b).sum(2) > 0
-        area_bad += int(d[:184].sum())
-        if phase2 is None or f < phase2:
+        if f < (native_stop if native_stop is not None else args.frames + 1):   # the stop frame shows the command cursor (layer 3)
             hud_frames += 1
-            for x0, y0, x1, y1 in boxes:
+            for x0, y0, x1, y1 in boxes:                 # the oracle draws text with a desktop AWT font
                 d[max(y0, 0):y1, max(x0, 0):x1] = False
+            area_bad += int(d[:184].sum())
             hud_bad += int(d[184:].sum())
-    report = {"contract": "trainman/mobile-battle-layer1-v1", "oracle_revision": PIN, "inputs": before,
+    report = {"contract": "trainman/mobile-battle-layer2-v1", "oracle_revision": PIN, "inputs": before,
               "native_probe_sha256": hashlib.sha256(probe.read_bytes()).hexdigest(),
               "battle": {"formation": c[600], "background": c[601], "palette": c[602], "bgm": c[603],
                          "world_map_frames_walked": walked, "seed": SEED},
@@ -181,15 +275,22 @@ def main():
                         "state_fields": len(STATE_FIELDS), "state_mismatches": state_mismatch,
                         "rng_draws_jar": draws, "rng_draws_native": native["c"].get("rng"), "rng_agrees": rng_ok},
               "frames": {"compared": args.frames - 1, "battle_area_pixels_differing": area_bad,
-                         "jar_phase2_from_frame": phase2, "hud_frames_compared": hud_frames,
-                         "hud_pixels_differing_outside_text": hud_bad},
+                         "jar_phase2_from_frame": phase2, "native_stop_frame": native_stop, "hud_frames_compared": hud_frames,
+                         "hud_pixels_differing_outside_text": hud_bad,
+                         "battle_area_note": "compared up to the native stop, outside text boxes"},
+              "top_message": {"jar_draws": top_strings[:1] + ([{"count": len(top_strings)}] if top_strings else []),
+                              "native_text": sorted(set(native_top)),
+                              "same_text": sorted({t["text"] for t in top_strings}) == sorted(set(native_top))},
+              "atb": {"actor_frames_compared": clock_compared, "mismatches": clock_mismatch, "first_mismatch": first_clock_mismatch},
+              "vm_at_stop": vm_report,
               "inputs_unchanged": before == hashes(),
               "harness": ("FFOracle JVM oracle: desktop JVM with stub DoJa graphics (integer alpha blending), "
                           "virtual clock, seeded instrumented java.util.Random reseeded at the battle frame; the "
                           "battle is a random world-map battle of the dump's own save, not battle 150.")}
     (output / "report.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({k: v for k, v in report.items() if k != "inputs"}, indent=2))
-    if mismatches or state_mismatch or not rng_ok or area_bad or hud_bad or not report["inputs_unchanged"]:
+    if (mismatches or state_mismatch or not rng_ok or area_bad or hud_bad or clock_mismatch or not report["top_message"]["same_text"]
+            or (vm_report is not None and vm_report["mismatch_count"]) or not report["inputs_unchanged"]):
         raise SystemExit(1)
 
 

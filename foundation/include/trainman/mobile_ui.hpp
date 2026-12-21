@@ -8,12 +8,17 @@
 #include "trainman/native_scene.hpp"
 #include <map>
 #include <string>
+#include <vector>
 
 namespace trainman::mui {
 using doja::assets::Image;
 
 // The jar's own pictures (j.field a / class_20.field_1033[0] and [1]); null when no jar is given.
-struct JarImages { const Image* icon_all = nullptr; const Image* btl_system = nullptr; };
+struct JarImages {
+    const Image* icon_all = nullptr;
+    const Image* btl_system = nullptr;
+    const std::vector<std::string>* sysmes = nullptr;   // sysmes.dat (class_20.method_950)
+};
 
 class Painter {
 public:

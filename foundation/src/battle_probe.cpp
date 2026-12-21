@@ -84,20 +84,55 @@ int main(int argc, char** argv) {
         }
         doja::MobileRandom rng(seed);
         std::optional<doja::assets::Image> icon_all, btl_system;
+        std::vector<std::string> sysmes;
         if (argc > 5)
             for (const auto& m : doja::read_zip(doja::read_local_file(std::filesystem::u8path(argv[5]), 8 << 20))) {
                 if (!m.valid) continue;
                 if (m.name == "icon_all.bmp") if (auto ix = doja::assets::decode_indexed(m.data.data(), m.data.size())) icon_all = doja::assets::render_indexed(*ix);
+                if (m.name == "sysmes.dat") sysmes = doja::assets::system_messages(m.data);
                 if (m.name == "btl_system.bmp") if (auto ix = doja::assets::decode_indexed(m.data.data(), m.data.size())) btl_system = doja::assets::render_indexed(*ix);
             }
         const field::PanelFont font(doja::read_local_file(argc > 6 ? std::filesystem::u8path(argv[6]) : std::filesystem::path(TRAINMAN_SOURCE_FONT), 8 << 20));
-        mbattle::Battle battle(ch, tables, g, rng, {icon_all ? &*icon_all : nullptr, btl_system ? &*btl_system : nullptr});
+        mbattle::Battle battle(ch, tables, g, rng, {icon_all ? &*icon_all : nullptr, btl_system ? &*btl_system : nullptr, &sysmes});
         battle.begin(start[0], start[1], start[2], start[3], start[4], start[5]);
         doja::assets::Image screen(240, 320, 0xFF000000u);
         const int frames = std::stoi(argv[3]);
+        std::ofstream trace(std::string(argv[4]) + "_trace.txt");
+        std::ofstream top(std::string(argv[4]) + "_top.txt");
+        bool stop_dumped = false;
         for (int f = 0; f < frames; ++f) {
             battle.update(0, 0);
             battle.draw(screen, font);
+            trace << f << " phase=" << battle.phase() << " stop=" << int(battle.stop()) << " ready=" << battle.ready_member()
+                  << " rng=" << rng.draws() << " f670=" << battle.f670 << " f647=" << battle.f647;
+            for (int k = 0; k < 13; ++k)
+                if (battle.actors[std::size_t(k)].f683)
+                    trace << " a" << k << "=" << battle.actors[std::size_t(k)].f768 << '/' << battle.actors[std::size_t(k)].f769 << ':' << battle.actors[std::size_t(k)].f723;
+            for (const auto& u : battle.unported()) trace << " [" << u << ']';
+            if (!battle.top_message().empty()) top << battle.top_message() << '\n';
+            if (battle.stop() != mbattle::Battle::Stop::none && !stop_dumped) {   // the VM at the stop (layer 2)
+                stop_dumped = true;
+                std::ofstream v(std::string(argv[4]) + "_vm.txt");
+                // A command stop happens inside the frame's ATB work; an action stop happens before the frame
+                // does anything (the jar would start method_739 there), so its state is the previous frame's.
+                v << "frame " << (battle.stop() == mbattle::Battle::Stop::action ? f - 1 : f) << "\nrng " << rng.draws() << "\nc 641=" << battle.f641 << " 643=" << battle.f643 << " 644=" << battle.f644
+                  << " 647=" << battle.f647 << " 648=" << battle.f648 << " 670=" << battle.f670 << " 671=" << battle.f671 << " 672=" << battle.f672 << '\n';
+                v << "649"; for (int x : battle.f649) v << ' ' << x; v << '\n';
+                for (int k = 0; k <= battle.f670; ++k) { v << "673." << k; for (int x : battle.f673[std::size_t(k)].v) v << ' ' << x; v << '\n'; }
+                v << "674"; for (int k = 0; k < 128; ++k) if (battle.f674[std::size_t(k)]) v << ' ' << k; v << '\n';
+                v << "675"; for (int k = 0; k < 128; ++k) if (battle.f675[std::size_t(k)]) v << ' ' << k << '=' << battle.f675[std::size_t(k)]; v << '\n';
+                for (int k = 0; k < 13; ++k) {
+                    auto& a = battle.actors[std::size_t(k)];
+                    if (!a.f683) continue;
+                    v << "a" << k;
+                    for (int n : {721, 722, 723, 724, 748, 756, 768, 771, 772, 773, 778, 779, 782, 797})
+                        if (int* p = mbattle::actor_int(a, n)) v << ' ' << n << '=' << *p;
+                    const auto& row = a.f796[std::size_t(std::max(0, a.f797))];
+                    v << " 796="; for (std::size_t i = 0; i < row.size(); ++i) v << (i ? "," : "") << row[i];
+                    v << '\n';
+                }
+            }
+            trace << '\n';
             char name[32]; std::snprintf(name, sizeof name, "_%02d.ppm", f);
             write_ppm(screen, std::string(argv[4]) + name);
             if (f == 0) {

@@ -1,7 +1,7 @@
 # Battle port (class_16)
 
-Audit snapshot: 2026-12-21, FFTrainman 0.0.15. Status: **in progress** (full port chosen).
-Battles in the game still stop at the notice with the labelled debug continue.
+Audit snapshot: 2026-12-22, FFTrainman 0.0.16. Status: **in progress** (full port chosen).
+Battles in the game run up to the first command or action, then offer the labelled debug continue.
 
 Authority: the original jar. The research decompile (`class_16`, 14,335 lines; `class_17` actors)
 is an older build, so every routine FFOracle has verified against the jar is ported from FFOracle's
@@ -16,8 +16,8 @@ FFOracle's JVM oracle (as `verify_party.py` does for New Game).
 | Record tables, party state, progression | done (0.0.10) | New Game M-VERIFIED, [PARTY_STATE.md](PARTY_STATE.md) |
 | Actor (`class_17`) and resolution routines | done (0.0.11) | **jar vectors**: 90/90 |
 | **Layer 1** (0.0.15): start (`class_10.method_281`, `method_810` form.bin), setup (`method_553` case 0: party and monster actors, pictures, background, pre-emptive / back-attack rolls, opening ATB), the entrance (phases 0 and 1, walk-in), the screen (`method_554` / `555`, `method_699` / `701`) | done | **M-VERIFIED** with the JVM oracle ([record](contracts/trainman-mobile-battle-layer1-v1.json)): 200 actor + 14 state fields, RNG draws, 39 frames' battle area pixel-exact |
-| **Layer 2**: battle-script VM (`method_782` / `785`, bsc.dat) and the ATB clock of phase 2 (`method_565`) | next | FFOracle `ffd/mobile/bsc.py` |
-| Turn loop, commands (`method_582`, `method_763`..`778`), victory / defeat / escape, rewards | planned | — |
+| **Layer 2** (0.0.16): battle-script VM (`method_782` / `785`, bsc.dat, bem.dat), the scheduler (`method_553` case 1, `method_642`), the top message (`method_592` / `594`, phase 0), the ATB of phase 2 (`method_565`), status ticks, the end check (`method_560` / `561`) | done | **M-VERIFIED** with the JVM oracle ([record](contracts/trainman-mobile-battle-layer2-v1.json)): two battles, 168 + 188 actor-frames of ATB, 73 VM fields at each stop, frames outside text pixel-exact; synthetic VM contracts |
+| **Layer 3**: commands (`method_582`, `method_677` queue), action execution (`method_739`, `method_763`..`778`), the bottom message (`method_595`..`597`), victory / defeat / escape, rewards | next | — |
 | Effects (`class_12`), sprite objects (`class_4`), animation clocks (`class_18`) | ported in 0.0.14 ([EFFECTS.md](EFFECTS.md)); swing-layer weapon pictures pending | FFOracle `effects.py`, `anim.py` |
 | Field hand-off (load mode 3) | done (0.0.13), with a debug win until the result layer exists | contract `mobile_field_tests` |
 
@@ -44,6 +44,42 @@ rebuilds the battle from the dump. Every compared actor field and state field, t
 (6), the battle area of 39 frames (walk-in and animation timing included) and the HUD outside the
 strings (the font differs) match; the HUD is compared until the jar's ATB clock starts (frame 9).
 Harness: the oracle's stub DoJa graphics and virtual clock.
+
+## Layer 2 (0.0.16) — `mobile_battle_vm.cpp`
+
+The VM keeps class_16's script state under its field numbers: 32 frames `field_673` (bank, mode,
+priority, owner, selected, pc, op, attacker, target, preset mode, preset target), the stack top
+`field_670`, flags `field_674`, vars `field_675`, messages `field_527` (bem.dat: s16 count, u8-length
+CP932 strings — not sysmes.dat's u16 lengths). Records: `section = s32(bank * 4)`, record =
+`s32(section + id * 4) + section`; hooks 0..3 are s16 words at record + 2 mode, relative to the
+word; modes 4 and 100 enter the body at record + 8 (mode 4 takes hook 2 when confused).
+
+Ops ported: 1-17, 21, 28-30, 55, 71, 72, 81-83, 100, 101, 103, 111-114, 230, 240-242, 247, 253-255.
+Ops that need layer 3 or the field are skipped with their operands and named
+(`Battle::unported()`): 15 (story message), 22-27, 50-54, 56, 60, 61, 80, 102, 104 and 110 (these
+end the frame), 105, 210, 220/221, 245/246, 250-252. Any other op ends the script frame, as in the
+jar. Jar checks that differ from the research decompile: CALC divides and remainders by zero give 0
+(the jar guards them); SELECT (op 11) searches by its kind operand; `method_788` bank 2 keeps the key.
+
+The scheduler: when no wait of `method_642` holds (frame timer, moving objects, effects, the field
+fade, top / bottom messages), the newest work runs — a queued action (`field_649`, priority
+`field_796[field_797][1]`) or the top script frame (`field_673[k][2]`), whichever priority is
+highest, lowering `field_647` to it — and only with no work the phase runs. Phase 0 shows the
+pre-emptive / back-attack / surround message (sysmes 265 / 266 / 267) for 24 frames; phase 2 is the
+ATB: init hooks once per actor, the formation's monitor (mode 100), field magic (`method_816`),
+death and counter hooks, the end check, status ticks, the ready-queue pop (monsters run their mode 4
+script, or act automatically when confused / berserk), then each clock adds `stat(5, 5)`.
+
+Where layer 2 ends (`Battle::stop()`): `command` when a party member's gauge fills (`method_677`
+queues it, `field_723` bit 19); `action` when a queued action outranks everything (the jar starts
+`method_739` on that frame); `end` in phases 3-6. Verification (`verify_battle.py --seed`): seed
+20261221 stops on ソール's command (frame 46), seed 18 is a pre-emptive battle where the monster's
+own bsc.dat script (TARGET, ACTION_RANDOM) queues its attack (stop frame 41). The ATB of every
+actor on every frame, the top message (string and position), the battle area and HUD outside
+text, and 73 VM fields at the stop (stack, frames, queues, flags, vars, the actors' chosen actions,
+RNG count) match. An action stop is compared on the frame before, since on the stop frame the jar
+has already pushed `field_671` (`field_647` 2, `field_797` 1). Battle 150's opening script now
+runs natively with nothing skipped.
 
 ## Resolution routines (0.0.11) — `mobile_battle_math.hpp`
 

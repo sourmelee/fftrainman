@@ -49,9 +49,38 @@ Bytes btlanm() {
     for (int k = 0; k < 7; ++k) out.insert(out.end(), bank.begin(), bank.end());
     return out;
 }
-doja::assets::Chapter chapter() {
+// bsc.dat: bank 0 = records 0..3. Record 0 (the monster's own script) has no hooks and an empty body;
+// record 3 (formation 1's script) has an init hook (hook 0) with a VM programme.
+Bytes bsc_dat() {
+    Bytes body;
+    auto op = [&](std::initializer_list<int> bytes) { for (int v : bytes) body.push_back(std::uint8_t(v)); };
+    auto s32 = [&](int v) { be32(body, std::uint32_t(v)); };
+    op({7, 2, 0, 5, 0});                                   // FLAG battle 5 = on
+    op({8, 3}); s32(4); op({0, 0}); s32(7);                // CALC var4 = 7
+    op({8, 3}); s32(4); op({3, 0}); s32(6);                // CALC var4 *= 6
+    op({8, 3}); s32(5); op({0, 0}); s32(9);                // CALC var5 = 9
+    op({8, 3}); s32(5); op({4, 0}); s32(0);                // CALC var5 /= 0 (the jar: 0)
+    op({9, 1, 3}); s32(4); op({0, 0}); s32(42); be16(body, 7);   // IF var4 == 42 (taken)
+    op({7, 2, 0, 6, 0});                                   //   FLAG battle 6 = on
+    op({9, 1, 3}); s32(4); op({1, 0}); s32(42); be16(body, 7);   // IF var4 != 42 (not taken: jump)
+    op({7, 2, 0, 7, 0});                                   //   FLAG battle 7 = on (skipped)
+    op({101, 2, 1, 0, 0, 0, 3, 0, 0, 1});                  // ACTION_RANDOM: (1, command 0), (3, command 1)
+    op({0});
+    Bytes out;
+    const int section = 12, records = 4 * 4, empty = section + records, scripted = empty + 9;
+    be32(out, section); be32(out, section); be32(out, 0);
+    be32(out, empty - section); be32(out, empty - section); be32(out, empty - section); be32(out, scripted - section);
+    for (int k = 0; k < 4; ++k) be16(out, -1);             // record 0: no hooks
+    out.push_back(0);                                      //   body: end
+    be16(out, 8); be16(out, -1); be16(out, -1); be16(out, -1);   // record 3: hook 0 -> record + 8
+    out.insert(out.end(), body.begin(), body.end());
+    out[8] = std::uint8_t(out.size() >> 24); out[9] = std::uint8_t(out.size() >> 16); out[10] = std::uint8_t(out.size() >> 8); out[11] = std::uint8_t(out.size());
+    return out;
+}
+doja::assets::Chapter chapter(bool with_bsc = false) {
     doja::Scratchpad sp;
     const Bytes form = form_bin(), anm = btlanm(), bem{0, 0, 0, 0};
+    if (with_bsc) { const Bytes b = bsc_dat(); sp.resources.push_back({"bsc.dat", b.size(), b, true, {}}); }
     sp.resources.push_back({"form.bin", form.size(), form, true, {}});
     sp.resources.push_back({"btlanm.dat", anm.size(), anm, true, {}});
     sp.resources.push_back({"bem.dat", bem.size(), bem, true, {}});
@@ -100,7 +129,8 @@ int main() {
         need(b.state() == 0 && b.phase() == 1 && b.f611 == 5 && (b.f610 & 6) == 6, "setup ends in phase 1 with the 5-frame and movement waits");
         int frames = 0;
         while (!b.waiting_for_command() && frames < 40) { b.update(0, 0); ++frames; }
-        need(b.waiting_for_command() && b.phase() == 2 && frames == 7, "phase 1 runs after the waits, then phase 2 (layer 1 stops there)");
+        need(b.stop() == mbattle::Battle::Stop::end && b.phase() == 4 && frames == 8 && rng.draws() == ref.draws(),
+             "with no party, the first ATB frame's end check (method_561) is a defeat; no ATB draws");
     }
     // Opening scripts and fixed-party slots.
     {
@@ -110,8 +140,8 @@ int main() {
         mbattle::Battle b(ch, t, g, rng, {});
         b.begin(1, 0, 0, 0, 0, 0);
         b.update(0, 0);
-        need(b.f681 == 3 && b.error().empty() && b.unported().size() == 1 && b.unported()[0] == "script",
-             "an opening battle script is reported as unported, not an error");
+        need(b.f681 == 3 && b.error().empty() && b.unported().empty() && b.f670 == -1,
+             "with no bsc.dat the opening script has no hook to run (method_781 reads nothing)");
         mbattle::Battle c(ch, t, g, rng, {});
         bool thrown = false;
         try { c.begin(2, 0, 0, 0, 0, 0); } catch (const mbattle::JavaException&) { thrown = true; }
@@ -121,6 +151,36 @@ int main() {
         need((d.f607 & 1) != 0, "a pre-emptive start sets field_607 bit 0");
         d.update(0, 0);
         need(d.phase() == 0, "a pre-emptive battle starts in phase 0 (the message)");
+    }
+    // The battle-script VM (method_782 / method_785): the formation's opening script.
+    {
+        const auto chb = chapter(true);
+        mdata::Tables tb = tables();
+        tb.commands.resize(2);
+        tb.commands[0].f512 = 1;
+        tb.commands[1].f512 = 3;
+        mparty::GameState g;
+        for (auto& row : g.slots) row.fill(-1);
+        doja::MobileRandom rng(5), ref(5);
+        mbattle::Battle b(chb, tb, g, rng, {});
+        b.begin(1, 0, 0, 0, 0, 0);
+        b.update(0, 0);
+        mbattle::Math refm(&tb, &ref);
+        refm.rand(3);                                      // the monster's speed spread
+        if (refm.rand(256) >= 238) refm.rand(256);         // the pre-emptive rolls
+        const int pick = refm.rand(4) <= 1 ? 0 : 1;        // ACTION_RANDOM: r = rand(sum); first entry with (r -= w) <= 0
+        const int k = refm.rand(8);                        // then the opening ATB
+        need(b.error().empty(), "the opening script runs without errors");
+        need(b.f674[5] && b.f674[6] && !b.f674[7], "FLAG sets; IF taken falls through; IF not taken jumps over its body");
+        need(b.f675[4] == 42 && b.f675[5] == 0, "CALC: = and *, and a divide by zero gives 0 like the jar's guard");
+        need(b.f670 == 0, "ACTION yields: the script frame stays on the stack");
+        const auto& m = b.actors[5];
+        need(m.f772 == pick && m.f778 == 0 && b.f671 == (pick ? 3 : 1), "ACTION_RANDOM's weighted pick sets the monster's command (method_799)");
+        need(rng.draws() == ref.draws() && m.f768 == k * m.f769 / 24, "the script's draw comes between the setup rolls and the opening ATB");
+        int frames = 0;
+        while (!b.waiting_for_command() && frames < 40) { b.update(0, 0); ++frames; }
+        need(b.stop() == mbattle::Battle::Stop::action && b.ready_member() == 5 && b.phase() == 1,
+             "the queued action outranks the phase: the scheduler stops at it before phase 1 ends");
     }
     // The painter: window geometry and colours, anchors, layout records.
     {

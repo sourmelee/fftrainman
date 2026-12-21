@@ -7,6 +7,25 @@ canonical version is `VERSION` (mirrored in `CMakeLists.txt` and
 
 ## [Unreleased]
 
+## [0.0.16] - 2026-12-22
+
+### Added
+- Battle runtime, layer 2 (`mobile_battle_vm.cpp`): the battle-script VM over `bsc.dat` /
+  `bem.dat` (`class_16.method_782` / `785`; flags, vars, targets, the action queue), the battle
+  scheduler and its waits, the pre-emptive / back-attack message of phase 0, and the ATB clock of
+  phase 2 with status ticks, script hooks and the end check. Verified against the original jar on
+  two battles (`verify_battle.py --seed`, contract `trainman/mobile-battle-layer2-v1`): ATB values
+  every frame, the VM state at the stop, the top message and the screen match.
+- VM contracts in `trainman_mobile_battle_tests` (FLAG, CALC, IF, ACTION_RANDOM, the scheduler).
+- `trainman_battle_probe` writes a per-frame trace, the top message and the VM state at the stop.
+
+### Changed
+- Battles now run until the first party command, the first action or the end, and the screen names
+  which of these the port stops at (formation scripts such as battle 150's opening now run).
+
+### Fixed
+- bem.dat is read with its own one-byte string lengths.
+
 ## [0.0.15] - 2026-12-21
 
 ### Added

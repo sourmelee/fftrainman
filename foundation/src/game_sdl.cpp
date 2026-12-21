@@ -516,7 +516,7 @@ void App::tick() {
         else if (ui->kind == 2) {
             cursor_ = 0; mode_ = Mode::battle;
             battle_ = std::make_unique<mbattle::Battle>(*chapter_, world_->tables(), world_->party, world_->rng(),
-                mui::JarImages{icons_ ? &*icons_ : nullptr, btl_system_ ? &*btl_system_ : nullptr});
+                mui::JarImages{icons_ ? &*icons_ : nullptr, btl_system_ ? &*btl_system_ : nullptr, &system_});
             battle_->begin(mbattle::Start{ui->args, world_->battle_fixed_party()});
         }
     }
@@ -626,15 +626,16 @@ void App::draw_battle() {
     checked(SDL_UpdateTexture(frame_.get(), nullptr, screen_.pixels.data(), 240 * 4));
     checked(SDL_RenderCopy(r_, frame_.get(), nullptr, nullptr));
     if (!battle_->waiting_for_command()) return;
-    // Layer 1 of the battle port ends where the commands begin (docs/trainman/BATTLE.md).
-    std::string why = tr("コマンドと行動はまだ移植中です。", "Commands and actions are not ported yet.");
-    for (const auto& code : battle_->unported()) {
-        static const std::map<std::string, std::pair<const char*, const char*>> labels{
-            {"script", {"戦闘スクリプト", "battle script"}}, {"guest", {"ゲスト参加", "guest member"}},
-            {"status", {"ステータス", "status"}}, {"timer", {"タイマー", "timer"}}, {"mimic", {"ものまね", "mimic"}}};
-        const auto it = labels.find(code);
-        why += (code == battle_->unported().front() ? std::string(tr("\n未対応: ", "\nSkipped: ")) : std::string(", ")) +
-               (it == labels.end() ? code : std::string(tr(it->second.first, it->second.second)));
+    // Layer 2 of the battle port ends at the first command or the first action (docs/trainman/BATTLE.md).
+    std::string why = battle_->stop() == mbattle::Battle::Stop::command
+        ? tr("コマンド入力はまだ移植中です。", "Command input is not ported yet.")
+        : battle_->stop() == mbattle::Battle::Stop::action ? tr("行動の実行はまだ移植中です。", "Executing actions is not ported yet.")
+        : battle_->phase() == 3 ? tr("勝利の処理はまだ移植中です。", "Victory is not ported yet.")
+        : tr("戦闘の終わりはまだ移植中です。", "The battle's ending is not ported yet.");
+    std::size_t shown = 0;
+    for (const auto& code : battle_->unported()) {                        // debug codes, as the port names them
+        if (shown == 3) { why += ", …"; break; }
+        why += (shown++ == 0 ? std::string(tr("\n未対応: ", "\nSkipped: ")) : std::string(", ")) + code;
     }
     const unsigned h = battle_->unported().empty() ? 24 : 38;
     draw_panel(why, h, 0, 316 - 56 - int(h), true);
