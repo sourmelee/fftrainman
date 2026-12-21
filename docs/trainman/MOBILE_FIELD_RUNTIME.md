@@ -1,6 +1,6 @@
 # Mobile field runtime (native port of `class_10`)
 
-Audit snapshot: 2026-12-21, FFTrainman 0.0.8. Code: `foundation/include/trainman/mobile_field.hpp`,
+Audit snapshot: 2026-12-21, FFTrainman 0.0.10. Code: `foundation/include/trainman/mobile_field.hpp`,
 `foundation/src/mobile_field.cpp` (state, scheduler, opcodes, charas), `foundation/src/mobile_field_draw.cpp`
 (software renderer, 2D and 3D), `foundation/src/mobile_field_probe.cpp` (headless run),
 `foundation/tests/mobile_field_tests.cpp` (synthetic contracts).
@@ -54,9 +54,11 @@ Then variable 0[const 39] = the mode, the fade is cleared, the view is 2D. The m
 charas for NPC records with byte 7 = 0 (position 2/3 + 54/55, layer 46, direction 51, §19
 record 40, animations 41/42, sheet s16 43 + palette 45, kind 48, speed classes 49/56, move type
 50, flags 52 | byte 6, walk class 53, motion set 57), hidden until their conditions pass
-(`method_447`). The player is slot 0, id const[11]; its picture is the party leader's sheet
-(`method_293`) — **none while the party is empty**, so the opening's player is invisible until
-op 0x18 adds members (as in the Java).
+(`method_447`). The player is slot 0, id const[11]; its picture is the party leader's sheet,
+loaded at every map load (`method_190`, `method_293`). **Correction (0.0.10):** New Game already
+has §0 `v951` in slot 0 (jar-verified, [PARTY_STATE.md](PARTY_STATE.md)); 0.0.8 wrongly started with
+an empty party. The intro hides the player through its own script. The map-load frame itself
+draws the player once before the first event update (LOW: the jar's load frame is not compared).
 
 ## Update order (`method_180`, HIGH)
 
@@ -80,8 +82,8 @@ Verified against retail data: map 1's x ≤ 64 at row 84 are wall chips (pass 0,
 
 ## Opcodes
 
-Implemented: 0x00 message, 0x01 text box, 0x03, 0x04, 0x07 gil, 0x12 member condition, 0x13
-(blocks if anyone needs healing: stats not modelled), 0x18 party add/remove, 0x1b camera, 0x1f
+Implemented: 0x00 message, 0x01 text box, 0x03, 0x04, 0x07 gil (per inventory side), 0x10 /
+0x11 member HP / MP, 0x12 member condition (with repair), 0x13 full heal, 0x18 party add/remove, 0x1b camera, 0x1f
 walk class, 0x20 teleport, 0x21 visibility, 0x22/0x23 offsets, 0x24, 0x2a fade, 0x2b flash, 0x2c
 shake, 0x2e auto-scroll, 0x32 wait, 0x34 BGM fade (the wait is kept, no audio), 0x3d, 0x3f,
 0x41 map change, 0x42 view, 0x43 tilt, 0x50 battle (hand-off), 0x57, 0x5a sprite change (kinds
@@ -96,6 +98,9 @@ block), 6 (event queries — the decompile merges locals here, MEDIUM), 8 (`meth
 updates, LOW), 14 (cell queries), 15, 16, 17 (`method_402`), 18 (encounter areas). Others block.
 
 ## Hand-offs to the shell
+
+Member stats, gil and inventories live in `mparty::GameState` (`Field::party`), shared with saves
+and the coming battle port.
 
 `Field::ui_request()` freezes the field: kind 1 name input (`class_5.method_127`; finishing
 stores the name and queues (32, 0) — mode 200704), kind 2 battle (the seven `method_281`
@@ -138,6 +143,6 @@ drawn screen-aligned at the projected scale (MEDIUM).
 
 Battles; menus (field menu, shops, choices 0x3b/0x3c, item select); the jar font and window
 bitmap; audio; palette effects; animated chips; the battle-return map reload; shadows on
-billboards; member stats (HP/MP, jobs, items); encounter rolls beyond what scripts do (common
+billboards; encounter rolls beyond what scripts do (common
 event 262 runs, its `StartBattle` reaches the hand-off). No differential run against FFOracle's
 `world_map.py` / `field_screen.py` vectors yet — the next verification step.

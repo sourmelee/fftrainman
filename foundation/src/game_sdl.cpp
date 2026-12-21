@@ -122,7 +122,6 @@ public:
         saves_ = cfg_.saves.empty() ? base_path() / "saves" : cfg_.saves;
         options_ = save::read_options(saves_);
         names_ = doja::assets::field_names(*chapter_);
-        members_ = doja::assets::chara_set_members(chapter_->require("chara_set.dat"));
         if (!cfg_.jar.empty())
             for (const auto& m : doja::read_zip(doja::read_local_file(cfg_.jar, 8 << 20)))
                 if (m.name == "sysmes.dat" && m.valid) system_ = doja::assets::system_messages(m.data);
@@ -136,7 +135,6 @@ private:
     std::filesystem::path saves_;
     save::Options options_;
     std::vector<std::pair<std::string, std::string>> names_;
-    std::vector<doja::assets::Member> members_;
     std::vector<std::string> system_;
 
     SDL_Window* window_ = nullptr;
@@ -296,8 +294,7 @@ std::unique_ptr<mfield::Field> App::make_world() {
         else if (bank == 1 && id >= 0 && std::size_t(id) < system_.size()) t.text = system_[std::size_t(id)];
         return t;
     }, std::uint64_t(std::time(nullptr)));
-    for (std::size_t k = 0; k < members_.size() && k < 20; ++k)
-        w->party.members[k] = {members_[k].sheet, members_[k].palette, members_[k].record, 0, 0, 0, members_[k].name, 0};
+    w->new_game();                      // class_20 method_860 + method_932 (party state of a new game)
     return w;
 }
 void App::new_game() {
@@ -316,7 +313,7 @@ void App::new_game() {
 void App::start_prototype() {
     try {
         world_ = make_world();
-        world_->party.slots[0][0] = prototype_member;
+        world_->party.slots[std::size_t(world_->party.side)][0] = prototype_member;
         world_->request_map(cfg_.map, -1, 0, 0, 0);
         play_ticks_ = 0;
         mode_ = Mode::play;
@@ -334,14 +331,7 @@ void App::load_slot(int slot) {
     try {
         world_ = make_world();
         world_->state = game->events;
-        world_->gil = game->gil;
-        world_->party.side = game->side;
-        world_->party.slots = game->slots;
-        for (std::size_t k = 0; k < 20; ++k) {
-            world_->party.members[k].condition = game->members[k].condition;
-            world_->party.members[k].row = game->members[k].row;
-            world_->party.members[k].name = game->members[k].name;
-        }
+        world_->party = game->party;
         world_->dungeon() = game->dungeon;
         world_->request_map(game->map, game->layer, game->x, game->y, game->facing, 2);   // the continue load (method_189 mode 2)
         play_ticks_ = game->ticks;
@@ -358,11 +348,7 @@ void App::write_slot(int slot) {
     game.ticks = play_ticks_;
     game.saved_at = std::uint64_t(std::time(nullptr));
     game.events = world_->state;
-    game.gil = world_->gil;
-    game.side = world_->party.side;
-    game.slots = world_->party.slots;
-    for (std::size_t k = 0; k < 20; ++k)
-        game.members[k] = {world_->party.members[k].condition, world_->party.members[k].row, world_->party.members[k].name};
+    game.party = world_->party;
     game.dungeon = world_->dungeon();
     std::string error;
     if (save::write_slot(saves_, slot, game, &error)) toast_ = tr("セーブしました", "Game saved");

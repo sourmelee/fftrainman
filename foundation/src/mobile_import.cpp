@@ -207,7 +207,7 @@ Scratchpad read_scratchpad(const Bytes& bytes, const ImportLimits& limits) {
         else require(entry.offset == 0, "resource_directory_first_offset");
         entries.push_back(entry);
     }
-    Scratchpad result{bytes[header + 6], bytes[header + 11], {}};
+    Scratchpad result{bytes[header + 6], bytes[header + 11], {}, bytes[header + 8]};
     std::set<std::string> names;
     for (std::size_t i = 0; i < count; ++i) {
         const auto& entry = entries[i];

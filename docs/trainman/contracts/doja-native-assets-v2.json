@@ -6,22 +6,23 @@
     "repository": "sourmelee/ffl-ffd-analysis",
     "revision": "ead8b2c51698c78e43f06dcc869d0515239a8cd4",
     "models": [
-      "ffd/mobile/tables.py",
-      "ffd/mobile/maps.py",
-      "ffd/tilesets/parser.py",
-      "ffd/mobile/images.py",
+      "Pillow GIF/BMP decoding (jar pictures)",
+      "Python cp932 codec",
+      "ffd/characters/parser.py",
       "ffd/images/ic.py",
       "ffd/mobile/anim.py",
       "ffd/mobile/field_chara.py",
-      "ffd/characters/parser.py",
+      "ffd/mobile/images.py",
+      "ffd/mobile/maps.py",
+      "ffd/mobile/tables.py",
+      "ffd/mobile/tables.py parse_all (record tables, v6 magic)",
       "ffd/mobile/text.py",
-      "Python cp932 codec",
-      "Pillow GIF/BMP decoding (jar pictures)"
+      "ffd/tilesets/parser.py"
     ]
   },
   "build": "Linux x86-64, GCC 13, Release; Windows MSVC not rebuilt by this run",
   "probe": "trainman_asset_probe",
-  "probe_sha256": "e869c52572745e6d402de2fa657d1bf1b4ef2bbbc0ed140a430570e47eca0f78",
+  "probe_sha256": "e641deb6fde8110e0368f5804362bd3c09b4014da0acaa17cf55ef88c3254244",
   "inputs_sha256": {
     "Final_Fantasy_Legends.jar": "83bca60ee71ab558e5b700f1abf6971b2e2bd87675ac911bf31e40410a811eb7",
     "Chapter1.sp": "147e1b14ec10355b8162ead14d78e732742ec841fe58077503236a38afbf73e0",
@@ -42,10 +43,11 @@
         "records": 24,
         "members": 20,
         "names": 848,
+        "tables": 11,
         "pack_entries": 247,
         "unsupported_pictures": 0
       },
-      "agree": 11761,
+      "agree": 13290,
       "both_rejected": 3,
       "mismatch_count": 0
     },
@@ -59,10 +61,11 @@
         "records": 32,
         "members": 20,
         "names": 451,
+        "tables": 11,
         "pack_entries": 317,
         "unsupported_pictures": 0
       },
-      "agree": 9174,
+      "agree": 10811,
       "both_rejected": 6,
       "mismatch_count": 0
     },
@@ -76,10 +79,11 @@
         "records": 34,
         "members": 20,
         "names": 666,
+        "tables": 11,
         "pack_entries": 332,
         "unsupported_pictures": 0
       },
-      "agree": 9837,
+      "agree": 11527,
       "both_rejected": 5,
       "mismatch_count": 0
     },
@@ -93,10 +97,11 @@
         "records": 35,
         "members": 20,
         "names": 469,
+        "tables": 11,
         "pack_entries": 339,
         "unsupported_pictures": 0
       },
-      "agree": 8820,
+      "agree": 10546,
       "both_rejected": 5,
       "mismatch_count": 0
     },
@@ -110,10 +115,11 @@
         "records": 52,
         "members": 20,
         "names": 1390,
+        "tables": 11,
         "pack_entries": 443,
         "unsupported_pictures": 0
       },
-      "agree": 9901,
+      "agree": 12053,
       "both_rejected": 3,
       "mismatch_count": 0
     },
@@ -127,10 +133,11 @@
         "records": 24,
         "members": 20,
         "names": 848,
+        "tables": 11,
         "pack_entries": 247,
         "unsupported_pictures": 0
       },
-      "agree": 11761,
+      "agree": 13290,
       "both_rejected": 3,
       "mismatch_count": 0
     }
@@ -149,7 +156,7 @@
     "Only the first image of a GIF is decoded; no shipped picture has more",
     "Map, chip and picture coverage is every record reachable from the dumps' directories; synthetic malformed inputs are covered by trainman_native_asset_contracts"
   ],
-  "fftrainman_version": "0.0.9",
+  "fftrainman_version": "0.0.10",
   "jar_pictures": {
     "pictures": [
       "160.gif",
@@ -162,5 +169,9 @@
     ],
     "mismatches": 0
   },
-  "supersedes": "doja/assets/native-decode-v1 (GIF/BMP were unsupported there)"
+  "supersedes": "doja/assets/native-decode-v1 (GIF/BMP were unsupported there)",
+  "scope_added": {
+    "0.0.9": "GIF/BMP pictures",
+    "0.0.10": "boot_data record tables: items, magic (v6/v8), abilities, commands, jobs, sec6, monsters, levels, chapters, magic tree"
+  }
 }

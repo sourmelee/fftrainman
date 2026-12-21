@@ -1,6 +1,6 @@
 # Title screen, New Game, saves and options
 
-Audit snapshot: 2026-12-21, FFTrainman 0.0.8. Executable: `fftrainman_game`
+Audit snapshot: 2026-12-21, FFTrainman 0.0.10. Executable: `fftrainman_game`
 (`foundation/src/game_sdl.cpp`); launcher `Run FFTrainman.cmd`.
 
 Confidence labels: HIGH / MEDIUM / LOW; M-ASSET = agrees with FFOracle on the supplied dumps;
@@ -34,6 +34,8 @@ Background: black (MEDIUM; the Java title drawing was not compared pixel by pixe
 
 ## New Game
 
+Party state at New Game: `method_860` + `method_932`, jar-verified ([PARTY_STATE.md](PARTY_STATE.md)).
+
 HIGH (Java + data): New Game is `class_20` state 2 case 0 → `class_10.method_176(start map)`; the
 start map is boot section 0's `field_943`, 0 in all six dumps, loaded with mode 0 and the header
 entry. From there everything is the chapter's own scripts running in the native field runtime
@@ -51,19 +53,21 @@ These are FFTrainman-defined files in the saves folder (`saves` beside the worki
 via the launcher, `--saves DIR` to change). They never touch the Mobile `.sp` save slots and
 are git-ignored.
 
-- `slot1.ftsave` .. `slot3.ftsave`: `FTSAVE01`, u16 version **2**, chapter CRC32 (of the `.sp`),
+- `slot1.ftsave` .. `slot3.ftsave`: `FTSAVE01`, u16 version **3**, chapter CRC32 (of the `.sp`),
   map, layer, x, y, facing, steps, 15 Hz ticks, unix time, all five event variable and flag banks
-  (sizes checked), bank 5, gil, party side, both sides' five slots, 20 members (condition, row,
-  name), the return point (op 0x5e), trailing CRC32. Saving is allowed only from the pause menu
+  (sizes checked), bank 5, the whole party state (every MEMBER_STATUS field of 20 members, both
+  sides' slots, gil, inventories, learned magic/abilities, unlocked jobs, memory pool, chapter
+  caps; [PARTY_STATE.md](PARTY_STATE.md)), the return point (op 0x5e), trailing CRC32. Slots,
+  sides, jobs, equipment and ability counts are range-checked on load. Saving is allowed only from the pause menu
   while the field is idle (free mode, no blocking event, message, fade, menu or map change).
   Loading uses the continue load (mode 2: clears flag bank 0 and variable banks 0 and 2, queues
-  trigger 31), so per-map setup such as event 261's 3D switch runs again. Version-1 files
-  (0.0.5-0.0.7) are refused and shown as damaged. Any structural error or checksum mismatch
+  trigger 31), so per-map setup such as event 261's 3D switch runs again. Older files (v1:
+  0.0.5-0.0.7, v2: 0.0.8-0.0.9) are refused and shown as damaged. Any structural error or checksum mismatch
   marks the slot "damaged"; the file is never partly loaded.
 - `options.ftopt`: `FTOPT001`, scale, fullscreen, help panel, language, CRC32.
 - Writes go to `*.tmp` first and are renamed over the old file.
 
-Not saved (not modelled yet): inventory, member stats, jobs, NPC positions, battle state.
+Not saved: NPC positions, battle state.
 
 ## Limits and verification
 

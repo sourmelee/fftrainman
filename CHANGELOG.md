@@ -7,6 +7,27 @@ canonical version is `VERSION` (mirrored in `CMakeLists.txt` and
 
 ## [Unreleased]
 
+## [0.0.10] - 2026-12-21
+
+### Added
+- Native boot_data record tables (`mdata::read_tables`): items, magic (version 6 and 8),
+  abilities, commands, jobs, §6, monsters, levels, chapters, magic tree; verified per record
+  against FFOracle by `verify_native_assets.py`.
+- Party state and progression (`mparty::GameState`, `MemberStatus`, `Progression`):
+  SetJobStatus, SetMemberEquipStatus, abilities, AddAp (FFOracle jar-verified model), New Game
+  from chara_set (`method_860` + `method_932`).
+- `trainman_party_probe` and `tools/trainman/verify_party.py`: New Game compared with the
+  original jar under FFOracle's JVM oracle (7,000 member fields, 0 mismatches).
+- Scratchpad chapter id (`Chapter::chapter_id`, byte 8).
+- Field ops 0x10/0x11 (member HP/MP), 0x12 repair, 0x13 full heal.
+
+### Changed
+- The field's party is the shared `mparty::GameState`; gil is per inventory side.
+- ftsave v3 stores the whole party state; v1 and v2 saves are refused.
+
+### Fixed
+- New Game starts with the chapter's leader in slot 0 (0.0.8 started with an empty party).
+
 ## [0.0.9] - 2026-12-21
 
 ### Added

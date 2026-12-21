@@ -1,13 +1,14 @@
 #include "trainman/save.hpp"
 #include <fstream>
 #include <stdexcept>
+#include <type_traits>
 
 namespace trainman::save {
 namespace {
 constexpr char game_magic[8] = {'F', 'T', 'S', 'A', 'V', 'E', '0', '1'};
 constexpr char options_magic[8] = {'F', 'T', 'O', 'P', 'T', '0', '0', '1'};
-constexpr std::uint16_t game_version = 2, options_version = 1;
-constexpr std::size_t max_file = 64 * 1024;
+constexpr std::uint16_t game_version = 3, options_version = 1;
+constexpr std::size_t max_file = 256 * 1024;
 
 struct Writer {
     Bytes b;
@@ -59,6 +60,67 @@ bool write_atomic(const std::filesystem::path& path, const Bytes& data, std::str
         return false;
     }
 }
+
+// Every persistent field of the party state, in a fixed order, for both directions.
+template <class V> void visit(V& v, mparty::MemberStatus& m) {
+    v.text(m.name); v.i(m.id); v.i(m.f173); v.i(m.side_mask); v.i(m.hand); v.i(m.job); v.i(m.exp);
+    v.i(m.hp_bonus); v.i(m.mp_bonus); v.a(m.flat); v.a(m.equip); v.i(m.equip_lock); v.a(m.magic_bits); v.a(m.ability_bits);
+    v.i(m.ability_selection); v.i(m.sheet); v.i(m.palette); v.i(m.record); v.i(m.gfx_base); v.i(m.gfx_palette);
+    v.i(m.chara_flags); v.b(m.custom_gfx); v.i(m.f193); v.i(m.f194); v.i(m.f195); v.i(m.hero);
+    v.a(m.job_level); v.a(m.job_cap); v.a(m.job_points); v.i(m.level); v.i(m.hp); v.i(m.mp); v.i(m.condition);
+    v.i(m.f204); v.i(m.f205); v.i(m.f206); v.i(m.f207); v.i(m.row); v.a(m.mods); v.a(m.f210); v.a(m.f211); v.a(m.totals);
+    v.a(m.f213); v.a(m.f214); v.a(m.f215); v.a(m.f216); v.a(m.f217); v.a(m.f218); v.a(m.f219); v.a(m.f220);
+    v.a(m.f221); v.a(m.f222); v.i(m.f223); v.i(m.f224); v.i(m.f225); v.a(m.f226); v.a(m.f227); v.a(m.f228);
+    v.i(m.f229); v.a(m.f230); v.i(m.f231); v.a(m.f232); v.i(m.f233); v.a(m.f234); v.i(m.f235); v.a(m.f236);
+    v.i(m.f237); v.a(m.f238); v.a(m.f239); v.a(m.f240);
+}
+template <class V> void visit(V& v, mparty::GameState& g) {
+    for (auto& m : g.members) visit(v, m);
+    v.i(g.member_count);
+    for (auto& side : g.slots) v.a(side);
+    v.i(g.side); v.i(g.item_side); v.a(g.gil);
+    for (auto& side : g.items) v.a(side);
+    for (auto& side : g.item_order) v.a(side);
+    for (auto& side : g.side_magic) v.a(side);
+    for (auto& side : g.side_abilities) v.a(side);
+    v.a(g.unlocked_jobs); v.a(g.memory_pool);
+    v.i(g.max_level); v.i(g.max_job_level); v.i(g.f986); v.i(g.battle_speed); v.i(g.message_speed);
+    v.i(g.f974); v.i(g.f977); v.i(g.f978); v.i(g.f996); v.a(g.f1005);
+}
+struct Put {
+    Writer& w;
+    void i(int x) { w.i32(x); }
+    void b(bool x) { w.u8(x ? 1 : 0); }
+    void text(const std::string& t) { w.text(t); }
+    template <class A> void a(const A& arr) { for (auto x : arr) w.i32(std::int32_t(x)); }
+};
+struct Get {
+    Reader& r;
+    void i(int& x) { x = r.i32(); }
+    void b(bool& x) { const unsigned v = r.u8(); if (v > 1) throw std::runtime_error("save_bad_flag"); x = v != 0; }
+    void text(std::string& t) { t = r.text(); }
+    template <class A> void a(A& arr) {
+        for (auto& x : arr) {
+            const std::int32_t v = r.i32();
+            using T = std::decay_t<decltype(x)>;
+            if (std::is_same<T, std::uint8_t>::value && (v < 0 || v > 255)) throw std::runtime_error("save_bad_byte");
+            x = T(v);
+        }
+    }
+};
+// Values other code indexes with: refuse what could not have been written by this engine.
+void validate(const mparty::GameState& g) {
+    auto bad = [](const char* what) { throw std::runtime_error(std::string("save_bad_") + what); };
+    if (g.side < 0 || g.side > 1 || g.item_side < 0 || g.item_side > 1) bad("side");
+    if (g.member_count < 0 || g.member_count > 20) bad("member_count");
+    for (const auto& side : g.slots) for (int v : side) if (v < -1 || v >= 20) bad("slot");
+    for (const auto& m : g.members) {
+        if (m.job < 0 || m.job > 127 || m.hand < 0 || m.hand > 1 || m.level < 0 || m.level > 98) bad("member");
+        for (int e : m.equip) if (e < 0 || e >= 640) bad("equipment");
+        if (m.f229 < 0 || m.f229 > 6 || m.f231 < 0 || m.f231 > 6 || m.f233 < 0 || m.f233 > 128 || m.f235 < 0 || m.f235 > 64) bad("ability_count");
+    }
+    for (const auto& side : g.item_order) for (int v : side) if (v < 0 || v >= 640) bad("item");
+}
 } // namespace
 
 Bytes encode(const Game& g) {
@@ -74,9 +136,8 @@ Bytes encode(const Game& g) {
         for (const auto v : g.events.flags[bank]) w.u32(v);
     }
     w.i32(g.events.bank5_variables[0]); w.i32(g.events.bank5_variables[1]); w.u32(g.events.bank5_flags);
-    w.i32(g.gil); w.u8(unsigned(g.side));
-    for (const auto& side : g.slots) for (int v : side) w.i32(v);
-    for (const auto& m : g.members) { w.i32(m.condition); w.i32(m.row); w.text(m.name); }
+    Put put{w};
+    visit(put, const_cast<mparty::GameState&>(g.party));
     for (int v : g.dungeon) w.i32(v);
     return w.finish();
 }
@@ -98,10 +159,9 @@ Game decode(const Bytes& data) {
         for (auto& v : g.events.flags[bank]) v = r.u32();
     }
     g.events.bank5_variables[0] = r.i32(); g.events.bank5_variables[1] = r.i32(); g.events.bank5_flags = r.u32();
-    g.gil = r.i32(); g.side = int(r.u8());
-    if (g.side > 1) throw std::runtime_error("save_bad_side");
-    for (auto& side : g.slots) for (int& v : side) { v = r.i32(); if (v < -1 || v >= 20) throw std::runtime_error("save_bad_slot"); }
-    for (auto& m : g.members) { m.condition = r.i32(); m.row = r.i32(); m.name = r.text(); }
+    Get get{r};
+    visit(get, g.party);
+    validate(g.party);
     for (int& v : g.dungeon) v = r.i32();
     r.end();
     return g;

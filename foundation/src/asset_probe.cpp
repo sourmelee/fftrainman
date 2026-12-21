@@ -2,6 +2,7 @@
 // natively decoded resources; tools/trainman/verify_native_assets.py compares them with
 // FFOracle. Output contains CRC32 values and counts only, never game content.
 #include "trainman/mobile_assets.hpp"
+#include "trainman/mobile_data.hpp"
 #include <algorithm>
 #include <iostream>
 #include <sstream>
@@ -158,7 +159,20 @@ void chapter_report(const Chapter& ch, std::ostream& out) {
             return o.str();
         });
     }
-    out << "],\"names\":[";
+    out << "],\"tables\":" << guarded([&] {
+        const auto tables = trainman::mdata::read_tables(ch);
+        std::ostringstream o;
+        o << "{\"data_version\":" << tables.data_version;
+        for (const char* name : {"items", "magic", "abilities", "commands", "jobs", "sec6", "monsters", "levels", "chapters"}) {
+            o << ",\"" << name << "\":[";
+            const auto sig = trainman::mdata::record_signatures(tables, name);
+            for (std::size_t i = 0; i < sig.size(); ++i) o << (i ? "," : "") << sig[i];
+            o << ']';
+        }
+        o << ",\"magic_tree\":" << trainman::doja::crc32(tables.magic_tree) << '}';
+        return o.str();
+    });
+    out << ",\"names\":[";
     const auto names = field_names(ch);
     for (std::size_t i = 0; i < names.size(); ++i)
         out << (i ? "," : "") << '[' << crc_text(names[i].first) << ',' << crc_text(names[i].second) << ','

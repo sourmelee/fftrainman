@@ -26,7 +26,6 @@ int main(int argc, char** argv) {
         for (const auto& m : doja::read_zip(doja::read_local_file(std::filesystem::u8path(argv[2]), 8 << 20)))
             if (m.name == "sysmes.dat" && m.valid) sys = doja::assets::system_messages(m.data);
         const auto names = doja::assets::field_names(chapter);
-        const auto members = doja::assets::chara_set_members(chapter.require("chara_set.dat"));
         const field::PanelFont font(doja::read_local_file(std::filesystem::u8path(argv[3]), 8 << 20));
         const int map = argc > 4 ? std::atoi(argv[4]) : 0, ticks = argc > 5 ? std::atoi(argv[5]) : 3000;
         const int key_every = argc > 6 ? std::atoi(argv[6]) : 8;
@@ -39,8 +38,7 @@ int main(int argc, char** argv) {
             else if (bank == 1 && id >= 0 && std::size_t(id) < sys.size()) t.text = sys[std::size_t(id)];
             return t;
         }, 1);
-        for (std::size_t k = 0; k < members.size() && k < 20; ++k)
-            fld.party.members[k] = {members[k].sheet, members[k].palette, members[k].record, 0, 0, 0, members[k].name};
+        fld.new_game();
         fld.tracing = std::getenv("TRAINMAN_FIELD_TRACE") != nullptr;
         fld.request_map(map, -1, 0, 0, 0);
         if (!frames.empty()) std::filesystem::create_directories(frames);

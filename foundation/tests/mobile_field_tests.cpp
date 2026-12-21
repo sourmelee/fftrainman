@@ -242,18 +242,54 @@ int main() {
             run(f, 2);
             need(f.state.variable(2, 6) == 1 && f.error().empty(), "the debug continue resumes the event");
         }
+        // Member HP/MP (0x10/0x11), condition repair (0x12 flag 8), full heal (0x13): method_487..491.
+        {
+            const Bytes hp_add = cat({{0x10, 0, 3}, s16(-30)});         // member 3, relative -30
+            const Bytes mp_set = cat({{0x11, 2, 3}, s16(500)});          // member 3, absolute 500 (capped)
+            const Bytes kill = cat({{0x12, 4 | 8, 3}, s16(128)});         // set dead with repair: HP 0
+            const Bytes heal = Bytes{0x13, 0xFF};                          // everyone
+            const auto ch = chapter({{1, map(5, 5, {0, 1, 1, 0}, {when_flag(event(0, 4, {set_flag(0, 1, 1), hp_add, mp_set,
+                                     set_var(2, 7, 1), wait_frames(2), kill, set_var(2, 7, 2), wait_frames(2), heal, set_var(2, 7, 3), end}), 0, 1, false)})},
+                                     {common_map, map(1, 1, {0, 0, 0, 0}, {})}});
+            auto f = make(ch);
+            for (auto& m : f.party.members) m.record = 0;
+            auto& m = f.party.members[3];
+            m.totals[0] = 100; m.totals[1] = 40; m.hp = 80; m.mp = 10; m.condition = 4;
+            f.party.slots[0][1] = 3;
+            f.request_map(1, -1, 0, 0, 0);
+            for (int i = 0; i < 12 && f.state.variable(2, 7) < 1; ++i) run(f, 1);
+            need(m.hp == 50 && m.mp == 40, "relative HP and capped absolute MP");
+            for (int i = 0; i < 12 && f.state.variable(2, 7) < 2; ++i) run(f, 1);
+            need(m.hp == 0 && (m.condition & 128) && !(m.condition & 4), "death with repair clears statuses and zeroes HP");
+            for (int i = 0; i < 12 && f.state.variable(2, 7) < 3; ++i) run(f, 1);
+            need(m.hp == 100 && m.mp == 40 && m.condition == 0 && f.error().empty(), "full heal revives and restores");
+        }
         // Save files: v2 round trip, corruption, truncation, options.
         {
             save::Game g;
             g.chapter_crc = 0x12345678u; g.map = 500; g.layer = 1; g.x = 7; g.y = 9; g.facing = 2; g.ticks = 1234; g.saved_at = 1700000000;
             g.events.set_variable(2, 3, -77); g.events.control_flag(1, 5, 1); g.events.bank5_variables[1] = 9;
-            g.gil = 300; g.side = 1; g.slots[1][2] = 7; g.members[7] = {64, 1, "レイン"}; g.dungeon = {1, 2, 3, 4};
+            g.party.gil = {300, 5}; g.party.side = 1; g.party.slots[1][2] = 7; g.dungeon = {1, 2, 3, 4};
+            g.party.members[7].name = "レイン"; g.party.members[7].condition = 64; g.party.members[7].totals[0] = 321;
+            g.party.members[7].magic_bits[3] = 0xA5; g.party.items[0][17] = 9; g.party.item_order[0][0] = 17;
+            g.party.members[7].f232 = {5, -1, 0, 0, 0, 0}; g.party.member_count = 20;
+            g.party.members[12].job = 25;                                    // guest jobs exceed 20 (Chapter1 members 8-18)
             const Bytes bytes = save::encode(g);
             const save::Game back = save::decode(bytes);
             need(back.chapter_crc == g.chapter_crc && back.map == 500 && back.layer == 1 && back.x == 7 && back.y == 9 && back.facing == 2 &&
                  back.ticks == 1234 && back.saved_at == 1700000000ull && back.events.variable(2, 3) == -77 && back.events.flag(1, 5) &&
-                 back.events.bank5_variables[1] == 9 && back.gil == 300 && back.side == 1 && back.slots[1][2] == 7 &&
-                 back.members[7].name == "レイン" && back.members[7].condition == 64 && back.dungeon[3] == 4, "save v2 round trip");
+                 back.events.bank5_variables[1] == 9 && back.party.gil[0] == 300 && back.party.gil[1] == 5 && back.party.side == 1 &&
+                 back.party.slots[1][2] == 7 && back.party.members[7].name == "レイン" && back.party.members[7].condition == 64 &&
+                 back.party.members[7].totals[0] == 321 && back.party.members[7].magic_bits[3] == 0xA5 &&
+                 back.party.items[0][17] == 9 && back.party.item_order[0][0] == 17 && back.party.members[7].f232[1] == -1 &&
+                 back.party.member_count == 20 && back.party.members[12].job == 25 && back.dungeon[3] == 4, "save v3 round trip (whole party state)");
+            {
+                save::Game bad_slot = g;
+                bad_slot.party.slots[0][0] = 25;
+                bool threw = false;
+                try { save::decode(save::encode(bad_slot)); } catch (const std::exception&) { threw = true; }
+                need(threw, "out-of-range party slot refused");
+            }
             for (std::size_t i = 0; i < bytes.size(); i += 7) {
                 Bytes bad = bytes; bad[i] ^= 0x40;
                 bool threw = false;

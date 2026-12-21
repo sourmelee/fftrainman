@@ -21,6 +21,7 @@ struct Resource {
 struct Scratchpad {
     std::uint8_t app_data_version = 0, sync_flag = 0;
     std::vector<Resource> resources;
+    std::uint8_t chapter_id = 0;   // scratchpad byte 8 (j.field_931 = method_1019(8))
 };
 struct Descriptor {
     std::string version;

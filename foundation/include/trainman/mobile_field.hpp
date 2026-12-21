@@ -1,4 +1,5 @@
 #pragma once
+#include "trainman/mobile_party.hpp"
 #include "trainman/field_events.hpp"
 #include "trainman/mobile_assets.hpp"
 #include "trainman/mobile_rng.hpp"
@@ -59,29 +60,9 @@ struct Sheet { int entry = -1, palette = 0; };
 // trigger 31), 3 the reload after a battle. Each clears its own event banks (method_180).
 struct Transition { int map = 0, layer = 0, x = 0, y = 0, dir = 0, mode = 0; };
 
-// class_7 members (class_20.field_993) and the slots (field_998[side][5], -1 = empty).
-// Only what the field reads so far; stats are not modelled (HP/MP ops on members block).
-struct Member { int sheet = 0, palette = 0, record = 1, condition = 0, hp = 0, mp = 0; std::string name; int row = 0; };   // row = field_208
-struct Party {
-    std::array<Member, 20> members{};
-    std::array<std::array<int, 5>, 2> slots{{{-1, -1, -1, -1, -1}, {-1, -1, -1, -1, -1}}};
-    int side = 0;                                                    // field_997
-    Member* at(int slot) { return slot >= 0 && slot < 5 && slots[std::size_t(side)][std::size_t(slot)] >= 0 ? &members[std::size_t(slots[std::size_t(side)][std::size_t(slot)])] : nullptr; }
-    int slot_of(int member) const {                                  // method_290
-        if (member == -1) return -1;
-        for (int k = 0; k < 5; ++k) if (slots[std::size_t(side)][std::size_t(k)] == member) return k;
-        return -1;
-    }
-    int free_slot() const {                                         // method_291
-        for (int k = 0; k < 5; ++k) if (slots[std::size_t(side)][std::size_t(k)] == -1) return k;
-        return -1;
-    }
-    int leader_slot() const {                                       // method_928(0, 1)
-        int s = 0;
-        for (int k = 0; k < 5 && slots[std::size_t(side)][std::size_t(s)] == -1; ++k) s = (s + 1) % 5;
-        return s;
-    }
-};
+// class_7 members, slots, gil and inventories: the shared GameState (mobile_party.hpp).
+using Member = mparty::MemberStatus;
+using Party = mparty::GameState;
 
 class Field {
 public:
@@ -89,6 +70,10 @@ public:
     ~Field();
 
     Party party;
+    // boot_data record tables, read on first use (synthetic test chapters may lack them).
+    const mdata::Tables& tables() const;
+    // New Game party state (class_20.method_860 + method_932), jar-verified (verify_party.py).
+    void new_game();
     // Menus the field hands to the shell (class_5). The field stays frozen until finished.
     // kind 1 = name input (0x6c); kind 2 = battle (0x50, args = the seven method_281 operands).
     struct UiRequest { int kind = 0; int member = 0; std::string title, initial; std::array<int, 7> args{}; };
@@ -106,7 +91,7 @@ public:
     bool update(const Input&);
 
     EventState state;
-    std::int32_t gil = 0;
+    int gil() const { return party.gil[std::size_t(party.item_side)]; }      // method_891
     // A command the runtime does not implement stops the field with this error.
     const std::string& error() const { return error_; }
     // Map changes the caller must handle itself (none yet; kept for battles/menus).
@@ -128,6 +113,7 @@ public:
 private:
     friend struct Draw;
     const doja::assets::Chapter& chapter_;
+    mutable std::unique_ptr<mdata::Tables> tables_;
     TextSource text_;
     doja::MobileRandom rng_;
     Bytes constants_;                   // field_437 = boot section 18
@@ -222,6 +208,9 @@ private:
     std::int32_t party_value(int p2, int group, int sel);       // method_410
     void set_slot(int slot, int member, int row);                // method_288
     void refresh_leader();                                      // method_293
+    void member_condition(Member*, int mask, bool set, bool repair);   // method_491
+    void member_hp(Member*, int value, bool absolute);                // method_488
+    void member_mp(Member*, int value, bool absolute);                // method_489
     std::array<std::uint8_t, 3> member_bits_{};                // class_20.field_1002
     std::array<int, 5> lineup_{10, 10, 10, 10, 10};             // class_20.field_1049
     int battle_flags_ = 0;                                      // class_16.field_608 (debug skip leaves it 0 = won)

@@ -9,6 +9,7 @@ offline-baked pixels are needed to build a field scene from a scratchpad.
 | Resource | Reader | Reference model (FFOracle) |
 | --- | --- | --- |
 | boot_data sections, §9 map and §12 chip pack directories | `Chapter::section`, `pack_directory` | `ffd/mobile/tables.py` |
+| boot_data record tables: items, magic (v6 and v8 layouts), abilities, commands, jobs, §6, monsters, §7 levels, §0 chapters, §10 magic tree (0.0.10) | `mdata::read_tables` | `ffd/mobile/tables.py` `parse_all` |
 | Map records: header, name, both tile layers, attribute planes, triggers, NPC records and event commands | `map_bytes`, `parse_map` | `ffd/mobile/maps.py` |
 | `capk.dat` chip attributes, all eleven words per tile | `parse_capk` | `ffd/mobile/maps.py` |
 | `cpk*` tilesets with palette variants | `tileset_image` | `ffd/tilesets/parser.py` |
@@ -39,14 +40,15 @@ scratchpad and compares every decoded item with FFOracle at
 
 | Dump | Data version | Maps | Tilesets × palettes | Picture entries | Agreeing values | Both rejected | Mismatches |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Chapter1 | 6 | 164 | 150 | 247 | 11,761 | 3 | 0 |
-| Chapter3 | 8 | 127 | 132 | 317 | 9,174 | 6 | 0 |
-| Chapter4 | 8 | 116 | 144 | 332 | 9,837 | 5 | 0 |
-| Chapter5 | 8 | 105 | 120 | 339 | 8,820 | 5 | 0 |
-| ChapterGladiatorHall | 8 | 10 | 54 | 443 | 9,901 | 3 | 0 |
-| ChapterOnline | 6 | 164 | 150 | 247 | 11,761 | 3 | 0 |
+| Chapter1 | 6 | 164 | 150 | 247 | 13,290 | 3 | 0 |
+| Chapter3 | 8 | 127 | 132 | 317 | 10,811 | 6 | 0 |
+| Chapter4 | 8 | 116 | 144 | 332 | 11,527 | 5 | 0 |
+| Chapter5 | 8 | 105 | 120 | 339 | 10,546 | 5 | 0 |
+| ChapterGladiatorHall | 8 | 10 | 54 | 443 | 12,053 | 3 | 0 |
+| ChapterOnline | 6 | 164 | 150 | 247 | 13,290 | 3 | 0 |
 
-Chapter1/Online rose from 11,189 values to 11,761 in 0.0.9: the GIF entries (4 palette
+0.0.10 adds one CRC per boot_data record (about 1,000-1,600 values per dump). Chapter1/Online
+rose from 11,189 values to 11,761 in 0.0.9: the GIF entries (4 palette
 variants each) were "unsupported" before. Also compared: the seven jar GIF/BMP pictures
 against Pillow with DoJa's transparency rule, all 439 `sysmes.dat` messages and their tag
 expansions, and 53,024 CP932 samples (random strings, every lead/trail byte pair, every single byte). All
@@ -55,9 +57,8 @@ FFOracle and the native reader both refuse. Every input hash is unchanged afterw
 The reviewed record is [contracts/doja-native-assets-v2.json](contracts/doja-native-assets-v2.json) (v1: 0.0.4-0.0.8, without GIF/BMP).
 
 **Version 6 dumps.** Chapter1 and Online carry app-data version 6. They differ from
-version 8 only in boot §1 (magic records, 51-byte body), which these readers do not
-use, so no conversion is applied. A native magic-table reader will need the
-FFOracle `MAGIC_V6` layout.
+version 8 only in boot §1 (magic records, 51-byte body); `mdata::read_tables` detects the
+version like FFOracle's `data_version` and reads `f166[0..2]` as single bytes.
 
 **Limits.** This is agreement with FFOracle's jar-verified models on the supplied
 dumps, not original-runtime execution. It promotes no game behavior to M-VERIFIED.

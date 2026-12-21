@@ -1,4 +1,4 @@
-# FFTrainman v0.0.9
+# FFTrainman v0.0.10
 
 Independent preservation engine for Final Fantasy Legends Mobile (DoJa).
 It reads your own recovered JAR and scratchpads natively and offers a walkable field
@@ -25,7 +25,7 @@ On the prepared Windows checkout (built with SDL2, see [BUILD.md](docs/trainman/
 
 - `Run FFTrainman.cmd` opens the title screen: New Game (runs Chapter 1 natively, including
   the 3D airship and world map, name entry and a debug continue past the first battle), Load
-  Game, Options and the Prototype Map. Saves live in `saves\` (0.0.5-0.0.7 saves are refused).
+  Game, Options and the Prototype Map. Saves live in `saves\` (saves older than 0.0.10 are refused).
   See [title and saves](docs/trainman/TITLE_AND_SAVES.md).
 - `Run FFTrainman Chapter 1.cmd` builds Lux Village from `..\Mobile\Scratchpads\Chapter1.sp`
   in C++ at startup. Villagers whose scripts fit the supported opcodes speak, with
@@ -47,6 +47,7 @@ F10 closes. Details and limits: [field prototype](docs/trainman/FIELD_PROTOTYPE.
 | Menu | Read-only party, items, equipment, status, config (Chapter3 snapshot) | Values read by original routines; UI is ENHANCEMENT |
 | RNG | DoJa Rand | M-VERIFIED, [RNG_VERIFICATION.md](docs/trainman/RNG_VERIFICATION.md) |
 | Audio | MFi decoding, loop dispatch, tempo, notes, volume, pitch bend, pan; diagnostic tones to WAV or SDL2 | M-ASSET against an independent parser; handset instruments and in-game playback pending, [AUDIO.md](docs/trainman/AUDIO.md) |
+| Party state | Members, jobs, equipment, abilities and New Game from the chapter's own data | New Game M-VERIFIED against the original jar, [PARTY_STATE.md](docs/trainman/PARTY_STATE.md) |
 | Mobile field runtime | Event scheduler, ~45 opcodes, map changes, charas and collision, messages, fades, shake, far backdrops, 3D view, party | HIGH/MEDIUM per [MOBILE_FIELD_RUNTIME.md](docs/trainman/MOBILE_FIELD_RUNTIME.md) |
 | Title, New Game, saves, options | Title, Chapter 1 to the world map, native save slots (v2), name entry, options | UI and save format ENHANCEMENT, [TITLE_AND_SAVES.md](docs/trainman/TITLE_AND_SAVES.md) |
 | Battle, menus, audio in the game | Not started (battles show a notice with a debug continue) | — |

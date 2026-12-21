@@ -918,6 +918,43 @@ std::int32_t Field::reference(int target, int p2, int k, int i) {          // me
     }
 }
 
+const mdata::Tables& Field::tables() const {
+    if (!tables_) tables_ = std::make_unique<mdata::Tables>(mdata::read_tables(chapter_));
+    return *tables_;
+}
+
+void Field::new_game() {
+    const auto& t = tables();
+    if (chapter_.chapter_id() >= t.chapters.size()) fail("chapter_id_out_of_range");
+    mparty::Progression(t, party).new_game(chapter_.require("chara_set.dat"), t.chapters[chapter_.chapter_id()], chapter_.chapter_id());
+    refresh_leader();
+}
+
+// class_10.method_487 .. method_491 on a member (null = empty slot: no effect).
+void Field::member_condition(Member* m, int mask, bool set, bool repair) {
+    if (!m) return;
+    if (set) m->condition |= mask; else m->condition &= ~mask;
+    if (!repair) return;
+    if (m->condition & 192) {
+        m->condition &= -8254;
+        if (m->condition & 128) m->hp = 0;
+    } else if (m->hp == 0) {
+        m->hp = 1;
+    }
+}
+void Field::member_hp(Member* m, int value, bool absolute) {
+    if (!m || (m->condition & 64)) return;
+    const int target = absolute ? value : wrap32(std::int64_t(m->hp) + value);
+    const int floor = (m->condition & 128) ? 0 : 1;
+    m->hp = std::min(std::max(target, floor), m->totals[0]);
+    if ((m->condition & 128) && m->hp > 0) member_condition(m, 128, false, true);
+}
+void Field::member_mp(Member* m, int value, bool absolute) {
+    if (!m || (m->condition & 192)) return;
+    const int target = absolute ? value : wrap32(std::int64_t(m->mp) + value);
+    m->mp = std::min(std::max(target, 0), m->totals[1]);
+}
+
 void Field::refresh_leader() {
     const int slot = party.leader_slot();
     if (const Member* m = party.at(slot)) {
@@ -1213,24 +1250,30 @@ void Field::command(const Bytes& c) {                                       // m
         break;
     }
     case 0x04: { int v[3]; masked_s16(c, 1, 3, v); state.control_flag(v[0], v[1], v[2]); break; }
-    case 0x07: gil = std::min(std::max(wrap32(std::int64_t(gil) + indirect(c.at(1) != 0, s32(c, 2))), 0), 99999999); break;
-    case 0x12: {                                                            // SetMemberCondition (method_491)
-        const int fl = c.at(1), mask = s16(c, 3);
-        auto apply = [&](Member* m) {
-            if (!m) return;
-            if (fl & 4) m->condition |= mask; else m->condition &= ~mask;
-            if (fl & 8) fail("member_condition_repair_needs_stats");
-        };
-        if (!(fl & 1)) {
-            const int member = indirect((fl & 2) != 0, c.at(2));
-            for (int k = 0; k < 5; ++k) if (party.slots[std::size_t(party.side)][std::size_t(k)] == member) apply(party.at(k));
-        } else for (int k = 0; k < 5; ++k) apply(party.at(k));
+    case 0x07: {
+        auto& gil = party.gil[std::size_t(party.item_side)];
+        gil = std::min(std::max(wrap32(std::int64_t(gil) + indirect(c.at(1) != 0, s32(c, 2))), 0), 99999999);
         break;
     }
-    case 0x13: {                                                            // FullHeal: needs stats when anyone is there
+    case 0x10: case 0x11: {                                                 // member HP / MP (method_488 / 489)
+        const int fl = c.at(1);
+        const int amount = indirect((fl & 8) != 0, s16(c, 3));
+        auto apply = [&](Member* m) { if (op == 0x10) member_hp(m, amount, (fl & 2) != 0); else member_mp(m, amount, (fl & 2) != 0); };
+        if (!(fl & 1)) apply(party.at(party.slot_of(indirect((fl & 4) != 0, c.at(2)))));
+        else for (int k = 0; k < 5; ++k) apply(party.at(k));
+        break;
+    }
+    case 0x12: {                                                            // SetMemberCondition (method_491)
+        const int fl = c.at(1), mask = s16(c, 3);
+        if (!(fl & 1)) member_condition(party.at(party.slot_of(indirect((fl & 2) != 0, c.at(2)))), mask, (fl & 4) != 0, (fl & 8) != 0);
+        else for (int k = 0; k < 5; ++k) member_condition(party.at(k), mask, (fl & 4) != 0, (fl & 8) != 0);
+        break;
+    }
+    case 0x13: {                                                            // FullHeal (method_490, 488, 489)
         const int who = std::int8_t(c.at(1));
-        for (int k = 0; k < 5; ++k)
-            if ((who == -1 || party.slots[std::size_t(party.side)][std::size_t(k)] == who) && party.at(k)) fail("full_heal_needs_member_stats");
+        auto heal = [&](Member* m) { member_condition(m, 8445, false, true); member_hp(m, 9999, true); member_mp(m, 999, true); };
+        if (who != -1) heal(party.at(party.slot_of(who)));
+        else for (int k = 0; k < 5; ++k) heal(party.at(k));
         break;
     }
     case 0x18: {                                                            // AddRemovePartyMember

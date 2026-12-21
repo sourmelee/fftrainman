@@ -28,6 +28,7 @@ public:
     const Bytes* find(const std::string& name) const;
     const Bytes& require(const std::string& name) const;
     std::uint8_t app_data_version() const { return scratchpad_.app_data_version; }
+    std::uint8_t chapter_id() const { return scratchpad_.chapter_id; }   // j.field_931
     // boot_data section idx (method_940): TOC[idx] .. TOC[idx + 1], bounds-checked.
     Bytes section(unsigned index) const;
 private:

@@ -1,5 +1,6 @@
 #pragma once
 #include "trainman/field_events.hpp"
+#include "trainman/mobile_party.hpp"
 #include <filesystem>
 #include <array>
 #include <optional>
@@ -9,23 +10,21 @@
 // never read or written by the original format code; they hold only the state this engine
 // models (map, position, facing, event banks, options). Format contract ftsave-v1/ftopt-v1,
 // FFTrainman-defined (ENHANCEMENT); nothing here claims original behaviour. ftsave v2 (0.0.8)
-// adds the layer, party, gil and return point; v1 files are refused as unsupported.
+// added the layer, party, gil and return point; v3 (0.0.10) stores the whole GameState
+// (every MEMBER_STATUS field, both sides' slots, gil, inventories, learned bits). Older
+// versions are refused as unsupported.
 namespace trainman::save {
 using doja::Bytes;
 constexpr int slot_count = 3;
 
-struct SavedMember { int condition = 0, row = 0; std::string name; };
 struct Game {
     std::uint32_t chapter_crc = 0;      // CRC32 of the Chapter .sp the save belongs to
     int map = 0, layer = 0, x = 0, y = 0, facing = 0;
     std::uint32_t steps = 0, ticks = 0; // walked tiles, 15 Hz field updates
     std::uint64_t saved_at = 0;         // unix seconds
     field::EventState events;
-    // ftsave-v2: the Mobile field's persistent state (class_20 party, gil, return point)
-    std::int32_t gil = 0;
-    int side = 0;
-    std::array<std::array<int, 5>, 2> slots{{{-1, -1, -1, -1, -1}, {-1, -1, -1, -1, -1}}};
-    std::array<SavedMember, 20> members{};
+    // The Mobile field's persistent state: class_20 party / inventory statics, return point.
+    mparty::GameState party;
     std::array<int, 4> dungeon{};
 };
 Bytes encode(const Game&);

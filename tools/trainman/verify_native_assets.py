@@ -117,6 +117,38 @@ def reference_chapter(files, oracle):
             return "error"
     for first, second in parse_names(boot):
         out["names"].append([crc_text(first), crc_text(second), tags(first), tags(second)])
+    out["tables"] = guarded(lambda: reference_tables(boot))
+    return out
+
+
+def reference_tables(boot):
+    """One CRC per record, same field order and text as mdata::record_signatures."""
+    from ffd.mobile import tables as T
+    def j(values):
+        return "".join(f"{v}," for v in values)
+    t = T.parse_all(boot)
+    def fields(rec, layout, skip_strings=True):
+        return j(rec[n.split("[")[0]][int(n[:-1].split("[")[1])] if "[" in n else rec[n]
+                 for n, kind in layout if not kind.startswith("pstr"))
+    out = {"data_version": t["data_version"]}
+    out["items"] = [crc_text(f"{r['field_256']}|{r['field_257']}|" + fields(r, T.ITEM) + f";{r['field_270'][0]}")
+                    for r in t["items"]]
+    magic_layout = T.MAGIC_V6 if t["data_version"] == 6 else T.MAGIC
+    out["magic"] = [crc_text(f"{r['field_148']}|{r['field_149']}|" + fields(r, magic_layout)) for r in t["magic"]]
+    out["abilities"] = [crc_text(f"{r['field_34']}|{r['field_35']}|" + fields(r, T.ABILITY)) for r in t["abilities"]]
+    out["commands"] = [crc_text(f"{r['field_500']}|{r['field_501']}|" + fields(r, T.COMMAND)) for r in t["commands"]]
+    out["jobs"] = [crc_text(f"{r['field_241']}|{r['field_242']}|" + fields(r, T.JOB)) for r in t["jobs"]]
+    out["sec6"] = [crc_text(fields(r, T.SEC6)) for r in t["sec6"]]
+    out["monsters"] = [0 if r is None else crc_text(f"{r['field_479']}|" + fields(r, T.MONSTER)) for r in t["monsters"]]
+    out["levels"] = [crc_text(j([r["hp"], r["mp"], r["stat"], r["exp"]])) for r in t["levels"]]
+    chapters = []
+    for r in t["chapters"]:
+        text = "".join(f"{n}|" for n in r["names"])
+        text += j(r[n] for n, _ in T.CHAPTER if not n.startswith("names"))
+        text += j(r["detail"][n] for n, _ in T.CHAPTER_DETAIL)
+        chapters.append(crc_text(text))
+    out["chapters"] = chapters
+    out["magic_tree"] = zlib.crc32(T.section(boot, 10))
     return out
 
 

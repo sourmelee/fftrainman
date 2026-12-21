@@ -1,0 +1,64 @@
+{
+  "contract": "doja/party/new-game-v1",
+  "evidence": "M-VERIFIED",
+  "date": "2026-12-21",
+  "fftrainman_version": "0.0.10",
+  "oracle_revision": "ead8b2c51698c78e43f06dcc869d0515239a8cd4",
+  "inputs": {
+    "Final_Fantasy_Legends.jar": "83bca60ee71ab558e5b700f1abf6971b2e2bd87675ac911bf31e40410a811eb7",
+    "Scratchpads/Chapter1.sp": "147e1b14ec10355b8162ead14d78e732742ec841fe58077503236a38afbf73e0",
+    "Scratchpads/Chapter3.sp": "1b78a67543ff365e810a05438de3fdd136790be8202a0c693a85e4aee4169123",
+    "Scratchpads/Chapter4.sp": "8dc6aea256664c34d95ce9165109b55345066abeede17703794704ebdd36ffe5",
+    "Scratchpads/Chapter5.sp": "ea0d562853d2856b0884d93cb52b568d39a327195296549df66bbcf674845f2a",
+    "Scratchpads/ChapterGladiatorHall.sp": "1fd285436ff7ff2006e14d580e3fba42234bb59a7a50653cc903eb3d6e134351"
+  },
+  "native_probe_sha256": "545dc3c66ca8b48417ba3c43c0f3f05a216174c85345a48ebe822a1b9fbc9f0e",
+  "original_routine": {
+    "research": "class_20.method_862",
+    "jar": [
+      "j",
+      "o",
+      "()V"
+    ]
+  },
+  "boot_frames": 40,
+  "chapters": {
+    "Chapter1": {
+      "member_fields": 1400,
+      "mismatches": 0,
+      "examples": [],
+      "state_fields": 10,
+      "state_mismatches": []
+    },
+    "Chapter3": {
+      "member_fields": 1400,
+      "mismatches": 0,
+      "examples": [],
+      "state_fields": 10,
+      "state_mismatches": []
+    },
+    "Chapter4": {
+      "member_fields": 1400,
+      "mismatches": 0,
+      "examples": [],
+      "state_fields": 10,
+      "state_mismatches": []
+    },
+    "Chapter5": {
+      "member_fields": 1400,
+      "mismatches": 0,
+      "examples": [],
+      "state_fields": 10,
+      "state_mismatches": []
+    },
+    "ChapterGladiatorHall": {
+      "member_fields": 1400,
+      "mismatches": 0,
+      "examples": [],
+      "state_fields": 10,
+      "state_mismatches": []
+    }
+  },
+  "inputs_unchanged": true,
+  "harness": "FFOracle JVM oracle: desktop JVM with stub DoJa classes, virtual clock, seeded instrumented Java Random, offline header patch; version-6 boot_data upconverted to the v8 jar's magic layout (Chapter1). The routine is called directly after 40 boot frames, not reached through the title menu."
+}

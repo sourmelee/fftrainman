@@ -1,7 +1,7 @@
 # FFTrainman handoff
 
 Entry point for anyone continuing FFTrainman, human or agent. Updated 2026-12-21
-for **0.0.9**. Original code is now GPL-3.0-or-later. See [NOTICE.md](NOTICE.md). Rules for changes are in [AGENTS.md](AGENTS.md).
+for **0.0.10**. Original code is now GPL-3.0-or-later. See [NOTICE.md](NOTICE.md). Rules for changes are in [AGENTS.md](AGENTS.md).
 
 ## Reviewed field reference contract
 
@@ -40,7 +40,8 @@ jar-verified through its JVM oracle. Nothing in FFSeraph or FFOracle is edited f
 
 | Area | State | Confidence |
 | --- | --- | --- |
-| Asset decoding | Native: maps, chips, tilesets, `ic`, GIF and BMP pictures (monsters, jar UI bitmaps), field animations, character sets, text, tags | M-ASSET, zero mismatches on six dumps |
+| Asset decoding | Native: maps, chips, tilesets, `ic`, GIF and BMP pictures (monsters, jar UI bitmaps), field animations, character sets, text, tags, boot_data record tables | M-ASSET, zero mismatches on six dumps |
+| Party state and progression | `mparty::GameState` / `MemberStatus` (class_7), SetJobStatus/equipment/abilities/AddAp, New Game members from chara_set | New Game **M-VERIFIED** against the jar (7,000 member fields, 0 mismatches, 5 chapters); progression HIGH (FFOracle jar-verified model); [PARTY_STATE.md](docs/trainman/PARTY_STATE.md) |
 | Field | Scene built at startup from any 2D map; provisional collision (layer-0 pass bits); 15 Hz walk; camera | Scene M-ASSET; movement/collision HYPOTHESIS |
 | Mobile field runtime (`mobile_field.cpp`) | Native port of `class_10`: event scheduler with call stacks and waits, ~45 opcodes, map loads and changes, charas (player, wander, command lists, collision), message window, fades, shake, far backdrops, 3D view (op 0x42), party add/remove, name input and battle hand-offs | HIGH/MEDIUM per [MOBILE_FIELD_RUNTIME.md](docs/trainman/MOBILE_FIELD_RUNTIME.md); not M-VERIFIED |
 | Events (older `field_events`, used by `fftrainman_field`) | 8 opcodes (0x00 0x04 0x32 0x36 0x3D 0x3F 0x57 0x6B) | 7 opcodes M-VERIFIED (narrow) |
@@ -82,6 +83,7 @@ Inputs live outside the repository: `..\Mobile\Final_Fantasy_Legends.jar` and
 | Synthetic contracts | `ctest --test-dir build-field -C Release` | nothing |
 | Native decoding vs FFOracle | `python -B tools/trainman/verify_native_assets.py --oracle ../Python --mobile ../Mobile --probe <build>/trainman_asset_probe --output local/native-assets` | Python, clean FFOracle at the pin |
 | Native scene vs offline preparer | `python -B tools/trainman/verify_native_scene.py --oracle ../Python --mobile ../Mobile --field-app <build>/fftrainman_field --output local/native-scene` | + Pillow, SDL2 build |
+| New Game party vs the original jar | `python -B tools/trainman/verify_party.py --oracle <clean FFOracle at the pin> --mobile ../Mobile --probe <build>/trainman_party_probe --output local/party` | + JDK 11+, the research decompile folder (for the jar index) |
 | Mobile field run on a real dump | `<build>/trainman_mobile_field_probe ../Mobile/Scratchpads/Chapter1.sp ../Mobile/Final_Fantasy_Legends.jar <font.ttf> 0 4000` (env `TRAINMAN_SKIP_BATTLES=1`, `TRAINMAN_FIELD_TRACE=1`; optional `key_every frames_dir frame_every` for BMP frames) | retail inputs |
 | RNG, field events, import, audio | see RNG_VERIFICATION, FIELD_EVENTS, IMPORTER, AUDIO, MFI_* in `docs/trainman/` | + JDK for JVM comparisons |
 
@@ -89,7 +91,20 @@ FFOracle pin: `ead8b2c51698c78e43f06dcc869d0515239a8cd4` (`PIN` in
 `tools/trainman/mobile_oracle_smoke.py`). Python tools refuse any other revision or a
 dirty checkout; use a separate clean clone if the active one has edits.
 
-## Latest results (0.0.9)
+## Latest results (0.0.10)
+
+- Record tables: native boot_data tables agree with FFOracle on all six dumps (0 mismatches,
+  version-6 magic included).
+- Party state: `verify_party.py` runs the original jar's New Game (`j.o()V` = research
+  `class_20.method_862`) under FFOracle's JVM oracle and compares every member field: 7,000
+  fields + 50 party values, 0 mismatches (Chapter1, 3, 4, 5, Gladiator Hall).
+- Correction: New Game starts with §0 `v951` in slot 0 (0.0.8 had an empty party).
+- Field ops 0x10-0x13 (member HP/MP, condition repair, full heal) implemented; gil is per
+  inventory side. ftsave v3 keeps the whole party state; v1/v2 saves are refused.
+- 17/17 CTest; the Chapter 1 probe chain and the game smoke (New Game → world map, save,
+  load, walk) are unchanged.
+
+## Results (0.0.9)
 
 - Native GIF/BMP decoding: `verify_native_assets.py` agrees with FFOracle on all six dumps
   with 0 mismatches (Chapter1 and Online now 11,761 values each, the 52 GIF monsters with
@@ -132,8 +147,9 @@ dirty checkout; use a separate clean clone if the active one has edits.
 ## Known limits and open questions
 
 - No battle system (`class_16`): op 0x50 stops at a notice; the debug continue fakes a win
-  without the post-battle map reload, rewards or member stats.
-- No field menu, shops, choices (0x3b/0x3c), item selection, member stats, jobs or inventory.
+  without the post-battle map reload or rewards. The battle port is in progress (full port
+  chosen); tables and party state are its foundation.
+- No field menu, shops, choices (0x3b/0x3c) or item selection (the state they edit exists).
 - Opcodes outside the implemented list stop the field with a named error (the notice shows it);
   palette/effect ops 0x25-0x29 and audio 0x35-0x38 are counted but skipped.
 - Rendering: PixelMplus font and drawn window frames stand in for the jar's font and frame
@@ -149,9 +165,12 @@ dirty checkout; use a separate clean clone if the active one has edits.
 ## Suggested next steps
 
 1. Rebuild on Windows (MSVC) and play New Game to the world map; report anything that differs.
-2. Differential checks of the runtime against FFOracle's JVM-verified Mobile models
+2. The battle system (`class_16`, full port): actors (`class_17`), the damage routines against
+   FFOracle's `mobile_battle_vectors.json`, bsc VM (`method_785`), the turn loop
+   (`method_553`), effects (`class_12`) and drawing (`method_555`). Jar-verify each layer with
+   the oracle the way `verify_party.py` does.
+3. Differential checks of the field runtime against FFOracle's JVM-verified Mobile models
    (`world_map.py`, `field_screen.py`, `field_vm.py` vectors) as native regression tests.
-3. The battle system (`class_16`) ported from the decompile, starting with formation 150.
 4. The field menu (`class_5`) with member stats, items and saves through the original flow.
 5. The jar's own font and window bitmaps; palette ops 0x25-0x29; animated chips.
 
