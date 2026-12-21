@@ -244,6 +244,16 @@ std::optional<Image> pack_entry_image(const Bytes& pack, int entry, int variant)
     const auto s = subs(*blob);
     if (s.empty() || s[0].second <= s[0].first) return std::nullopt;
     const auto p0 = s[0].first;
+    if (p0 + 2 <= blob->size() && ((*blob)[p0] == 'G' || (*blob)[p0] == 'B') && (*blob)[p0] != 'i') {
+        const std::size_t end = std::min(s[0].second, blob->size());
+        auto indexed = decode_indexed(blob->data() + p0, end - p0);
+        if (!indexed) return std::nullopt;
+        if (variant > 0 && std::size_t(variant) < s.size() && s[variant].second > s[variant].first) {
+            const auto a = s[variant].first, z = std::min(s[variant].second, blob->size());
+            if (z > a) apply_palette_variant(*indexed, blob->data() + a, z - a);
+        }
+        return render_indexed(*indexed);
+    }
     if (p0 + 2 > blob->size() || (*blob)[p0] != 'i' || (*blob)[p0 + 1] != 'c') return std::nullopt;
     auto ic = parse_ic(*blob, p0);
     if (!ic) return std::nullopt;

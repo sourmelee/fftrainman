@@ -1,4 +1,4 @@
-# Native Mobile asset decoding — 2026-12-14
+# Native Mobile asset decoding — 2026-12-21
 
 Contract `doja/assets/native-decode-v1`, evidence **M-ASSET**. FFTrainman now reads
 recovered chapter resources directly in portable C++17. No Python, FFOracle or
@@ -12,7 +12,8 @@ offline-baked pixels are needed to build a field scene from a scratchpad.
 | Map records: header, name, both tile layers, attribute planes, triggers, NPC records and event commands | `map_bytes`, `parse_map` | `ffd/mobile/maps.py` |
 | `capk.dat` chip attributes, all eleven words per tile | `parse_capk` | `ffd/mobile/maps.py` |
 | `cpk*` tilesets with palette variants | `tileset_image` | `ffd/tilesets/parser.py` |
-| Picture packs (`chpk`, `ene`, `bg`, `bip`, `feimg`, `img_etc`): `ic` tiles, flips, BGR palettes, RGB palette variants, zipped entries | `pack_entry_image` | `ffd/mobile/images.py`, `ffd/images/ic.py` |
+| Picture packs (`chpk`, `ene`, `bg`, `bip`, `feimg`, `img_etc`): `ic` tiles, flips, BGR palettes, RGB palette variants, zipped entries, GIF entries (Chapter1/Online monsters) | `pack_entry_image` | `ffd/mobile/images.py`, `ffd/images/ic.py` |
+| GIF (first image, LZW, interlace) and uncompressed 1/4/8-bit BMP; DoJa's transparent index 0 (0.0.9) | `decode_gif`, `decode_bmp`, `render_indexed` | Pillow (`images.entry_image`) |
 | `class_18` animations (boot §19 field records and the same blob format), frame drawing with the eight transforms, alpha and fills | `parse_animation`, `render_animation_frame` | `ffd/mobile/anim.py`, `field_chara.py` |
 | `chara_set.dat` member names, sheets, palettes, records | `chara_set_members` | `ffd/characters/parser.py` |
 | §14 field text pairs and the JAR's `sysmes.dat` | `field_names`, `system_messages` | `ffd/mobile/tables.py`, `text.py` |
@@ -25,8 +26,10 @@ from Python's codec by `tools/trainman/generate_cp932_table.py`; it is character
 data, not game content. Every reader bounds-checks its input and rejects malformed data
 with a named error instead of reading out of range.
 
-Not decoded natively yet: GIF and BMP pictures. Only the Chapter1/Online monster
-packs use them (52 entries each); the field path never needs them.
+GIF/BMP (0.0.9): the 52 GIF monster entries of Chapter1 and Online (GIF89a, one image,
+global table, no interlace) and the jar's `icon_all.bmp`, `btl_system.bmp` (8-bit),
+`matrix.bmp`, `se_logo.bmp` (4-bit) and three GIFs decode natively. A transparent pixel
+keeps index 0's colour with alpha 0, as FFOracle's Pillow path does.
 
 ## Differential result
 
@@ -36,18 +39,20 @@ scratchpad and compares every decoded item with FFOracle at
 
 | Dump | Data version | Maps | Tilesets × palettes | Picture entries | Agreeing values | Both rejected | Mismatches |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Chapter1 | 6 | 164 | 150 | 247 | 11,189 | 3 | 0 |
+| Chapter1 | 6 | 164 | 150 | 247 | 11,761 | 3 | 0 |
 | Chapter3 | 8 | 127 | 132 | 317 | 9,174 | 6 | 0 |
 | Chapter4 | 8 | 116 | 144 | 332 | 9,837 | 5 | 0 |
 | Chapter5 | 8 | 105 | 120 | 339 | 8,820 | 5 | 0 |
 | ChapterGladiatorHall | 8 | 10 | 54 | 443 | 9,901 | 3 | 0 |
-| ChapterOnline | 6 | 164 | 150 | 247 | 11,189 | 3 | 0 |
+| ChapterOnline | 6 | 164 | 150 | 247 | 11,761 | 3 | 0 |
 
-Also compared: all 439 `sysmes.dat` messages and their tag expansions, and 53,024
-CP932 samples (random strings, every lead/trail byte pair, every single byte). All
+Chapter1/Online rose from 11,189 values to 11,761 in 0.0.9: the GIF entries (4 palette
+variants each) were "unsupported" before. Also compared: the seven jar GIF/BMP pictures
+against Pillow with DoJa's transparency rule, all 439 `sysmes.dat` messages and their tag
+expansions, and 53,024 CP932 samples (random strings, every lead/trail byte pair, every single byte). All
 agree. "Both rejected" items are truncated animation records and empty slots that
 FFOracle and the native reader both refuse. Every input hash is unchanged afterwards.
-The reviewed record is [contracts/doja-native-assets-v1.json](contracts/doja-native-assets-v1.json).
+The reviewed record is [contracts/doja-native-assets-v2.json](contracts/doja-native-assets-v2.json) (v1: 0.0.4-0.0.8, without GIF/BMP).
 
 **Version 6 dumps.** Chapter1 and Online carry app-data version 6. They differ from
 version 8 only in boot §1 (magic records, 51-byte body), which these readers do not

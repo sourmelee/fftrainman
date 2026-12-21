@@ -7,6 +7,16 @@ canonical version is `VERSION` (mirrored in `CMakeLists.txt` and
 
 ## [Unreleased]
 
+## [0.0.9] - 2026-12-21
+
+### Added
+- Native GIF (LZW, interlace, first image) and uncompressed 1/4/8-bit BMP decoding with
+  DoJa's transparent index 0 (`decode_gif`, `decode_bmp`, `render_indexed`); picture-pack
+  GIF entries with palette variants (Chapter1/Online monsters) through `pack_entry_image`.
+- `trainman_asset_probe --jar` reports the jar's GIF/BMP pictures; `verify_native_assets.py`
+  compares them and no longer skips GIF pack entries.
+- Synthetic GIF/BMP contracts in `trainman_native_asset_contracts`.
+
 ## [0.0.8] - 2026-12-21
 
 ### Added

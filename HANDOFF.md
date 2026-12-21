@@ -1,7 +1,7 @@
 # FFTrainman handoff
 
 Entry point for anyone continuing FFTrainman, human or agent. Updated 2026-12-21
-for **0.0.8**. Original code is now GPL-3.0-or-later. See [NOTICE.md](NOTICE.md). Rules for changes are in [AGENTS.md](AGENTS.md).
+for **0.0.9**. Original code is now GPL-3.0-or-later. See [NOTICE.md](NOTICE.md). Rules for changes are in [AGENTS.md](AGENTS.md).
 
 ## Reviewed field reference contract
 
@@ -40,7 +40,7 @@ jar-verified through its JVM oracle. Nothing in FFSeraph or FFOracle is edited f
 
 | Area | State | Confidence |
 | --- | --- | --- |
-| Asset decoding | Native: maps, chips, tilesets, `ic` pictures, field animations, character sets, text, tags. Not GIF/BMP pictures | M-ASSET, zero mismatches on six dumps |
+| Asset decoding | Native: maps, chips, tilesets, `ic`, GIF and BMP pictures (monsters, jar UI bitmaps), field animations, character sets, text, tags | M-ASSET, zero mismatches on six dumps |
 | Field | Scene built at startup from any 2D map; provisional collision (layer-0 pass bits); 15 Hz walk; camera | Scene M-ASSET; movement/collision HYPOTHESIS |
 | Mobile field runtime (`mobile_field.cpp`) | Native port of `class_10`: event scheduler with call stacks and waits, ~45 opcodes, map loads and changes, charas (player, wander, command lists, collision), message window, fades, shake, far backdrops, 3D view (op 0x42), party add/remove, name input and battle hand-offs | HIGH/MEDIUM per [MOBILE_FIELD_RUNTIME.md](docs/trainman/MOBILE_FIELD_RUNTIME.md); not M-VERIFIED |
 | Events (older `field_events`, used by `fftrainman_field`) | 8 opcodes (0x00 0x04 0x32 0x36 0x3D 0x3F 0x57 0x6B) | 7 opcodes M-VERIFIED (narrow) |
@@ -89,7 +89,17 @@ FFOracle pin: `ead8b2c51698c78e43f06dcc869d0515239a8cd4` (`PIN` in
 `tools/trainman/mobile_oracle_smoke.py`). Python tools refuse any other revision or a
 dirty checkout; use a separate clean clone if the active one has edits.
 
-## Latest results (0.0.8)
+## Latest results (0.0.9)
+
+- Native GIF/BMP decoding: `verify_native_assets.py` agrees with FFOracle on all six dumps
+  with 0 mismatches (Chapter1 and Online now 11,761 values each, the 52 GIF monsters with
+  4 palette variants included) and on the jar's seven GIF/BMP pictures. New synthetic
+  contracts cover LZW, interlace, palette variants, 1/4/8-bit and top-down BMP, rejection.
+- Battle port (next): the full `class_16` port was chosen. FFOracle's jar-verified models
+  (tables, progression, battle math, bsc) take precedence over the research decompile,
+  which is an older build than the jar (FFOracle `mobile_runtime.md`, `progression.py`).
+
+## Results (0.0.8)
 
 - 17/17 CTest on Linux GCC 13; the new `trainman_mobile_field_contracts` pins the scheduler,
   map-load, message, fade, party, name/battle hand-off and save v2 rules on a synthetic chapter.
@@ -134,7 +144,6 @@ dirty checkout; use a separate clean clone if the active one has edits.
   x, y, dir. Recorded here; FFOracle is not edited from this repository.
 - The older `fftrainman_field` shell (Lux Village / Chapter3 menu scene) is unchanged and still
   uses the 8-opcode event subset.
-- GIF/BMP monster pictures (Chapter1/Online) are not decoded natively.
 - Online dump: its `snd.dat` is a truncated ZIP; it otherwise mirrors Chapter1's data.
 
 ## Suggested next steps

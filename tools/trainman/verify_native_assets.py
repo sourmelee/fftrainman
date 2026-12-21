@@ -81,8 +81,6 @@ def reference_chapter(files, oracle):
         pack, entries = files[name], {}
         for entry in range(images.entry_count(pack)):
             def one():
-                if images.picture_kind(pack, entry) in ("gif", "bmp"):
-                    return "unsupported"
                 return [crc_image(images.entry_image(pack, entry, variant)) for variant in range(4)]
             entries[str(entry)] = guarded(one)
         out["packs"][name] = entries
@@ -213,6 +211,23 @@ def main():
     sysmes_mismatch = sum(1 for a, b in zip(native or [], reference) if a != b) + abs(len(native or []) - len(reference))
     result["sysmes"] = {"messages": len(reference), "mismatches": sysmes_mismatch}
     total_mismatch += sysmes_mismatch
+    # Jar GIF/BMP pictures: Pillow decoding with DoJa's setTransparentIndex(0).
+    from PIL import Image as PILImage
+    native_pictures = json.loads(run.stdout).get("pictures", {}) if run.returncode == 0 else {}
+    picture_mismatch, picture_names = 0, []
+    with zipfile.ZipFile(jar) as archive:
+        for name in sorted(archive.namelist()):
+            if not name.lower().endswith((".gif", ".bmp")):
+                continue
+            picture_names.append(name)
+            im = PILImage.open(io.BytesIO(archive.read(name)))
+            im.load()
+            rgba = im.convert("RGB").convert("RGBA")
+            rgba.putalpha(im.point(lambda v: 0 if v == 0 else 255, "L"))
+            if native_pictures.get(name) != crc_image(rgba):
+                picture_mismatch += 1
+    result["jar_pictures"] = {"pictures": picture_names, "mismatches": picture_mismatch}
+    total_mismatch += picture_mismatch
     rng = random.Random(20261214)
     samples = [bytes(rng.randrange(256) for _ in range(rng.randrange(1, 24))) for _ in range(20000)]
     samples += [bytes([lead, trail]) for lead in range(0x80, 0x100) for trail in range(0x100)]

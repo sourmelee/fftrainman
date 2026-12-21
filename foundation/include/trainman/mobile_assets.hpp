@@ -83,9 +83,22 @@ enum class PictureKind { none, ic, gif, bmp };
 std::size_t pack_entry_count(const Bytes& pack);
 bool pack_entry_present(const Bytes& pack, int entry);
 PictureKind pack_picture_kind(const Bytes& pack, int entry);
-// images.entry_image(pack, entry, variant). Only ic pictures decode natively; GIF/BMP
-// entries (Chapter1/Online monsters) return nullopt with kind gif/bmp.
+// images.entry_image(pack, entry, variant): ic, GIF (Chapter1/Online monsters) and BMP
+// entries; a palette variant replaces the first colours; index 0 is transparent.
 std::optional<Image> pack_entry_image(const Bytes& pack, int entry, int variant = 0);
+
+// Paletted GIF (first image, LZW) and uncompressed 1/4/8-bit BMP, bounded (sides <= 2048).
+struct IndexedImage {
+    unsigned width = 0, height = 0;
+    std::vector<std::uint8_t> index;
+    std::vector<std::array<std::uint8_t, 3>> palette;   // RGB
+};
+std::optional<IndexedImage> decode_gif(const std::uint8_t* data, std::size_t size);
+std::optional<IndexedImage> decode_bmp(const std::uint8_t* data, std::size_t size);
+std::optional<IndexedImage> decode_indexed(const std::uint8_t* data, std::size_t size);
+void apply_palette_variant(IndexedImage&, const std::uint8_t* rgb, std::size_t size);
+// DoJa setTransparentIndex(0): index 0 transparent, others opaque palette colours.
+Image render_indexed(const IndexedImage&);
 // tilesets.parser.MobileTilesetResolver.get(entry, palette) for cpk tilesets.
 std::optional<Image> tileset_image(const Chapter&, int entry, int palette);
 // Pillow Image.alpha_composite arithmetic, clipped at the canvas edges.

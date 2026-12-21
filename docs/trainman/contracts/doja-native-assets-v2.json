@@ -1,0 +1,166 @@
+{
+  "contract": "doja/assets/native-decode-v2",
+  "evidence": "M-ASSET",
+  "date": "2026-12-21",
+  "reference": {
+    "repository": "sourmelee/ffl-ffd-analysis",
+    "revision": "ead8b2c51698c78e43f06dcc869d0515239a8cd4",
+    "models": [
+      "ffd/mobile/tables.py",
+      "ffd/mobile/maps.py",
+      "ffd/tilesets/parser.py",
+      "ffd/mobile/images.py",
+      "ffd/images/ic.py",
+      "ffd/mobile/anim.py",
+      "ffd/mobile/field_chara.py",
+      "ffd/characters/parser.py",
+      "ffd/mobile/text.py",
+      "Python cp932 codec",
+      "Pillow GIF/BMP decoding (jar pictures)"
+    ]
+  },
+  "build": "Linux x86-64, GCC 13, Release; Windows MSVC not rebuilt by this run",
+  "probe": "trainman_asset_probe",
+  "probe_sha256": "e869c52572745e6d402de2fa657d1bf1b4ef2bbbc0ed140a430570e47eca0f78",
+  "inputs_sha256": {
+    "Final_Fantasy_Legends.jar": "83bca60ee71ab558e5b700f1abf6971b2e2bd87675ac911bf31e40410a811eb7",
+    "Chapter1.sp": "147e1b14ec10355b8162ead14d78e732742ec841fe58077503236a38afbf73e0",
+    "Chapter3.sp": "1b78a67543ff365e810a05438de3fdd136790be8202a0c693a85e4aee4169123",
+    "Chapter4.sp": "8dc6aea256664c34d95ce9165109b55345066abeede17703794704ebdd36ffe5",
+    "Chapter5.sp": "ea0d562853d2856b0884d93cb52b568d39a327195296549df66bbcf674845f2a",
+    "ChapterGladiatorHall.sp": "1fd285436ff7ff2006e14d580e3fba42234bb59a7a50653cc903eb3d6e134351",
+    "ChapterOnline.sp": "e4f66a7e15cfc9abcd1a2178285af323b8316ad18ba1c3741a75e981a88261c1"
+  },
+  "chapters": {
+    "Chapter1": {
+      "app_data_version": 6,
+      "counts": {
+        "maps": 164,
+        "capk": 32,
+        "tilesets": 150,
+        "packs": 6,
+        "records": 24,
+        "members": 20,
+        "names": 848,
+        "pack_entries": 247,
+        "unsupported_pictures": 0
+      },
+      "agree": 11761,
+      "both_rejected": 3,
+      "mismatch_count": 0
+    },
+    "Chapter3": {
+      "app_data_version": 8,
+      "counts": {
+        "maps": 127,
+        "capk": 27,
+        "tilesets": 132,
+        "packs": 6,
+        "records": 32,
+        "members": 20,
+        "names": 451,
+        "pack_entries": 317,
+        "unsupported_pictures": 0
+      },
+      "agree": 9174,
+      "both_rejected": 6,
+      "mismatch_count": 0
+    },
+    "Chapter4": {
+      "app_data_version": 8,
+      "counts": {
+        "maps": 116,
+        "capk": 23,
+        "tilesets": 144,
+        "packs": 6,
+        "records": 34,
+        "members": 20,
+        "names": 666,
+        "pack_entries": 332,
+        "unsupported_pictures": 0
+      },
+      "agree": 9837,
+      "both_rejected": 5,
+      "mismatch_count": 0
+    },
+    "Chapter5": {
+      "app_data_version": 8,
+      "counts": {
+        "maps": 105,
+        "capk": 23,
+        "tilesets": 120,
+        "packs": 6,
+        "records": 35,
+        "members": 20,
+        "names": 469,
+        "pack_entries": 339,
+        "unsupported_pictures": 0
+      },
+      "agree": 8820,
+      "both_rejected": 5,
+      "mismatch_count": 0
+    },
+    "ChapterGladiatorHall": {
+      "app_data_version": 8,
+      "counts": {
+        "maps": 10,
+        "capk": 11,
+        "tilesets": 54,
+        "packs": 6,
+        "records": 52,
+        "members": 20,
+        "names": 1390,
+        "pack_entries": 443,
+        "unsupported_pictures": 0
+      },
+      "agree": 9901,
+      "both_rejected": 3,
+      "mismatch_count": 0
+    },
+    "ChapterOnline": {
+      "app_data_version": 6,
+      "counts": {
+        "maps": 164,
+        "capk": 32,
+        "tilesets": 150,
+        "packs": 6,
+        "records": 24,
+        "members": 20,
+        "names": 848,
+        "pack_entries": 247,
+        "unsupported_pictures": 0
+      },
+      "agree": 11761,
+      "both_rejected": 3,
+      "mismatch_count": 0
+    }
+  },
+  "sysmes": {
+    "messages": 439,
+    "mismatches": 0
+  },
+  "cp932": {
+    "samples": 53024,
+    "mismatches": 0
+  },
+  "limitations": [
+    "Agreement with FFOracle models (and Pillow for the jar pictures), not original-runtime execution",
+    "Packs compared for palette variants 0-3 and tilesets for palettes 0-5",
+    "Only the first image of a GIF is decoded; no shipped picture has more",
+    "Map, chip and picture coverage is every record reachable from the dumps' directories; synthetic malformed inputs are covered by trainman_native_asset_contracts"
+  ],
+  "fftrainman_version": "0.0.9",
+  "jar_pictures": {
+    "pictures": [
+      "160.gif",
+      "48.gif",
+      "96.gif",
+      "btl_system.bmp",
+      "icon_all.bmp",
+      "matrix.bmp",
+      "se_logo.bmp"
+    ],
+    "mismatches": 0
+  },
+  "supersedes": "doja/assets/native-decode-v1 (GIF/BMP were unsupported there)"
+}

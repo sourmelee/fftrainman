@@ -248,11 +248,96 @@ void reference_contracts() {
     fs::remove(png);
     fs::remove(dir);
 }
+
+// Paletted GIF/BMP (Chapter1/Online monsters, jar UI bitmaps). The GIF is a synthetic
+// 7x5 picture written by Pillow; BMPs are built here.
+void indexed_contracts() {
+    const unsigned char gif_bytes[] =
+        "\x47\x49\x46\x38\x37\x61\x07\x00\x05\x00\x82\x00\x00\x00\x00\x00\xff\x00\x00\x00\xff\x00\x00\x00\xff\x0a"
+        "\x14\x1e\x28\x32\x3c\x46\x50\x5a\x64\x6e\x78\x2c\x00\x00\x00\x00\x07\x00\x05\x00\x00\x08\x19\x00\x01\x0c"
+        "\x30\x10\x80\xc0\x01\x01\x05\x04\x12\x34\x88\x50\x61\xc1\x83\x09\x07\x3e\x6c\x38\x30\x20\x00\x3b";
+    Bytes gif(gif_bytes, gif_bytes + sizeof gif_bytes - 1);
+    auto expected = [](unsigned x, unsigned y) { return (x * 3 + y * 5) % 8; };
+    auto g = decode_gif(gif.data(), gif.size());
+    bool same = g && g->width == 7 && g->height == 5 && g->palette.size() == 8;
+    for (unsigned y = 0; same && y < 5; ++y)
+        for (unsigned x = 0; x < 7; ++x) same = same && g->index[y * 7 + x] == expected(x, y);
+    check(same, "GIF LZW indices and global palette");
+    Bytes interlaced = gif;
+    interlaced[46] |= 0x40;                                   // image descriptor flags
+    g = decode_gif(interlaced.data(), interlaced.size());
+    const unsigned order[5] = {0, 4, 2, 1, 3};                 // stream row r lands on order[r]
+    same = bool(g);
+    for (unsigned r = 0; same && r < 5; ++r)
+        for (unsigned x = 0; x < 7; ++x) same = same && g->index[order[r] * 7 + x] == expected(x, r);
+    check(same, "GIF interlaced row order");
+    check(!decode_gif(gif.data(), 40), "truncated GIF rejected");
+    Bytes bad = gif;
+    bad[47] = 12;                                             // LZW minimum code size out of range
+    check(!decode_gif(bad.data(), bad.size()), "bad LZW code size rejected");
+    const auto rgba = render_indexed(*decode_gif(gif.data(), gif.size()));
+    check(rgba.pixels[0] == px(0, 0, 0, 0) && rgba.pixels[1] == px(0, 0, 255, 255), "index 0 transparent, others opaque");
+
+    // Pack entry: GIF picture + one RGB palette variant replacing the first colours.
+    Bytes entry;
+    be32(entry, 12); be32(entry, 12 + std::uint32_t(gif.size())); be32(entry, 12 + std::uint32_t(gif.size()) + 6);
+    entry.insert(entry.end(), gif.begin(), gif.end());
+    for (unsigned char c : {9, 9, 9, 1, 2, 3}) entry.push_back(c);
+    Bytes pack;
+    be32(pack, 8); be32(pack, 8 + std::uint32_t(entry.size()));
+    pack.insert(pack.end(), entry.begin(), entry.end());
+    check(pack_picture_kind(pack, 0) == PictureKind::gif, "GIF picture kind");
+    const auto base = pack_entry_image(pack, 0, 0), variant = pack_entry_image(pack, 0, 1);
+    check(base && base->pixels[3] == px(255, 0, 0, 255), "GIF pack entry decodes");
+    check(variant && variant->pixels[3] == px(1, 2, 3, 255) && variant->pixels[1] == px(0, 0, 255, 255),
+          "GIF palette variant replaces the first colours only");
+
+    auto bmp = [](unsigned w, int h, unsigned bpp, std::uint32_t compression, const std::vector<unsigned>& rows) {
+        const unsigned colors = 1u << bpp, stride = (w * bpp + 31) / 32 * 4;
+        const unsigned hh = unsigned(h < 0 ? -h : h);
+        Bytes b{'B', 'M'};
+        auto le = [&](std::uint32_t v, int n) { for (int i = 0; i < n; ++i) b.push_back(std::uint8_t(v >> (8 * i))); };
+        le(0, 4); le(0, 4); le(54 + 4 * colors, 4);
+        le(40, 4); le(w, 4); le(std::uint32_t(h), 4); le(1, 2); le(bpp, 2); le(compression, 4);
+        le(stride * hh, 4); le(0, 4); le(0, 4); le(0, 4); le(0, 4);
+        for (unsigned i = 0; i < colors; ++i) { b.push_back(std::uint8_t(i)); b.push_back(std::uint8_t(2 * i)); b.push_back(std::uint8_t(3 * i)); b.push_back(0); }
+        for (unsigned r = 0; r < hh; ++r) {
+            Bytes row(stride, 0);
+            for (unsigned x = 0; x < w; ++x) {
+                const unsigned v = rows[r * w + x];
+                if (bpp == 8) row[x] = std::uint8_t(v);
+                else if (bpp == 4) row[x / 2] |= std::uint8_t(v << (x % 2 ? 0 : 4));
+                else row[x / 8] |= std::uint8_t(v << (7 - x % 8));
+            }
+            b.insert(b.end(), row.begin(), row.end());
+        }
+        return b;
+    };
+    // Stored rows, bottom-up for positive heights: stored row 0 = image row h-1.
+    const std::vector<unsigned> stored8 = {1, 2, 3, 4, 5, 6};
+    auto b8 = bmp(3, 2, 8, 0, stored8);
+    auto i8 = decode_bmp(b8.data(), b8.size());
+    check(i8 && i8->index == std::vector<std::uint8_t>({4, 5, 6, 1, 2, 3}), "8-bit BMP bottom-up rows");
+    check(i8 && i8->palette[2] == std::array<std::uint8_t, 3>{6, 4, 2}, "BMP BGRx palette");
+    auto td = bmp(3, -2, 8, 0, stored8);
+    auto itd = decode_bmp(td.data(), td.size());
+    check(itd && itd->index == std::vector<std::uint8_t>({1, 2, 3, 4, 5, 6}), "top-down BMP");
+    auto b4 = bmp(3, 1, 4, 0, {15, 0, 7});
+    auto i4 = decode_bmp(b4.data(), b4.size());
+    check(i4 && i4->index == std::vector<std::uint8_t>({15, 0, 7}), "4-bit BMP nibbles");
+    auto b1 = bmp(9, 1, 1, 0, {1, 0, 1, 1, 0, 0, 0, 0, 1});
+    auto i1 = decode_bmp(b1.data(), b1.size());
+    check(i1 && i1->index == std::vector<std::uint8_t>({1, 0, 1, 1, 0, 0, 0, 0, 1}), "1-bit BMP bits");
+    auto rle = bmp(3, 2, 8, 1, stored8);
+    check(!decode_bmp(rle.data(), rle.size()), "compressed BMP rejected");
+    check(!decode_bmp(b8.data(), b8.size() - 2), "truncated BMP rejected");
+}
 } // namespace
 
 int main() {
     text_contracts();
     image_contracts();
+    indexed_contracts();
     reference_contracts();
     animation_contracts();
     map_contracts();

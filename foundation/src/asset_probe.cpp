@@ -123,8 +123,6 @@ void chapter_report(const Chapter& ch, std::ostream& out) {
         const auto count = pack_entry_count(*pack);
         for (std::size_t e = 0; e < count; ++e) {
             out << (e ? "," : "") << '"' << e << "\":" << guarded([&] {
-                const auto kind = pack_picture_kind(*pack, int(e));
-                if (kind == PictureKind::gif || kind == PictureKind::bmp) return std::string("\"unsupported\"");
                 std::ostringstream o;
                 o << '[';
                 for (int v = 0; v < 4; ++v) o << (v ? "," : "") << image_value(pack_entry_image(*pack, int(e), v));
@@ -179,17 +177,30 @@ int main(int argc, char** argv) {
             std::cout << "}\n";
         } else if (args.size() == 2 && args[0] == "--jar") {
             const auto members = read_zip(read_local_file(std::filesystem::u8path(args[1]), 8 * 1024 * 1024));
+            std::ostringstream pictures;
+            bool found = false, first_picture = true;
+            std::string sysmes;
             for (const auto& m : members) {
+                const auto dot = m.name.rfind('.');
+                const std::string ext = dot == std::string::npos ? "" : m.name.substr(dot);
+                if (ext == ".gif" || ext == ".bmp") {
+                    pictures << (first_picture ? "" : ",") << '"' << m.name << "\":" << guarded([&] {
+                        const auto image = decode_indexed(m.data.data(), m.data.size());
+                        return image_value(image ? std::optional<Image>(render_indexed(*image)) : std::nullopt);
+                    });
+                    first_picture = false;
+                }
                 if (m.name != "sysmes.dat") continue;
+                found = true;
                 const auto messages = system_messages(m.data);
-                std::cout << "{\"sysmes\":[";
+                std::ostringstream o;
                 for (std::size_t i = 0; i < messages.size(); ++i)
-                    std::cout << (i ? "," : "") << '[' << crc_text(messages[i]) << ',' << tag_value(messages[i]) << ']';
-                std::cout << "]}\n";
-                return 0;
+                    o << (i ? "," : "") << '[' << crc_text(messages[i]) << ',' << tag_value(messages[i]) << ']';
+                sysmes = o.str();
             }
-            std::cerr << "sysmes.dat missing\n";
-            return 1;
+            if (!found) { std::cerr << "sysmes.dat missing\n"; return 1; }
+            std::cout << "{\"sysmes\":[" << sysmes << "],\"pictures\":{" << pictures.str() << "}}\n";
+            return 0;
         } else if (args.size() == 1 && args[0] == "--cp932") {
             // stdin: one hex string per line; stdout: CRC32 of the UTF-8 decoding per line.
             std::string line;

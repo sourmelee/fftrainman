@@ -1,4 +1,4 @@
-# FFTrainman v0.0.8
+# FFTrainman v0.0.9
 
 Independent preservation engine for Final Fantasy Legends Mobile (DoJa).
 It reads your own recovered JAR and scratchpads natively and offers a walkable field
@@ -42,7 +42,7 @@ F10 closes. Details and limits: [field prototype](docs/trainman/FIELD_PROTOTYPE.
 | Area | State | Evidence |
 | --- | --- | --- |
 | Containers | JAR/JAM/SP inspection with bounded ZIP/DEFLATE | M-ASSET, [IMPORTER.md](docs/trainman/IMPORTER.md) |
-| Asset decoding | Maps, chip attributes, tilesets, `ic` pictures, field animations, character sets, field/system text, CP932, tags — native C++ | M-ASSET, zero mismatches against FFOracle on all six dumps, [NATIVE_ASSETS.md](docs/trainman/NATIVE_ASSETS.md) |
+| Asset decoding | Maps, chip attributes, tilesets, `ic`/GIF/BMP pictures, field animations, character sets, field/system text, CP932, tags — native C++ | M-ASSET, zero mismatches against FFOracle on all six dumps, [NATIVE_ASSETS.md](docs/trainman/NATIVE_ASSETS.md) |
 | Field | Native scene from any 2D map; provisional collision; 8 event opcodes | M-ASSET scene; 7 opcodes M-VERIFIED in narrow scope |
 | Menu | Read-only party, items, equipment, status, config (Chapter3 snapshot) | Values read by original routines; UI is ENHANCEMENT |
 | RNG | DoJa Rand | M-VERIFIED, [RNG_VERIFICATION.md](docs/trainman/RNG_VERIFICATION.md) |
