@@ -1,4 +1,4 @@
-# FFTrainman v0.0.13
+# FFTrainman v0.0.14
 
 Independent preservation engine for Final Fantasy Legends Mobile (DoJa).
 It reads your own recovered JAR and scratchpads natively and offers a walkable field
@@ -27,7 +27,7 @@ package). To build it yourself: [BUILDING.md](BUILDING.md).
 
 On the prepared Windows checkout (built with SDL2, see [BUILD.md](docs/trainman/BUILD.md)):
 
-- `Run FFTrainman.cmd` opens the title screen: New Game (runs Chapter 1 natively, including
+- `Run FFTrainman.cmd` opens the original title screen (press any key for the menu): New Game (runs Chapter 1 natively, including
   the 3D airship and world map, name entry and a debug continue past the first battle), Load
   Game, Options and the Prototype Map. Saves live in `saves\` (saves older than 0.0.10 are refused).
   See [title and saves](docs/trainman/TITLE_AND_SAVES.md).
@@ -53,7 +53,8 @@ F10 closes. Details and limits: [field prototype](docs/trainman/FIELD_PROTOTYPE.
 | Audio | MFi decoding, loop dispatch, tempo, notes, volume, pitch bend, pan; diagnostic tones to WAV or SDL2 | M-ASSET against an independent parser; handset instruments and in-game playback pending, [AUDIO.md](docs/trainman/AUDIO.md) |
 | Party state | Members, jobs, equipment, abilities and New Game from the chapter's own data | New Game M-VERIFIED against the original jar, [PARTY_STATE.md](docs/trainman/PARTY_STATE.md) |
 | Mobile field runtime | Event scheduler, ~45 opcodes, map changes, charas and collision, messages, fades, shake, far backdrops, 3D view, party | HIGH/MEDIUM per [MOBILE_FIELD_RUNTIME.md](docs/trainman/MOBILE_FIELD_RUNTIME.md) |
-| Title, New Game, saves, options | Title, Chapter 1 to the world map, native save slots (v2), name entry, options | UI and save format ENHANCEMENT, [TITLE_AND_SAVES.md](docs/trainman/TITLE_AND_SAVES.md) |
+| Title, New Game, saves, options | The jar's title, Chapter 1 to the world map, native save slots (v3), name entry, options | Title picture M-VERIFIED; save format and options ENHANCEMENT, [TITLE_AND_SAVES.md](docs/trainman/TITLE_AND_SAVES.md) |
+| Effect engine | Battle effects and the title logo (`btlefc.dat`, `btlanm.dat`) | Title M-VERIFIED, effect frames M-ASSET, [EFFECTS.md](docs/trainman/EFFECTS.md) |
 | Battle | In progress: damage/hit/status routines match the original jar's vectors; battles still show a notice with a debug continue | [BATTLE.md](docs/trainman/BATTLE.md) |
 | Menus, audio in the game | Not started | — |
 

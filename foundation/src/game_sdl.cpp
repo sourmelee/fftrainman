@@ -7,6 +7,7 @@
 // shell says so and offers a labelled debug continue. Nothing here is M-VERIFIED.
 #define SDL_MAIN_HANDLED
 #include <SDL.h>
+#include "trainman/mobile_effects.hpp"
 #include "trainman/mobile_field.hpp"
 #include "trainman/native_scene.hpp"
 #include "trainman/save.hpp"
@@ -125,6 +126,8 @@ public:
         if (!cfg_.jar.empty())
             for (const auto& m : doja::read_zip(doja::read_local_file(cfg_.jar, 8 << 20)))
                 if (m.name == "sysmes.dat" && m.valid) system_ = doja::assets::system_messages(m.data);
+                else if (m.name == "icon_all.bmp" && m.valid)
+                    if (const auto ix = doja::assets::decode_indexed(m.data.data(), m.data.size())) icons_ = doja::assets::render_indexed(*ix);
     }
     int run();
 private:
@@ -140,8 +143,12 @@ private:
     SDL_Window* window_ = nullptr;
     SDL_Renderer* r_ = nullptr;
     std::map<std::string, Texture> panels_, lines_;
-    Texture logo_{nullptr, SDL_DestroyTexture};
-    unsigned logo_w_ = 0, logo_h_ = 0;
+    Image title_{256, 336, 0xFFFFFFFFu};           // the jar's 256 x 336 title picture (t.a(0))
+    std::uint32_t title_text_ = 0xFF000000u;       // record field 939 (j.ab)
+    std::optional<Image> icons_;                   // icon_all.bmp from the jar (j.a[0])
+    bool title_menu_ = false;                      // j.V: 1 = PUSH ANY KEY, 2 = menu
+    unsigned title_ticks_ = 0;                     // j.D
+    std::map<std::string, Image> text_images_;
     Texture frame_{nullptr, SDL_DestroyTexture};
     Image screen_{240, 320, 0xFF000000u};
 
@@ -163,13 +170,18 @@ private:
     SDL_Texture* panel(const std::string& text, unsigned height);
     SDL_Texture* line(const std::string& text);
     void draw_panel(const std::string& text, unsigned height, int x, int y, bool selected);
-    void load_logo();
+    void load_title();
+    void put_text(const std::string&, int x, int top, std::uint32_t argb);
+    int text_width(const std::string& s) const { return int(font_.measure(s)); }
+    std::string sysmes(int index, const char* fallback) const {
+        return index >= 0 && std::size_t(index) < system_.size() && !system_[std::size_t(index)].empty() ? system_[std::size_t(index)] : fallback;
+    }
     void apply_window();
     void persist_options();
     void refresh_slots();
     std::string slot_label(int slot) const;
 
-    void go_title() { mode_ = Mode::title; after_slots_ = Mode::title; cursor_ = 0; world_.reset(); SDL_StopTextInput(); }
+    void go_title() { mode_ = Mode::title; after_slots_ = Mode::title; cursor_ = 0; title_menu_ = false; title_ticks_ = 0; world_.reset(); SDL_StopTextInput(); }
     void show_notice(const std::string& text) { notice_ = text; mode_ = Mode::notice; }
     std::unique_ptr<mfield::Field> make_world();
     void new_game();
@@ -188,6 +200,7 @@ private:
     void tick();
     void render();
     void draw_title();
+    std::vector<std::string> title_entries() const;
     void draw_options();
     void draw_slots();
     void draw_pause();
@@ -223,32 +236,31 @@ void App::draw_panel(const std::string& text, unsigned height, int x, int y, boo
     SDL_Rect dest{x, y, 240, int(height)};
     checked(SDL_RenderCopy(r_, t, nullptr, &dest));
 }
-void App::load_logo() {
-    // The title picture is img_etc.dat entry 1. Chapter 1 does not carry it, so sibling
-    // scratchpads in the same folder are tried (pixel-identical in Chapters 3, 5 and Gladiator Hall).
-    std::vector<std::filesystem::path> candidates{cfg_.scratchpad};
+void App::load_title() {
+    // j.java case 1: the chapter record (§0 fields 938..941) names three bank-7 effects; they
+    // run to their end and are drawn over the background colour into a 256 x 336 picture.
     try {
-        for (const auto& entry : std::filesystem::directory_iterator(cfg_.scratchpad.parent_path()))
-            if (entry.path().extension() == ".sp" && entry.path() != cfg_.scratchpad) candidates.push_back(entry.path());
+        const auto tables = mdata::read_tables(*chapter_);
+        if (chapter_->chapter_id() >= tables.chapters.size()) return;
+        const auto& rec = tables.chapters[chapter_->chapter_id()];
+        std::array<std::array<int, 2>, 3> pos{};
+        for (std::size_t k = 0; k < 3; ++k) pos[k] = {rec.v941[k][0], rec.v941[k][1]};
+        title_ = mfx::compose_title(*chapter_, rec.v940, pos, mfx::jar_colour(rec.v938));
+        title_text_ = mfx::jar_colour(rec.v939);
     } catch (const std::exception&) {}
-    std::sort(candidates.begin() + 1, candidates.end());
-    for (const auto& path : candidates) {
-        try {
-            std::unique_ptr<doja::assets::Chapter> other;
-            const doja::assets::Chapter* chapter = chapter_.get();
-            if (path != cfg_.scratchpad) {
-                other = std::make_unique<doja::assets::Chapter>(doja::read_scratchpad(doja::read_local_file(path, 800064)));
-                chapter = other.get();
-            }
-            const auto* pack = chapter->find("img_etc.dat");
-            if (!pack || doja::assets::pack_entry_count(*pack) < 2 ||
-                doja::assets::pack_picture_kind(*pack, 1) != doja::assets::PictureKind::ic) continue;
-            const auto image = doja::assets::pack_entry_image(*pack, 1, 0);
-            if (!image || image->width == 0 || image->width > 240 || image->height > 200) continue;
-            logo_ = texture(r_, *image);
-            logo_w_ = image->width; logo_h_ = image->height;
-            return;
-        } catch (const std::exception&) {}
+}
+void App::put_text(const std::string& s, int x, int top, std::uint32_t argb) {
+    if (s.empty()) return;
+    auto it = text_images_.find(s);
+    if (it == text_images_.end()) {
+        if (text_images_.size() > 128) text_images_.clear();
+        it = text_images_.emplace(s, font_.line(s)).first;
+    }
+    const Image& t = it->second;
+    for (unsigned j = 0; j < t.height; ++j) for (unsigned i = 0; i < t.width; ++i) {
+        const int px = x + int(i), py = top - 1 + int(j);
+        if ((t.pixels[j * t.width + i] >> 24) && px >= 0 && py >= 0 && px < 240 && py < 320)
+            screen_.pixels[std::size_t(py) * 240 + std::size_t(px)] = argb | 0xFF000000u;
     }
 }
 void App::apply_window() {
@@ -359,6 +371,14 @@ void App::write_slot(int slot) {
 
 // ------------------------------------------------------------------------------ input
 void App::press_title(Key key) {
+    if (!title_menu_) {                                        // PUSH ANY KEY
+        title_menu_ = true;
+        refresh_slots();                                       // the jar starts on Load when a save exists
+        cursor_ = 0;
+        for (std::size_t i = 0; i < slot_cache_.size(); ++i)
+            if (slot_cache_[i] && slot_cache_[i]->chapter_crc == chapter_crc_) { cursor_ = 1; break; }
+        return;
+    }
     constexpr int count = 4;
     if (key == Key::up) cursor_ = (cursor_ + count - 1) % count;
     else if (key == Key::down) cursor_ = (cursor_ + 1) % count;
@@ -461,6 +481,7 @@ std::uint32_t App::held_keys() const {
 }
 void App::tick() {
     if (toast_ticks_) --toast_ticks_;
+    if (mode_ == Mode::title) ++title_ticks_;
     if (mode_ != Mode::play || !world_) return;
     mfield::Input in;
     in.pressed = pressed_;
@@ -480,28 +501,53 @@ void App::tick() {
 }
 
 // ---------------------------------------------------------------------------- drawing
+// The jar's title (j.c(Graphics), V 1 and 2). Text is FFTrainman's font (ENHANCEMENT); the
+// picture, icons, positions, colours and window are the jar's. Menu entries 3 and 4 are
+// FFTrainman's (the jar offers story select, server save, help and the official site).
+std::vector<std::string> App::title_entries() const {
+    return {options_.language ? "New Game" : sysmes(375, "ニューゲーム"), options_.language ? "Load Game" : sysmes(376, "ロードゲーム"),
+            tr("オプション", "Options"), tr("試作マップ", "Prototype Map")};
+}
 void App::draw_title() {
-    if (logo_) {
-        SDL_Rect dest{(240 - int(logo_w_)) / 2, 16, int(logo_w_), int(logo_h_)};
-        checked(SDL_RenderCopy(r_, logo_.get(), nullptr, &dest));
+    for (unsigned y = 0; y < 320; ++y)
+        std::copy_n(title_.pixels.begin() + std::ptrdiff_t(y * title_.width), 240, screen_.pixels.begin() + std::ptrdiff_t(y * 240));
+    mfx::Canvas cv{screen_};
+    const std::string copyright = sysmes(37, "SQUARE ENIX All Rights Reserved.");
+    const int cx = (240 - (text_width(copyright) + 12)) / 2;
+    if (icons_) cv.blit(*icons_, cx, 307, 184 + ((title_text_ & 0xFFFFFF) == 0 ? 0 : 9), 24, 9, 9);
+    put_text(copyright, cx + 12, 306, title_text_);
+    if (!title_menu_) {
+        if (title_ticks_ % 30 < 20) {
+            const std::string push = sysmes(38, "PUSH ANY KEY");
+            put_text(push, 120 - text_width(push) / 2, 240, title_text_);
+        }
     } else {
-        SDL_Texture* t = line("FINAL FANTASY LEGENDS");
-        int w = 0, h = 0; SDL_QueryTexture(t, nullptr, nullptr, &w, &h);
-        SDL_Rect dest{(240 - w) / 2, 80, w, h};
-        checked(SDL_RenderCopy(r_, t, nullptr, &dest));
+        const auto entries = title_entries();
+        const int d = int(entries.size());
+        const int top = std::min((320 - d * 14) / 2 + 64, 320 - d * 14 - 24);
+        // j.a(Graphics, x, y, w, h): eight bands, three border lines, icon_all corners.
+        const int x = 50, y = top - 12, w = 140, h = d * 14 + 24;
+        for (int n = 0; n < 8; ++n)
+            cv.fill(x + 3, y + 3 + (h - 6) * n / 8, w - 6, (h - 6 + 7) / 8, 56 - n * 40 / 7, 56 - n * 40 / 7, 160 - n * 72 / 7, 255);
+        static constexpr int greys[3] = {0xB4, 0xF8, 0x78};       // j.n: -4934476, -460552, -8882056
+        for (int n = 0; n < 3; ++n) {
+            const int g = greys[n];
+            cv.fill(x + 3, y + n, w - 5, 1, g, g, g, 255);          // drawLine includes both ends
+            cv.fill(x + 3, y + h - 3 + n, w - 5, 1, g, g, g, 255);
+            cv.fill(x + n, y + 3, 1, h - 5, g, g, g, 255);
+            cv.fill(x + w - 3 + n, y + 3, 1, h - 5, g, g, g, 255);
+        }
+        if (icons_) {
+            cv.blit(*icons_, x, y, 0, 40, 4, 4); cv.blit(*icons_, x + w - 4, y, 4, 40, 4, 4);
+            cv.blit(*icons_, x, y + h - 4, 0, 44, 4, 4); cv.blit(*icons_, x + w - 4, y + h - 4, 4, 44, 4, 4);
+        }
+        for (int i = 0; i < d; ++i) put_text(entries[std::size_t(i)], 80, top + i * 14, 0xFFFFFFFFu);
+        if (icons_) cv.blit(*icons_, 62, top + cursor_ * 14, 8, 40, 16, 16);   // j.k(62, n2 + X * 14)
+        else put_text(">", 66, top + cursor_ * 14, 0xFFFFFFFFu);
     }
-    const std::string items[] = {
-        std::string(cursor_ == 0 ? "> " : "  ") + tr("ニューゲーム", "New Game"),
-        std::string(cursor_ == 1 ? "> " : "  ") + tr("ロードゲーム", "Load Game"),
-        std::string(cursor_ == 2 ? "> " : "  ") + tr("オプション", "Options"),
-        std::string(cursor_ == 3 ? "> " : "  ") + tr("プロトタイプマップ", "Prototype Map"),
-    };
-    for (int i = 0; i < 4; ++i) draw_panel(items[i], 24, 0, 192 + i * 28, i == cursor_);
-    SDL_Texture* version = line(std::string("FFTrainman v") + trainman::version);
-    int w = 0, h = 0; SDL_QueryTexture(version, nullptr, nullptr, &w, &h);
-    SDL_SetTextureColorMod(version, 150, 150, 150);
-    SDL_Rect dest{(240 - w) / 2, 304, w, h};
-    checked(SDL_RenderCopy(r_, version, nullptr, &dest));
+    if (!frame_) frame_ = Texture(checked(SDL_CreateTexture(r_, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, 240, 320)), SDL_DestroyTexture);
+    checked(SDL_UpdateTexture(frame_.get(), nullptr, screen_.pixels.data(), 240 * 4));
+    checked(SDL_RenderCopy(r_, frame_.get(), nullptr, nullptr));
 }
 void App::draw_options() {
     const char* scale_names[] = {"auto", "1x", "2x", "3x", "4x", "5x", "6x"};
@@ -677,7 +723,7 @@ int App::run() {
     checked(SDL_RenderSetIntegerScale(r_, SDL_TRUE));
     show_help_ = options_.show_help;
     if (options_.fullscreen && !cfg_.smoke) apply_window();
-    load_logo();
+    load_title();
 
     if (cfg_.smoke) {
         // Replay: U D L R I B press a key (in play, a direction is held for one 7-update step),

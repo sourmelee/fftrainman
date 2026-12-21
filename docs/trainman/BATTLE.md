@@ -18,7 +18,7 @@ FFOracle's JVM oracle (as `verify_party.py` does for New Game).
 | Battle setup (`method_553` case 0: actors from party and formation, pre-emptive roll) | next | — |
 | Battle-script VM (`method_785`, bsc.dat) | planned | FFOracle `ffd/mobile/bsc.py` |
 | Turn loop, commands (`method_582`, `method_763`..`778`), victory / defeat / escape, rewards | planned | — |
-| Effects (`class_12`), sprite objects (`class_4`), animation clocks (`class_18`) | planned | FFOracle `effects.py`, `anim.py` |
+| Effects (`class_12`), sprite objects (`class_4`), animation clocks (`class_18`) | ported in 0.0.14 ([EFFECTS.md](EFFECTS.md)); swing-layer weapon pictures pending | FFOracle `effects.py`, `anim.py` |
 | Drawing (`method_555`, `method_699`, `method_701`) and the field hand-off (load mode 3) | planned | — |
 
 ## Resolution routines (0.0.11) — `mobile_battle_math.hpp`

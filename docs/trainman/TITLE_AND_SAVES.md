@@ -1,17 +1,17 @@
 # Title screen, New Game, saves and options
 
-Audit snapshot: 2026-12-21, FFTrainman 0.0.10. Executable: `fftrainman_game`
+Audit snapshot: 2026-12-21, FFTrainman 0.0.14. Executable: `fftrainman_game`
 (`foundation/src/game_sdl.cpp`); launcher `Run FFTrainman.cmd`.
 
 Confidence labels: HIGH / MEDIUM / LOW; M-ASSET = agrees with FFOracle on the supplied dumps;
-ENHANCEMENT = FFTrainman's own design, not original behaviour. Nothing here is M-VERIFIED
-(no original Mobile execution of this code).
+ENHANCEMENT = FFTrainman's own design, not original behaviour. M-VERIFIED = compared with the
+original jar running under FFOracle's JVM oracle (limits in [EFFECTS.md](EFFECTS.md)).
 
 ## Screens
 
 | Screen | What it does | Evidence |
 | --- | --- | --- |
-| Title | Logo, New Game, Load Game, Options, Prototype Map | Logo M-ASSET; layout and menu ENHANCEMENT |
+| Title | The jar's title: picture, copyright, PUSH ANY KEY, then the menu window with New Game, Load Game, Options, 試作マップ | Picture M-VERIFIED; window, positions, colours HIGH (jar); font, entries 3 and 4 ENHANCEMENT |
 | New Game | Runs the chapter through the native Mobile field runtime (below) | Runtime HIGH/MEDIUM per [MOBILE_FIELD_RUNTIME.md](MOBILE_FIELD_RUNTIME.md) |
 | Name entry | Shown when a script asks for a name (op 0x6c); type a name or keep the default | ENHANCEMENT (the `class_5` screen is not ported) |
 | Battle notice | Shown when a script starts a battle (op 0x50): debug continue or back to title | ENHANCEMENT; no battle system |
@@ -27,10 +27,10 @@ FFTrainman's own UI strings (game text stays as recovered).
 
 ## Title picture
 
-`img_etc.dat` entry 1 (216x168 `ic` picture). Chapter 1 does not carry it; Chapters 3, 5 and
-Gladiator Hall do and are pixel-identical (CRC32 1898281498), so the launcher looks in the
-selected `.sp` first and then in sibling `.sp` files. Without any, a text title is shown.
-Background: black (MEDIUM; the Java title drawing was not compared pixel by pixel).
+Composed like the jar by the effect engine; see [EFFECTS.md](EFFECTS.md). Icons (©, window
+corners, hand) come from `icon_all.bmp` and strings from `sysmes.dat` in the jar (`--jar`); without
+the jar the strings fall back to built-in copies and the icons are left out. Smoke replays start
+with one key for PUSH ANY KEY.
 
 ## New Game
 

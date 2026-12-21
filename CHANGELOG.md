@@ -7,6 +7,19 @@ canonical version is `VERSION` (mirrored in `CMakeLists.txt` and
 
 ## [Unreleased]
 
+## [0.0.14] - 2026-12-21
+
+### Added
+- The Mobile effect engine (`mobile_effects`): effect records, objects, pictures and the battle
+  frame loop, transcribed from FFOracle's jar-verified model; 595 effect frames match it pixel for
+  pixel. Contract `trainman/mobile-effects-v1`, tests and `trainman_effects_probe`.
+
+### Fixed
+- The title screen is now the jar's: the logo is composed by the chapter's title effects (it was
+  the raw sheet of logo pieces), with the copyright line, blinking PUSH ANY KEY and the jar's menu
+  window; the cursor starts on Load Game when a save exists. Pixel-exact with the original jar
+  (JVM oracle) in Chapters 1, 3, 4, 5 and Gladiator Hall, apart from the font.
+
 ## [0.0.13] - 2026-12-21
 
 ### Fixed

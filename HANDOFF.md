@@ -1,7 +1,7 @@
 # FFTrainman handoff
 
 Entry point for anyone continuing FFTrainman, human or agent. Updated 2026-12-21
-for **0.0.13**. Original code is now GPL-3.0-or-later. See [NOTICE.md](NOTICE.md). Rules for changes are in [AGENTS.md](AGENTS.md).
+for **0.0.14**. Original code is now GPL-3.0-or-later. See [NOTICE.md](NOTICE.md). Rules for changes are in [AGENTS.md](AGENTS.md).
 
 ## Reviewed field reference contract
 
@@ -70,7 +70,7 @@ ctest --test-dir build-field -C Release --output-on-failure
 & '.\Run FFTrainman Chapter 1.cmd'   # straight into Lux Village
 ```
 
-Linux also builds and passes all 18 CTest groups (GCC 13, system SDL2 2.30):
+Linux also builds and passes all 19 CTest groups (GCC 13, system SDL2 2.30):
 `cmake -S . -B build -DTRAINMAN_WITH_SDL2=ON && cmake --build build -j && ctest --test-dir build`.
 Use `SDL_VIDEODRIVER=dummy` with `--smoke --replay ... --capture x.bmp` for headless runs.
 
@@ -105,13 +105,19 @@ dirty checkout; use a separate clean clone if the active one has edits.
 - Order: visible bugs, then battles, then audio as a native MFi/MLD synthesizer (snd.dat).
 - Tags cannot be pushed from Claude's environment: releases need a tag pushed by Jack.
 
-## Latest results (0.0.13)
+## Latest results (0.0.14)
+
+- The Mobile effect engine (`mobile_effects`, class_12 / class_4 / class_18 / class_16 loop) is
+  ported: 595 effect frames equal FFOracle's model; it is the base of the battle port.
+- The title screen is the jar's: picture composed by the bank-7 effects (pixel-exact with the jar
+  under the JVM oracle in 5 chapters), copyright, blinking PUSH ANY KEY, the jar's menu window.
+  Smoke replays now begin with one key for PUSH ANY KEY. Details: docs/trainman/EFFECTS.md.
+- Next: the battle port (class_16 / class_7 against the jar decompile), then the MFi/MLD synth.
+
+## Results (0.0.13)
 
 - Field rendering fixes from Jack's 0.0.12 test: layer 1 drawn from the other tileset slot,
   animated chips, shake cleared on every map load, battle return as the jar's keep reload.
-- Title screen: the jar composes it with the battle effect system (`c.a(7, ...)` into a 256x336
-  image, then menus with `icon_all.bmp`); FFTrainman's title is still wrong until the effect engine
-  (`class_12`, FFOracle `effects.py`) is ported. Next task.
 
 ## Results (0.0.12)
 

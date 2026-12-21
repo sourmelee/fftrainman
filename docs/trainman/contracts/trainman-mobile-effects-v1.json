@@ -1,0 +1,68 @@
+{
+  "contract": "trainman/mobile-effects-v1",
+  "evidence": "M-VERIFIED (title composition, JVM oracle) + M-ASSET (effect frames vs FFOracle effects.py)",
+  "date": "2026-12-21",
+  "fftrainman_version": "0.0.14",
+  "oracle_revision": "ead8b2c51698c78e43f06dcc869d0515239a8cd4",
+  "inputs": {
+    "Final_Fantasy_Legends.jar": "83bca60ee71ab558e5b700f1abf6971b2e2bd87675ac911bf31e40410a811eb7",
+    "Scratchpads/Chapter1.sp": "147e1b14ec10355b8162ead14d78e732742ec841fe58077503236a38afbf73e0",
+    "Scratchpads/Chapter3.sp": "1b78a67543ff365e810a05438de3fdd136790be8202a0c693a85e4aee4169123",
+    "Scratchpads/Chapter4.sp": "8dc6aea256664c34d95ce9165109b55345066abeede17703794704ebdd36ffe5",
+    "Scratchpads/Chapter5.sp": "ea0d562853d2856b0884d93cb52b568d39a327195296549df66bbcf674845f2a",
+    "Scratchpads/ChapterGladiatorHall.sp": "1fd285436ff7ff2006e14d580e3fba42234bb59a7a50653cc903eb3d6e134351",
+    "Scratchpads/ChapterOnline.sp": "e4f66a7e15cfc9abcd1a2178285af323b8316ad18ba1c3741a75e981a88261c1"
+  },
+  "native_probe_sha256": "65ca49f553190ce56e6d4b79eacb8112b9bd97e937fc354a5bd51b63b31a8848",
+  "original_routines": {
+    "research": [
+      "class_12.method_533/540/543/544",
+      "class_4.method_76..84",
+      "class_18.method_821..841",
+      "class_16.method_624..637"
+    ],
+    "jar_title": "j.java case 1: c.a(7, u[n], p, null, 0, 0, -1), then do { t.a(); c.g(); c.e(); c.h(); } while (c.a()); j.c(Graphics)"
+  },
+  "title": {
+    "method": "original jar under FFOracle's MobileJVM: boot(seed 1), 180 frames, screenshot; FFTrainman compose_title cropped to 240x320",
+    "excluded": "rows 238..255 (PUSH ANY KEY) and 300..319 (copyright), drawn later with a different font",
+    "chapters": {
+      "Chapter1": {
+        "compared_pixels": 67680,
+        "mismatches": 0
+      },
+      "Chapter3": {
+        "compared_pixels": 67680,
+        "mismatches": 0
+      },
+      "Chapter4": {
+        "compared_pixels": 67680,
+        "mismatches": 0
+      },
+      "Chapter5": {
+        "compared_pixels": 67680,
+        "mismatches": 0
+      },
+      "ChapterGladiatorHall": {
+        "compared_pixels": 67680,
+        "mismatches": 0
+      },
+      "ChapterOnline": {
+        "jar_result": "initialisation failure screen (needs the retired server); not comparable"
+      }
+    }
+  },
+  "effect_frames": {
+    "method": "random effect records (seed 7, up to 40 per chapter), base = target = an anchored object at (120, 100), variant -1, priority 7, after 3 / 12 / 30 frames; FFOracle effects.render vs trainman_effects_probe effect",
+    "frames_compared": 595,
+    "mismatching_frames": 0,
+    "skipped": "3 records FFOracle cannot run (an image missing from the chapter, or animation data out of range)"
+  },
+  "rng_consumption": "none (the effect engine draws no random numbers)",
+  "limitations": [
+    "The oracle's DoJa graphics stub, not a handset: integer alpha blending as the stub does it",
+    "Handsets used a vendor FastMath; sin / cos are exact float32 here, so wobble and orbit may differ by a pixel on hardware (MEDIUM)",
+    "Swing layers (btlanm kind 2) bind no weapon picture yet (battle port)",
+    "Effect sounds are recorded, not played (no audio yet)"
+  ]
+}
