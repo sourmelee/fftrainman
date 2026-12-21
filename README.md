@@ -1,4 +1,4 @@
-# FFTrainman v0.0.11
+# FFTrainman v0.0.12
 
 Independent preservation engine for Final Fantasy Legends Mobile (DoJa).
 It reads your own recovered JAR and scratchpads natively and offers a walkable field
@@ -20,6 +20,10 @@ identifies each external link used. These are unverified visual alternatives.
 Scene export is disabled with the option. See [the contract](HANDOFF.md#reviewed-field-reference-contract).
 
 ## Play the prototype
+
+Ready-made Windows and Linux builds: [Releases](https://github.com/sourmelee/fftrainman/releases)
+(bring your own `Chapter1.sp` and `Final_Fantasy_Legends.jar`; see `README-RELEASE.txt` in the
+package). To build it yourself: [BUILDING.md](BUILDING.md).
 
 On the prepared Windows checkout (built with SDL2, see [BUILD.md](docs/trainman/BUILD.md)):
 

@@ -7,6 +7,15 @@ canonical version is `VERSION` (mirrored in `CMakeLists.txt` and
 
 ## [Unreleased]
 
+## [0.0.12] - 2026-12-21
+
+### Added
+- `BUILDING.md`: step-by-step Windows (MSVC) and Linux builds, running, packaging, releasing.
+- Release packaging (`tools/trainman/package_release.py`, `packaging/`): Windows x64 zip, Linux
+  x86_64 tar.gz and AppImage with a launcher, the font, licences and an empty `game` folder; no
+  game files.
+- GitHub Actions (`.github/workflows/release.yml`): MSVC and GCC builds with CTest on every push
+  and pull request; tagged versions publish the packages as a GitHub release.
 - Docs: jar ground-truth findings for the battle port (oracle title sequence, intro key-handling
   question, the intro's blue background) in BATTLE.md and HANDOFF.md.
 

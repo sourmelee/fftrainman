@@ -761,3 +761,11 @@ reports/lux-reunion-*.json text eol=lf
 reports/lux-reunion-*.md text eol=lf
 reports/lux-reunion-*.txt text eol=lf
 reports/lux-reunion-*.log text eol=lf
+
+# Release packaging launchers (0.0.12).
+packaging/windows/*.cmd text eol=crlf
+packaging/linux/AppRun text eol=lf
+packaging/linux/*.sh text eol=lf
+packaging/linux/*.desktop text eol=lf
+packaging/linux/*.png binary
+.github/workflows/*.yml text eol=lf

@@ -1,7 +1,7 @@
 # FFTrainman handoff
 
 Entry point for anyone continuing FFTrainman, human or agent. Updated 2026-12-21
-for **0.0.11**. Original code is now GPL-3.0-or-later. See [NOTICE.md](NOTICE.md). Rules for changes are in [AGENTS.md](AGENTS.md).
+for **0.0.12**. Original code is now GPL-3.0-or-later. See [NOTICE.md](NOTICE.md). Rules for changes are in [AGENTS.md](AGENTS.md).
 
 ## Reviewed field reference contract
 
@@ -92,7 +92,13 @@ FFOracle pin: `ead8b2c51698c78e43f06dcc869d0515239a8cd4` (`PIN` in
 `tools/trainman/mobile_oracle_smoke.py`). Python tools refuse any other revision or a
 dirty checkout; use a separate clean clone if the active one has edits.
 
-## Latest results (0.0.11)
+## Latest results (0.0.12)
+
+- Build guide `BUILDING.md`; release packages and CI (`.github/workflows/release.yml`): MSVC
+  (windows-2022) and GCC (ubuntu-22.04) builds with CTest on every push; `v*` tags publish the
+  Windows zip, Linux tar.gz and AppImage. The CI run is the first MSVC build of 0.0.8+ code.
+
+## Results (0.0.11)
 
 - Battle resolution routines (`mobile_battle_math`): the 90 FFOracle jar vectors replay with 0
   mismatches (new CTest `trainman_battle_math_contracts`, 18 groups).

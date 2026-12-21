@@ -1,0 +1,100 @@
+# Builds and tests FFTrainman on Windows (MSVC) and Linux (GCC) with SDL2.
+# Pushes to main and pull requests: build + CTest. A tag v* additionally packages the
+# Windows zip, Linux tar.gz and AppImage and publishes a GitHub release. No game files
+# are used or shipped; CTest needs none.
+name: build-and-release
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  SDL_VIDEODRIVER: dummy
+  SDL_AUDIODRIVER: dummy
+
+jobs:
+  windows:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Prepare SDL2 (official, hash-pinned)
+        run: python -B tools/trainman/prepare_sdl2.py
+      - name: Configure
+        run: cmake -S . -B build -G "Visual Studio 17 2022" -A x64 -DTRAINMAN_WITH_SDL2=ON "-DSDL2_DIR=${{ github.workspace }}/local/deps/SDL2-2.32.10/cmake"
+      - name: Build
+        run: cmake --build build --config Release --parallel
+      - name: Test
+        run: ctest --test-dir build -C Release --output-on-failure
+      - name: Package
+        run: python -B tools/trainman/package_release.py --build build --platform windows --out dist --sdl-license local/deps/SDL2-2.32.10/LICENSE.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fftrainman-windows
+          path: |
+            dist/*.zip
+          if-no-files-found: error
+
+  linux:
+    runs-on: ubuntu-22.04          # older glibc: the binaries run on more distributions
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends cmake g++ libsdl2-dev python3
+      - name: Configure
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DTRAINMAN_WITH_SDL2=ON
+      - name: Build
+        run: cmake --build build --parallel
+      - name: Test
+        run: ctest --test-dir build --output-on-failure
+      - name: Fetch appimagetool (pinned)
+        run: |
+          curl -sSfL -o appimagetool https://github.com/AppImage/appimagetool/releases/download/1.9.0/appimagetool-x86_64.AppImage
+          echo "46fdd785094c7f6e545b61afcfb0f3d98d8eab243f644b4b17698c01d06083d1  appimagetool" | sha256sum -c -
+          chmod +x appimagetool
+      - name: Package
+        run: |
+          SDL_LIB=$(ldd build/foundation/fftrainman_game | awk '/libSDL2-2.0.so.0/{print $3}')
+          python3 -B tools/trainman/package_release.py --build build --platform linux --out dist \
+            --appimagetool ./appimagetool --sdl-lib "$SDL_LIB" --sdl-license /usr/share/doc/libsdl2-2.0-0/copyright
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fftrainman-linux
+          path: |
+            dist/*.tar.gz
+            dist/*.AppImage
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [windows, linux]
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Release notes from CHANGELOG
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          test "$version" = "$(cat VERSION)"
+          awk -v v="$version" '$0 ~ "^## \\[" v "\\]" {on=1; next} on && /^## \[/ {exit} on' CHANGELOG.md > notes.md
+          printf '\n---\nPackages contain no game files: put your own Chapter1.sp and Final_Fantasy_Legends.jar in a "game" folder next to the launcher (see README-RELEASE.txt and BUILDING.md).\n' >> notes.md
+          (cd dist && sha256sum * > SHA256SUMS.txt)
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/* --title "FFTrainman $GITHUB_REF_NAME" --notes-file notes.md --verify-tag

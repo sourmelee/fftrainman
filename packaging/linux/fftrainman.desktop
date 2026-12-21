@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=FFTrainman
+Comment=Independent engine for the i-mode Final Fantasy Legends (bring your own game files)
+Exec=fftrainman_game
+Icon=fftrainman
+Categories=Game;RolePlaying;
+Terminal=false
