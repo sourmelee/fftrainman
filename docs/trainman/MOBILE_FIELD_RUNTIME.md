@@ -1,6 +1,6 @@
 # Mobile field runtime (native port of `class_10`)
 
-Audit snapshot: 2026-12-21, FFTrainman 0.0.10. Code: `foundation/include/trainman/mobile_field.hpp`,
+Audit snapshot: 2026-12-21, FFTrainman 0.0.13. Code: `foundation/include/trainman/mobile_field.hpp`,
 `foundation/src/mobile_field.cpp` (state, scheduler, opcodes, charas), `foundation/src/mobile_field_draw.cpp`
 (software renderer, 2D and 3D), `foundation/src/mobile_field_probe.cpp` (headless run),
 `foundation/tests/mobile_field_tests.cpp` (synthetic contracts).
@@ -97,6 +97,25 @@ block), 6 (event queries — the decompile merges locals here, MEDIUM), 8 (`meth
 = the battle outcome `class_16.field_608`), 9, 10, 11 (`method_413`; play time is derived from
 updates, LOW), 14 (cell queries), 15, 16, 17 (`method_402`), 18 (encounter areas). Others block.
 
+## Fixes in 0.0.13 (from Jack's 0.0.12 play test)
+
+- **Missing layers** (HIGH, FFOracle `field_layers.draw_layers`): a chip's high byte names the
+  tileset slot. A layer whose own header tileset is -1 (Chapter 1 map 300, layer 1: the trees)
+  still draws its chips from the other slot; 0.0.8-0.0.12 skipped the whole layer, which also left
+  holes where layer 1 covers layer 0.
+- **Animated chips** (HIGH, `method_359` / `field_layers.anim_chip`): a chip record with [3] = 1
+  shows [0] + step, step = frame / const[144 + [6]] looping ([4] = 0) or ping-pong ([4] = 1) over
+  [5] frames; frame = `field_319`, reset at each map load and counted per field update.
+- **Shake that never stopped**: the Forest Path script starts a sustained rumble (op 0x2c envelope 1,
+  0 frames), which never ends by itself in the jar either. Every map load clears the shake
+  (`method_180` mode 65536 → `method_314`); the battle that follows reloads the map, so in the jar
+  the rumble ends there. FFTrainman's debug battle continue skipped that reload.
+- **Battle return** (`method_180` mode 266240): `method_189(3, field_351, -1, 0, 0, 0, keep)` then
+  trigger (8, 0). The keep reload (mode 3) clears variable bank 2, the trigger queue and the event
+  stacks, keeps every chara where it was (only pictures reload, `method_216`), keeps the header's
+  BGM fields and the map-name flag; the map's scripts continue from var0[const 39] = 3. The debug
+  continue now does exactly this (the battle itself is still not implemented).
+
 ## Hand-offs to the shell
 
 Member stats, gil and inventories live in `mparty::GameState` (`Field::party`), shared with saves
@@ -106,7 +125,7 @@ and the coming battle port.
 stores the name and queues (32, 0) — mode 200704), kind 2 battle (the seven `method_281`
 operands). **No battle system exists**; `skip_battle()` is a labelled debug continue that
 clears variable bank 2, sets the load-mode variable to 3 and queues (8, 0) without the map
-reload or any battle result other than "won" (`field_608` = 0) — LOW, never presented as play.
+reload and any battle result other than "won" (0.0.13: it now performs the mode-3 keep reload) (`field_608` = 0) — LOW, never presented as play.
 
 ## Rendering (`mobile_field_draw.cpp`)
 

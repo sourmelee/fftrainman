@@ -151,9 +151,23 @@ struct Draw {
         }
         return it->second ? &*it->second : nullptr;
     }
+    // method_359: a chip whose record has [3] = 1 shows record[0] + an animation step.
+    int animated(int chip) const {
+        if (chip < 0 || (chip >> 8) > 1) return chip;
+        const auto& set = f.chips_[std::size_t(chip >> 8)];
+        if (std::size_t(chip & 255) >= set.size()) return chip;
+        const auto& rec = set[std::size_t(chip & 255)];
+        if (rec[3] != 1) return chip;
+        const int n = rec[5], speed = f.c(144 + rec[6]);
+        if (speed <= 0 || n <= 0) return chip;
+        int k = 0;
+        const int step = f.frame_ / speed;
+        if (rec[4] == 0) k = step % n;
+        else if (rec[4] == 1 && n > 1) { const int m = n - 1; k = step % (m * 2); k = m - std::abs(k - m); }
+        return rec[0] + k;
+    }
     void layer(int L) {                                                     // method_364 / field_layers.cell
         if (!f.flag(1 << L)) return;
-        const Image* img = tiles(L);
         const int sx = f.scroll_[std::size_t(L + 20)] - (f.shaken_tiles() ? f.shake_[6] : 0);
         const int sy = f.scroll_[std::size_t(L + 22)] - (f.shaken_tiles() ? f.shake_[7] : 0);
         const int ox = ((sx % 16) + 16) % 16, oy = ((sy % 16) + 16) % 16;
@@ -163,15 +177,17 @@ struct Draw {
             if (f.flag(0x1000000 << L)) x = ((x % f.width_) + f.width_) % f.width_;
             if (f.flag(0x4000000 << L)) y = ((y % f.height_) + f.height_) % f.height_;
             const int px = col * 16 - ox, py = row * 16 - oy;
-            int chip;
-            if (x >= 0 && x < f.width_ && y >= 0 && y < f.height_) chip = f.chip_id(L, x, y);
-            else chip = L == 0 && f.outside_ != 0 ? f.outside_ : -2;
+            int chip;                                                            // method_350 / 351
+            if (x >= 0 && x < f.width_ && y >= 0 && y < f.height_) chip = animated(f.chip_id(L, x, y));
+            else chip = L == 0 && f.outside_ != 0 ? animated(f.outside_) : -2;
             if (L == 0) cv.fill(px, py, 16, 16, bg);
-            if (chip < 0 || !img) continue;
-            if ((chip >> 8) != L && (chip >> 8) < 2) { if (const Image* other = tiles(chip >> 8)) img = other; }
+            if (chip < 0) continue;
+            // The chip's high byte names the tileset slot; a layer without a tileset of its own
+            // (map header tileset -1, e.g. map 300 layer 1) still draws from the other slot.
+            const Image* img = tiles((chip >> 8) < 2 ? chip >> 8 : L);
+            if (!img) continue;
             const int k = chip & 255;
             cv.blit(*img, k % 16 * 16, k / 16 * 16, 16, 16, px, py);
-            img = tiles(L);
         }
     }
     void picture(const Chara& ch, int x, int y, int alpha) {               // class_18.method_841 kind 1

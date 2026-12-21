@@ -7,6 +7,18 @@ canonical version is `VERSION` (mirrored in `CMakeLists.txt` and
 
 ## [Unreleased]
 
+## [0.0.13] - 2026-12-21
+
+### Fixed
+- Map layers without their own tileset (header tileset -1) are drawn from the other slot; the
+  forest's tree layer and the holes it covers (e.g. Chapter 1 map 300) now show.
+- A map load clears the screen shake (`method_314`), so the Forest Path rumble no longer carries on.
+- The debug battle continue performs the jar's battle return: a mode-3 keep reload of the map
+  (charas stay, bank 2, triggers and event stacks cleared, scripts continue from load mode 3).
+
+### Added
+- Animated map chips (`method_359`) with the field frame counter (`field_319`).
+
 ## [0.0.12] - 2026-12-21
 
 ### Added

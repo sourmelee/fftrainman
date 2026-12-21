@@ -1,7 +1,7 @@
 # FFTrainman handoff
 
 Entry point for anyone continuing FFTrainman, human or agent. Updated 2026-12-21
-for **0.0.12**. Original code is now GPL-3.0-or-later. See [NOTICE.md](NOTICE.md). Rules for changes are in [AGENTS.md](AGENTS.md).
+for **0.0.13**. Original code is now GPL-3.0-or-later. See [NOTICE.md](NOTICE.md). Rules for changes are in [AGENTS.md](AGENTS.md).
 
 ## Reviewed field reference contract
 
@@ -92,7 +92,28 @@ FFOracle pin: `ead8b2c51698c78e43f06dcc869d0515239a8cd4` (`PIN` in
 `tools/trainman/mobile_oracle_smoke.py`). Python tools refuse any other revision or a
 dirty checkout; use a separate clean clone if the active one has edits.
 
-## Latest results (0.0.12)
+## Direction and permissions (Jack, 2026-12-21)
+
+- FFTrainman is to the Mobile (i-mode) version what FFSeraph is to Android: a complete C++
+  reimplementation with every function decoded, backward-compatible with the `.sp` chapters, later
+  able to recreate the missing chapters from Android data and to run English (and other)
+  translations taken from the Android texts.
+- The jar may be decompiled (CFR) and read as the authority; the decompiled source is never
+  committed anywhere.
+- FFOracle may be edited, committed straight to its `main`, to build the 1:1 Android-Mobile data
+  and asset mapping (two-way conversion) for FFTrainman, FFSeraph and the preservation effort.
+- Order: visible bugs, then battles, then audio as a native MFi/MLD synthesizer (snd.dat).
+- Tags cannot be pushed from Claude's environment: releases need a tag pushed by Jack.
+
+## Latest results (0.0.13)
+
+- Field rendering fixes from Jack's 0.0.12 test: layer 1 drawn from the other tileset slot,
+  animated chips, shake cleared on every map load, battle return as the jar's keep reload.
+- Title screen: the jar composes it with the battle effect system (`c.a(7, ...)` into a 256x336
+  image, then menus with `icon_all.bmp`); FFTrainman's title is still wrong until the effect engine
+  (`class_12`, FFOracle `effects.py`) is ported. Next task.
+
+## Results (0.0.12)
 
 - Build guide `BUILDING.md`; release packages and CI (`.github/workflows/release.yml`): MSVC
   (windows-2022) and GCC (ubuntu-22.04) builds with CTest on every push; `v*` tags publish the

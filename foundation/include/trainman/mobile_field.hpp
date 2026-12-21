@@ -58,7 +58,7 @@ struct Sheet { int entry = -1, palette = 0; };
 
 // mode = the method_189 load kind: 0 map change, 1 / 2 (2 = continue from a save: queues
 // trigger 31), 3 the reload after a battle. Each clears its own event banks (method_180).
-struct Transition { int map = 0, layer = 0, x = 0, y = 0, dir = 0, mode = 0; };
+struct Transition { int map = 0, layer = 0, x = 0, y = 0, dir = 0, mode = 0; bool keep = false; };   // keep: field_320[5]
 
 // class_7 members, slots, gil and inventories: the shared GameState (mobile_party.hpp).
 using Member = mparty::MemberStatus;
@@ -99,6 +99,7 @@ public:
     bool loaded() const { return map_id_ >= 0; }
     bool view3d() const { return view_ == 1; }
     bool event_mode() const { return mode_ == 0x20100; }
+    bool shaking() const { return shake_[0] != -1; }          // field_335[0] != -1
     const Chara& player() const { return charas_[0]; }
     unsigned updates() const { return updates_; }
     const std::map<int, unsigned>& skipped() const { return skipped_; }
@@ -126,6 +127,7 @@ private:
     std::string error_;
     std::map<int, unsigned> skipped_;
     unsigned executed_ = 0, updates_ = 0;
+    int frame_ = 0;                                      // field_319: field frames since the map load (chip animation)
 
     // map state
     int map_id_ = -1, width_ = 0, height_ = 0;

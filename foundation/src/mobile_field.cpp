@@ -163,9 +163,11 @@ bool Field::can_save() const {
 void Field::skip_battle() {                                                // stands in for modes 262144..266240
     if (!ui_ || ui_->kind != 2) return;
     ui_.reset();
-    for (auto& v : state.variables[2]) v = 0;                               // the mode-3 reload's bank clear (the reload itself is not done, LOW)
-    state.set_variable(0, c(39), 3);
+    // Mode 266240: method_189(3, field_351, -1, 0, 0, 0, keep = true) and trigger (8, 0); the load
+    // (mode 65539) clears variable bank 2, the trigger queue and the event stacks, sets
+    // var0[const 39] = 3 and the map's scripts continue from there.
     queue(8, 0);
+    pending_ = Transition{map_id_, -1, 0, 0, 0, 3, true};
     mode_request_ = 0x20000;
 }
 void Field::finish_name(const std::string& name) {                         // mode 200704 after class_5
@@ -188,12 +190,13 @@ void Field::load_map(const Transition& t) {                                 // m
     header_ = b;
     map_id_ = t.map;
     view_ = view_request_ = 0;                                              // method_502
-    show_name_ = b[4] != 0;
+    shake_clear();                                                          // method_180 mode 65536: method_314
+    if (!t.keep) show_name_ = b[4] != 0;
     width_ = b[9]; height_ = b[10];
     outside_ = std::int16_t(b[11] << 8 | b[12]);
     background_ = s32(b, 13);
     f358_ = b[17]; f302_ = b[18]; f299_ = b[23];
-    f357_ = f358_; f301_ = f302_; f298_ = f299_;
+    if (!t.keep) { f357_ = f358_; f301_ = f302_; f298_ = f299_; }
     header_bytes_ = {b[19], b[20], b[21], b[22]};
     flags_ = s32(b, 30);
     sheets_ = m.tilesets; palettes_ = m.palettes;
@@ -235,8 +238,9 @@ void Field::load_map(const Transition& t) {                                 // m
     areas_.clear();
     for (const auto& tr : m.triggers) areas_.insert(areas_.end(), {tr.id, tr.type, tr.x0, tr.y0, tr.x1, tr.y1});
 
-    // charas: method_213 then the player (method_214)
-    for (int i = 0; i < 32; ++i) {
+    // charas: method_213 then the player (method_214). A keep reload (the return from a battle,
+    // field_320[5] = 1) leaves every chara where it was and only reloads their pictures.
+    for (int i = 0; i < 32 && !t.keep; ++i) {
         Chara& ch = charas_[std::size_t(i)];
         ch = Chara{};
         ch.w[20] = i; ch.w[0] = -1; ch.w[19] = -1; ch.w[28] = -1; ch.w[44] = 1; ch.w[1] = -1;
@@ -246,14 +250,16 @@ void Field::load_map(const Transition& t) {                                 // m
         place(ch, 0, 0, 0, 1);
     }
     for (auto& p : pictures_) p = {-1, 0};
-    int layer = t.layer, x = t.x, y = t.y, dir = t.dir;
-    if (layer == -1) { layer = b[24]; x = b[25]; y = b[26]; dir = b[27]; }
     Chara& pl = charas_[0];
-    pl.w[0] = c(11); pl.w[12] = c(53); pl.w[41] = pl.w[12];
-    pl.w[18] |= 3072;
-    place(pl, layer, x, y, dir);
-    set_mode(pl, 3);
-    camera_ = 0;
+    if (!t.keep) {
+        int layer = t.layer, x = t.x, y = t.y, dir = t.dir;
+        if (layer == -1) { layer = b[24]; x = b[25]; y = b[26]; dir = b[27]; }
+        pl.w[0] = c(11); pl.w[12] = c(53); pl.w[41] = pl.w[12];
+        pl.w[18] |= 3072;
+        place(pl, layer, x, y, dir);
+        set_mode(pl, 3);
+        camera_ = 0;
+    }
 
     // events: map records then the common pack
     events_.clear();
@@ -268,6 +274,10 @@ void Field::load_map(const Transition& t) {                                 // m
     for (int i = 0; i < map_count_; ++i) {
         const auto& r = events_[std::size_t(i)].rec;
         if (r[7] != 0) continue;
+        if (t.keep) {                                                       // method_216 + picture only
+            if (Chara* ch = find_chara(events_[std::size_t(i)].id())) load_picture(*ch, std::int16_t(r[43] << 8 | r[44]), r[45]);
+            continue;
+        }
         Chara* slot = nullptr;
         for (auto& ch : charas_) if (ch.w[0] == -1) { slot = &ch; break; }
         if (!slot) continue;
@@ -1643,6 +1653,7 @@ bool Field::update(const Input& in) {
             default: break;
             }
             load_map(t);
+            frame_ = 0;                                                     // field_319 = 0 in mode 65536
             state.set_variable(0, c(39), t.mode);                               // method_395(0, const[39], mode)
             if (t.mode == 2) queue(31, 0);
             ++updates_;
@@ -1702,6 +1713,7 @@ bool Field::update(const Input& in) {
             if (!still) mode_request_ = 0x20000;
         }
         if (view_request_ != view_) view_ = view_request_;                  // method_504
+        ++frame_;                                                           // field_319++ (mode 0x20000 branch)
     } catch (const std::exception& e) {
         error_ = e.what();
         return false;

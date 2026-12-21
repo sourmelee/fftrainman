@@ -218,6 +218,21 @@ int main() {
             run(f, 3);
             need(f.error() == "opcode_0x7f_not_implemented", "unknown opcode blocks with its name");
         }
+        // A sustained shake (envelope 1, 0 frames) never ends by itself; every map load clears it
+        // (method_180 mode 65536 -> method_314), as on Chapter 1's Forest Path before battle 150.
+        {
+            const Bytes shake{0x2c, 1, 0, 0, 4, 3, 0, 1, 0, 7, 0};
+            const auto ch = chapter({{1, map(5, 5, {0, 1, 1, 0}, {when_flag(event(0, 4, {set_flag(0, 1, 1), shake, end}), 0, 1, false)})},
+                                     {2, map(5, 5, {0, 1, 1, 0}, {})},
+                                     {common_map, map(1, 1, {0, 0, 0, 0}, {})}});
+            auto f = make(ch);
+            f.request_map(1, -1, 0, 0, 0);
+            run(f, 40);
+            need(f.shaking(), "a sustained shake keeps going");
+            f.request_map(2, -1, 0, 0, 0);
+            run(f, 1);
+            need(!f.shaking() && f.error().empty(), "a map load clears the shake");
+        }
         // Party (0x18), name input (0x6c) and battle (0x50) hand-offs.
         {
             const Bytes add_member{0x18, 0, 0, 3, 1, 0, 0};
@@ -238,9 +253,15 @@ int main() {
             need(f.party.members[3].name == "Rain", "the name is stored");
             run(f, 2);
             need(f.ui_request() && f.ui_request()->kind == 2 && f.ui_request()->args[0] == 150 && f.ui_request()->args[4] == 31, "battle requested with its operands");
+            f.state.set_variable(2, 6, 7);
+            const int px = f.player().w[3], py = f.player().w[4];
             f.skip_battle();
-            run(f, 2);
-            need(f.state.variable(2, 6) == 1 && f.error().empty(), "the debug continue resumes the event");
+            run(f, 1);                                                       // mode 65539: the keep reload
+            need(f.state.variable(2, 6) == 0 && f.state.variable(0, 0) == 3 && f.map_id() == 1 && f.error().empty(),
+                 "after a battle the map reloads with load mode 3 (bank 2 cleared, var0[const 39] = 3)");
+            need(f.player().w[3] == px && f.player().w[4] == py, "the battle-return reload keeps the player where it was");
+            run(f, 3);
+            need(f.state.variable(2, 6) == 0 && !f.ui_request(), "the interrupted event does not resume (stacks cleared, as in the jar)");
         }
         // Member HP/MP (0x10/0x11), condition repair (0x12 flag 8), full heal (0x13): method_487..491.
         {
