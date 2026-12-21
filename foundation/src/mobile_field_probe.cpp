@@ -1,0 +1,81 @@
+// Headless run of the Mobile field from a start map. Prints map changes, errors and counts;
+// optionally writes frames as BMP. Diagnostic only: output contains no game text.
+#include "trainman/mobile_field.hpp"
+#include <cstdio>
+#include <filesystem>
+#include <fstream>
+#include <iostream>
+
+using namespace trainman;
+namespace {
+void bmp(const std::filesystem::path& path, const doja::assets::Image& img) {
+    std::ofstream out(path, std::ios::binary);
+    const std::uint32_t w = img.width, h = img.height, size = 54 + w * h * 4;
+    auto u32 = [&](std::uint32_t v) { out.put(char(v)); out.put(char(v >> 8)); out.put(char(v >> 16)); out.put(char(v >> 24)); };
+    auto u16 = [&](std::uint16_t v) { out.put(char(v)); out.put(char(v >> 8)); };
+    out.put('B'); out.put('M'); u32(size); u32(0); u32(54); u32(40); u32(w); u32(std::uint32_t(-std::int32_t(h)));
+    u16(1); u16(32); u32(0); u32(w * h * 4); u32(2835); u32(2835); u32(0); u32(0);
+    for (auto p : img.pixels) u32(p);
+}
+}
+int main(int argc, char** argv) {
+    if (argc < 4) { std::cerr << "usage: trainman_mobile_field_probe Chapter.sp game.jar font.ttf [map] [ticks] [key_every] [frames_dir] [frame_every]\n"; return 2; }
+    try {
+        const doja::assets::Chapter chapter(doja::read_scratchpad(doja::read_local_file(std::filesystem::u8path(argv[1]), 800064)));
+        std::vector<std::string> sys;
+        for (const auto& m : doja::read_zip(doja::read_local_file(std::filesystem::u8path(argv[2]), 8 << 20)))
+            if (m.name == "sysmes.dat" && m.valid) sys = doja::assets::system_messages(m.data);
+        const auto names = doja::assets::field_names(chapter);
+        const auto members = doja::assets::chara_set_members(chapter.require("chara_set.dat"));
+        const field::PanelFont font(doja::read_local_file(std::filesystem::u8path(argv[3]), 8 << 20));
+        const int map = argc > 4 ? std::atoi(argv[4]) : 0, ticks = argc > 5 ? std::atoi(argv[5]) : 3000;
+        const int key_every = argc > 6 ? std::atoi(argv[6]) : 8;
+        const std::filesystem::path frames = argc > 7 ? std::filesystem::u8path(argv[7]) : std::filesystem::path();
+        const int frame_every = argc > 8 ? std::atoi(argv[8]) : 15;
+        const bool skip_battles = std::getenv("TRAINMAN_SKIP_BATTLES") != nullptr;
+        mfield::Field fld(chapter, [&](int bank, int id) {
+            mfield::Text t;
+            if (bank == 0 && id >= 0 && std::size_t(id) < names.size()) { t.text = names[std::size_t(id)].first; t.speaker = names[std::size_t(id)].second; }
+            else if (bank == 1 && id >= 0 && std::size_t(id) < sys.size()) t.text = sys[std::size_t(id)];
+            return t;
+        }, 1);
+        for (std::size_t k = 0; k < members.size() && k < 20; ++k)
+            fld.party.members[k] = {members[k].sheet, members[k].palette, members[k].record, 0, 0, 0, members[k].name};
+        fld.tracing = std::getenv("TRAINMAN_FIELD_TRACE") != nullptr;
+        fld.request_map(map, -1, 0, 0, 0);
+        if (!frames.empty()) std::filesystem::create_directories(frames);
+        doja::assets::Image screen(240, 320, 0xFF000000u);
+        int last = -1;
+        for (int t = 0; t < ticks; ++t) {
+            mfield::Input in;
+            if (key_every > 0 && t % key_every == key_every - 1) in.pressed = in.held = mfield::keys::confirm;
+            if (fld.ui_request() && fld.ui_request()->kind == 1) {          // accept the default name
+                std::cout << "tick " << t << " ui name_input member " << fld.ui_request()->member << '\n';
+                fld.finish_name(fld.ui_request()->initial);
+            } else if (fld.ui_request() && fld.ui_request()->kind == 2) {
+                const auto& a = fld.ui_request()->args;
+                std::cout << "tick " << t << " ui battle " << a[0] << ' ' << a[1] << ' ' << a[2] << ' ' << a[3] << ' ' << a[4] << ' ' << a[5] << ' ' << a[6]
+                          << (skip_battles ? " (skipped: debug)" : " (stop)") << '\n';
+                if (!skip_battles) break;
+                fld.skip_battle();
+            }
+            if (!fld.update(in)) break;
+            if (fld.map_id() != last) {
+                last = fld.map_id();
+                std::cout << "tick " << t << " map " << last << " player " << fld.player().w[3] << ',' << fld.player().w[4]
+                          << " layer " << fld.player().w[2] << " view3d " << fld.view3d() << '\n';
+            }
+            if (!frames.empty() && t % frame_every == 0) {
+                fld.draw(screen, font);
+                char name[64]; std::snprintf(name, sizeof name, "f%05d_m%d.bmp", t, fld.map_id());
+                bmp(frames / name, screen);
+            }
+        }
+        if (fld.tracing) for (const auto& s : fld.trace) std::cerr << s << '\n';
+        std::cout << "updates " << fld.updates() << " executed " << fld.executed() << " map " << fld.map_id()
+                  << " view3d " << fld.view3d() << " error \"" << fld.error() << "\" skipped";
+        for (const auto& [op, n] : fld.skipped()) std::printf(" %02x:%u", op, n);
+        std::cout << '\n';
+        return fld.error().empty() ? 0 : 1;
+    } catch (const std::exception& e) { std::cout << "error " << e.what() << '\n'; return 1; }
+}

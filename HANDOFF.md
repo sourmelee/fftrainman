@@ -1,7 +1,7 @@
 # FFTrainman handoff
 
-Entry point for anyone continuing FFTrainman, human or agent. Updated 2026-12-18
-for **0.0.7**. Original code is now GPL-3.0-or-later. See [NOTICE.md](NOTICE.md). Rules for changes are in [AGENTS.md](AGENTS.md).
+Entry point for anyone continuing FFTrainman, human or agent. Updated 2026-12-21
+for **0.0.8**. Original code is now GPL-3.0-or-later. See [NOTICE.md](NOTICE.md). Rules for changes are in [AGENTS.md](AGENTS.md).
 
 ## Reviewed field reference contract
 
@@ -42,13 +42,15 @@ jar-verified through its JVM oracle. Nothing in FFSeraph or FFOracle is edited f
 | --- | --- | --- |
 | Asset decoding | Native: maps, chips, tilesets, `ic` pictures, field animations, character sets, text, tags. Not GIF/BMP pictures | M-ASSET, zero mismatches on six dumps |
 | Field | Scene built at startup from any 2D map; provisional collision (layer-0 pass bits); 15 Hz walk; camera | Scene M-ASSET; movement/collision HYPOTHESIS |
-| Events | 8 opcodes (0x00 0x04 0x32 0x36 0x3D 0x3F 0x57 0x6B); no call stack, map change, scheduler, NPC movement | 7 opcodes M-VERIFIED (narrow) |
+| Mobile field runtime (`mobile_field.cpp`) | Native port of `class_10`: event scheduler with call stacks and waits, ~45 opcodes, map loads and changes, charas (player, wander, command lists, collision), message window, fades, shake, far backdrops, 3D view (op 0x42), party add/remove, name input and battle hand-offs | HIGH/MEDIUM per [MOBILE_FIELD_RUNTIME.md](docs/trainman/MOBILE_FIELD_RUNTIME.md); not M-VERIFIED |
+| Events (older `field_events`, used by `fftrainman_field`) | 8 opcodes (0x00 0x04 0x32 0x36 0x3D 0x3F 0x57 0x6B) | 7 opcodes M-VERIFIED (narrow) |
 | Dialogue | Field and system text; `<chaN>` resolved from `chara_set` names | MEDIUM for names |
 | Menu | Read-only, Chapter3 save-slot snapshot prepared through Python + JVM | Values HIGH, UI ENHANCEMENT |
 | RNG | DoJa Rand | M-VERIFIED |
 | Audio | MFi to diagnostic tones; no handset instruments, not in game | M-ASSET (independent parser) |
-| Title, New Game, saves, options | `fftrainman_game`: title with original logo, real Chapter 1 opening via `story.cpp` (stops at the 3D map 101), 3 native save slots, options, pause menu | Opening data/flow M-ASSET vs FFOracle (`verify_story.py`); timing MEDIUM; UI/save format ENHANCEMENT |
-| 3D map renderer, battle, chapter flow beyond the opening | Not started | — |
+| Title, New Game, saves, options | `fftrainman_game`: title with original logo; New Game runs Chapter 1 natively through the 3D airship flight, the forest, Falgabard and three name inputs to free play on the 3D world map; 3 native save slots (format v2, party included); options; pause menu | Runtime as above; UI/save format ENHANCEMENT |
+| 3D renderer | Ground sphere, view cone, fog, billboards (FFOracle `world_map.py` geometry); software affine raster | Geometry HIGH (FFOracle JVM numbers), raster MEDIUM |
+| Battle, menus, audio in the game | Not started. A script battle shows a notice with a labelled debug "continue as if won" | — |
 
 Default first playable target: **Chapter 1** (Prologue/Dawn dump, app-data version 6),
 starting from Lux Village (map 500). In Lux Village 11 of 21 villager scripts run on
@@ -80,21 +82,29 @@ Inputs live outside the repository: `..\Mobile\Final_Fantasy_Legends.jar` and
 | Synthetic contracts | `ctest --test-dir build-field -C Release` | nothing |
 | Native decoding vs FFOracle | `python -B tools/trainman/verify_native_assets.py --oracle ../Python --mobile ../Mobile --probe <build>/trainman_asset_probe --output local/native-assets` | Python, clean FFOracle at the pin |
 | Native scene vs offline preparer | `python -B tools/trainman/verify_native_scene.py --oracle ../Python --mobile ../Mobile --field-app <build>/fftrainman_field --output local/native-scene` | + Pillow, SDL2 build |
-| Story runner vs FFOracle | `python -B tools/trainman/verify_story.py --oracle ../Python --mobile ../Mobile --probe <build>/trainman_story_probe` | Python, clean FFOracle at the pin |
+| Mobile field run on a real dump | `<build>/trainman_mobile_field_probe ../Mobile/Scratchpads/Chapter1.sp ../Mobile/Final_Fantasy_Legends.jar <font.ttf> 0 4000` (env `TRAINMAN_SKIP_BATTLES=1`, `TRAINMAN_FIELD_TRACE=1`; optional `key_every frames_dir frame_every` for BMP frames) | retail inputs |
 | RNG, field events, import, audio | see RNG_VERIFICATION, FIELD_EVENTS, IMPORTER, AUDIO, MFI_* in `docs/trainman/` | + JDK for JVM comparisons |
 
 FFOracle pin: `ead8b2c51698c78e43f06dcc869d0515239a8cd4` (`PIN` in
 `tools/trainman/mobile_oracle_smoke.py`). Python tools refuse any other revision or a
 dirty checkout; use a separate clean clone if the active one has edits.
 
-## Latest results (0.0.5)
+## Latest results (0.0.8)
 
-- Title/New Game/saves/options (`docs/trainman/TITLE_AND_SAVES.md`): 17/17 CTest on Linux
-  (new `trainman_story_contracts`); `verify_story.py` agrees with FFOracle on the Chapter 1
-  opening (49 commands -> MapChange to map 101); headless SDL smoke on a real Chapter 1
-  dump covered title, options, New Game to the 3D notice, save/load round trip, damaged
-  slot and option persistence (needs retail inputs, so not in CTest). **Not built with MSVC
-  or played interactively yet.**
+- 17/17 CTest on Linux GCC 13; the new `trainman_mobile_field_contracts` pins the scheduler,
+  map-load, message, fade, party, name/battle hand-off and save v2 rules on a synthetic chapter.
+- `trainman_mobile_field_probe` on the Chapter 1 dump: map 0 → 101 → 100 → 101 → 200 → 1 → 300
+  → 1, reaching free play on map 1 at (66, 84) in 3D; 12,000 updates with no runtime error
+  (with `TRAINMAN_SKIP_BATTLES=1` for the one battle).
+- Headless `fftrainman_game` smoke: title → New Game → name inputs → battle notice (debug
+  continue) → world map; save there, load back (3D restored via the continue load); walking
+  collides with the world map's mountain chips as the data says.
+- **Not built with MSVC, not played interactively, no audio, no battles, no menus.**
+
+## Results (0.0.5)
+
+- 0.0.5's `story.cpp` runner and `verify_story.py` are removed in 0.0.8: the runner had the
+  MapChange operands, WaitKey and the trigger scan wrong (see the runtime spec).
 
 ## Results (0.0.4)
 
@@ -111,32 +121,32 @@ dirty checkout; use a separate clean clone if the active one has edits.
 
 ## Known limits and open questions
 
-- Collision, spawn tile and the walk cadence are prototype policy. The Forest Path
-  (300) and map 100 refuse to load because their default entry tile is blocked under
-  that policy; the original entry comes from the calling script, which is not modelled.
-- New Game stops at a notice when the opening reaches map 101 (flag 2048 = 3D). The 3D
-  renderer is the blocker for going further. Presentation commands (palette, effects, NPC
-  sprites, audio) in the opening are counted but not drawn or played.
-- Chapters 3-5 New Game stop on opcodes the story runner does not implement (0x18 first).
-- Saves hold position and event banks only; no party, inventory or NPC state yet.
-- Unsupported opcodes most common in Chapter 1 scripts: 0x66, 0x68, 0x20, 0x69
-  (FFOracle `ffd/mobile/events.py` has their layouts; `field_vm.py` models data/flow).
-- No map exits (triggers are parsed, target-18 encounter areas included, but unused).
-- Menu snapshot is Chapter3-only and needs Python + JVM; Chapter 1 runs without a menu.
+- No battle system (`class_16`): op 0x50 stops at a notice; the debug continue fakes a win
+  without the post-battle map reload, rewards or member stats.
+- No field menu, shops, choices (0x3b/0x3c), item selection, member stats, jobs or inventory.
+- Opcodes outside the implemented list stop the field with a named error (the notice shows it);
+  palette/effect ops 0x25-0x29 and audio 0x35-0x38 are counted but skipped.
+- Rendering: PixelMplus font and drawn window frames stand in for the jar's font and frame
+  bitmap; DoJa's 3D rasteriser and billboard scaling are approximated (MEDIUM); animated chips
+  and palette animation are not drawn; far-backdrop rects are LOW.
+- Play time (target 11) is derived from updates; the handset clock is not modelled.
+- FFOracle's `events.py` labels MapChange as map, x, y, dir, mode; the Java reads map, layer,
+  x, y, dir. Recorded here; FFOracle is not edited from this repository.
+- The older `fftrainman_field` shell (Lux Village / Chapter3 menu scene) is unchanged and still
+  uses the 8-opcode event subset.
 - GIF/BMP monster pictures (Chapter1/Online) are not decoded natively.
-- Member renames (op 0x79) are not modelled, so `<cha>` uses default names.
 - Online dump: its `snd.dat` is a truncated ZIP; it otherwise mirrors Chapter1's data.
 
 ## Suggested next steps
 
-1. Rebuild on Windows and run `Run FFTrainman.cmd` (and the walk fix in 0.0.4); fix anything MSVC-specific.
-2. Port FFOracle's jar-verified field VM data/flow ops and the opcodes above, with
-   its `tests/fixtures/mobile_fieldvm_vectors.json` as native regression vectors.
-3. Map exits: triggers and the map-change op, so Lux Village connects to its interiors.
-4. Original collision and movement from FFOracle's field model instead of the policy.
-5. A native new-game party from `chara_set` (replacing the Chapter3 menu snapshot).
+1. Rebuild on Windows (MSVC) and play New Game to the world map; report anything that differs.
+2. Differential checks of the runtime against FFOracle's JVM-verified Mobile models
+   (`world_map.py`, `field_screen.py`, `field_vm.py` vectors) as native regression tests.
+3. The battle system (`class_16`) ported from the decompile, starting with formation 150.
+4. The field menu (`class_5`) with member stats, items and saves through the original flow.
+5. The jar's own font and window bitmaps; palette ops 0x25-0x29; animated chips.
 
-Park audio until the field loop is playable.
+Park audio until the AUDIO.md completeness condition is met.
 
 ## Repository map
 

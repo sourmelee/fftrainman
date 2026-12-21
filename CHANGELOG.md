@@ -7,6 +7,37 @@ canonical version is `VERSION` (mirrored in `CMakeLists.txt` and
 
 ## [Unreleased]
 
+## [0.0.8] - 2026-12-21
+
+### Added
+- Native Mobile field runtime (`trainman_mobile_field`), ported from the decompiled `class_10`:
+  event scheduler (stacks, waits, trigger queue, blocking-frame drop), ~45 opcodes, map loads
+  with the load-mode bank clears, map changes, charas (player, wander, command lists,
+  collision `method_263`), message window, text boxes, fades, flash, shake, auto-scroll, far
+  backdrops, party add/remove (`class_20`), name-input and battle hand-offs.
+- 3D view (op 0x42) with FFOracle `world_map.py` geometry: sphere-bent ground, view cone, fog
+  (op 0x6e), billboards; software affine rasteriser.
+- `trainman_mobile_field_contracts` (synthetic chapter) and `trainman_mobile_field_probe`.
+- Name entry and battle notice screens in `fftrainman_game`; the battle notice offers a
+  labelled debug continue (as if won) or a return to the title.
+- `docs/trainman/MOBILE_FIELD_RUNTIME.md`.
+
+### Changed
+- New Game runs Chapter 1 natively to free play on the 3D world map instead of stopping at a
+  3D notice. Prototype Map uses the same runtime with a debug party.
+- Native saves are version 2 (layer, gil, party slots and members, return point); loading uses
+  the continue load (mode 2). Version-1 slots are refused.
+- Saving is allowed only while the field is idle (`Field::can_save`).
+
+### Fixed
+- MapChange operands are map, layer, x, y, dir (0.0.5 read map, x, y, dir, mode); flag 0x800 is
+  not the 3D switch; WaitKey waits on a key mask; kind 5 starts at pc 0; common events take part
+  in the trigger scan.
+
+### Removed
+- The 0.0.5 story runner (`story.hpp/.cpp`, `trainman_story_probe`,
+  `tools/trainman/verify_story.py`).
+
 ## [0.0.7] - 2026-12-18
 
 - Add explicit `--field-references DIR` support to the field and game shells.

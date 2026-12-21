@@ -1,0 +1,143 @@
+# Mobile field runtime (native port of `class_10`)
+
+Audit snapshot: 2026-12-21, FFTrainman 0.0.8. Code: `foundation/include/trainman/mobile_field.hpp`,
+`foundation/src/mobile_field.cpp` (state, scheduler, opcodes, charas), `foundation/src/mobile_field_draw.cpp`
+(software renderer, 2D and 3D), `foundation/src/mobile_field_probe.cpp` (headless run),
+`foundation/tests/mobile_field_tests.cpp` (synthetic contracts).
+
+**Authority.** The Mobile (DoJa) game logic is the authority: the user's decompiled `class_10.java` /
+`class_20.java` / `class_16.java` (Mobile `i` / `j` / battle), read method by method; line numbers
+below are that decompile's. Where FFOracle (pin `ead8b2c`) has a JVM-verified Mobile model it is
+ported instead and cited (`ffd/mobile/*.py`). FFSeraph (Android) code was not used for behaviour.
+Labels: HIGH = read from the decompile and consistent with FFOracle or retail data; MEDIUM =
+decompile reading only; LOW = a gap FFTrainman fills; ENHANCEMENT = FFTrainman's own design.
+**Nothing here is M-VERIFIED** (no original Mobile execution of this runtime).
+
+## Corrections to 0.0.5 (HIGH)
+
+| 0.0.5 assumption | What the Java does |
+| --- | --- |
+| MapChange (0x41) operands map, x, y, dir, mode | map, **layer**, x, y, dir (`method_189` → `field_320`; `method_190`: layer −1 = header entry; `method_214` → `method_221`). FFOracle `events.py` has the old label (contradiction recorded here; FFOracle not edited). |
+| Map flag 0x800 = 3D | 0x800 = "no paletted tile sheets" (line 2469). Only op 0x42 asks for the 3D view (`method_503`, applied at the end of the update by `method_504`); a map change resets to 2D (`method_502`). Common event 261 (kind 5) issues 0x42 on every flag-0x800 map (map 101, the world maps). |
+| Kind 5 starts at entry 1 | All triggered events start at pc 0 (`method_455` → `method_456(owner, 0, kind5, event, 0)`); kind 5 only marks the frame non-blocking. |
+| Only map events are scanned | Map events then the common pack (`field_378 + field_382`); common events have kinds too (258, 262, 265, 274 kind 4; 261, 267, 272 kind 5). |
+| WaitKey (0x67) waits s32 frames | The s32 packs bank `>>> 24`, index `>> 8 & 0xFFFF`, key mask `& 0xFF`; the wait (kind 2) resumes when one of the masked keys is held and stores the held mask in that variable. |
+
+## Event scheduler (HIGH; `method_481`, lines 8659-8996)
+
+Per event a stack of ≤ 10 frames `int[7]`: [0] active, [1] owner, [2] common, [3] state, [4] 1 =
+non-blocking, [5] event whose commands run, [6] pc. Each update, events in index order: start
+when idle (map flag 8192 clear) — kind 1 trigger (30, id) talk, 2 (25, id), 3 (26, id), 4/5 the
+appear conditions (`method_446`), 6/7/8 triggers 27/28/29 — then pop the top frame; a blocking
+frame is **dropped** when an earlier blocking event already yielded this update. Run: state 0 → 1;
+commands until the end, a call (push caller, push callee), or a wait (push back in state 3,
+yield). State 3 checks the owner's wait record: kind 1 counts down and queues (1, owner); kind 11
+queues (12, 0); kind 18 queues (21, event) when no chara it commands is in mode 4; kind 2 queues
+(2, held keys); then any queued trigger of type `field_374[kind]` ends the wait (kind 1 compares
+the owner, 2 the key mask, 13/15/17/18 the argument). `field_374`: 36, 1, 2, 4, 7, 7, 7, 8, 9, 10,
+11, 12, 13, 14, 15, 16, 17, 20, 21, 24, 32, 33, 35, 34. The queue (32) is emptied after the event
+loop, so triggers queued later in an update reach the next update's events.
+
+A blocking frame that waits requests mode 0x20100 (player frozen); the field returns to 0x20000
+when that event's base frame is no longer waiting and its depth is ≤ 1.
+
+## Map loads (HIGH; `method_180` 65536..65539, `method_190`)
+
+| Load mode | Used by | Clears |
+| --- | --- | --- |
+| 0 | MapChange, New Game | flag bank 2, variable banks 3 and 2 |
+| 1 | — | flag bank 0, variable banks 0 and 2 |
+| 2 | continue from a save (queues trigger 31) | flag bank 0, variable banks 0 and 2 |
+| 3 | the reload after a battle | variable bank 2 |
+
+Then variable 0[const 39] = the mode, the fade is cleared, the view is 2D. The map loader builds
+charas for NPC records with byte 7 = 0 (position 2/3 + 54/55, layer 46, direction 51, §19
+record 40, animations 41/42, sheet s16 43 + palette 45, kind 48, speed classes 49/56, move type
+50, flags 52 | byte 6, walk class 53, motion set 57), hidden until their conditions pass
+(`method_447`). The player is slot 0, id const[11]; its picture is the party leader's sheet
+(`method_293`) — **none while the party is empty**, so the opening's player is invisible until
+op 0x18 adds members (as in the Java).
+
+## Update order (`method_180`, HIGH)
+
+Region triggers (kind 6/7/8 on the player's layer: (28, id) always, (27, id) after a finished
+step, (29, id) on confirm) → `method_447` → event loop → queue cleared → shake → fade → charas →
+message window → text boxes → map-name dismissal → camera → far backdrop → 3D tilt/zoom → talk
+(mode 0x20000: confirm facing a cell queues (30, id), counters reach one cell further) → mode
+return → view switch.
+
+## Charas (HIGH; `method_213`..`method_263`)
+
+Modes 1 face, 2 wander (`method_237`/`239`, region-bounded for move type 2), 3 player (keys →
+`method_239`; the movement-filter common event const s16[12] | const[28] runs synchronously
+and its variable 2:0 masks directions; bumping an idle NPC queues (25, id); a finished step
+queues (19, 0)), 4 command list (0x68; done → (20, slot)), 5 animate only. Actions come from
+the 66-entry `field_322` word table (type, direction selector, argument, speed, walk class,
+alpha, flag set/clear); walking takes const[54 + walk class] updates, turns const[65 + speed].
+Jumps use `j.method_1011` (`arch`). Collision is `method_263`: pass bits of both cells, chip
+attributes 1 / 2 / 512, blocking regions (record byte 6 bit 0), other charas and their targets.
+Verified against retail data: map 1's x ≤ 64 at row 84 are wall chips (pass 0, attribute 1).
+
+## Opcodes
+
+Implemented: 0x00 message, 0x01 text box, 0x03, 0x04, 0x07 gil, 0x12 member condition, 0x13
+(blocks if anyone needs healing: stats not modelled), 0x18 party add/remove, 0x1b camera, 0x1f
+walk class, 0x20 teleport, 0x21 visibility, 0x22/0x23 offsets, 0x24, 0x2a fade, 0x2b flash, 0x2c
+shake, 0x2e auto-scroll, 0x32 wait, 0x34 BGM fade (the wait is kept, no audio), 0x3d, 0x3f,
+0x41 map change, 0x42 view, 0x43 tilt, 0x50 battle (hand-off), 0x57, 0x5a sprite change (kinds
+0 and 3), 0x5e return point, 0x64 map flags, 0x66 call, 0x67 key wait, 0x68 / 0x69 command
+lists, 0x6b, 0x6c name input (hand-off), 0x6e fog colour, 0x72 zoom, 0x74 encounter transition.
+Counted and skipped (not drawn or played): 0x25-0x29 effects and palettes, 0x35-0x38 audio.
+Any other opcode stops the field with `opcode_0xNN_not_implemented` (the shell shows it).
+
+References (`method_407`): targets 0, 1, 2, 3, 5 (party values, `method_410`; groups 3 and 6
+block), 6 (event queries — the decompile merges locals here, MEDIUM), 8 (`method_412`; group 3
+= the battle outcome `class_16.field_608`), 9, 10, 11 (`method_413`; play time is derived from
+updates, LOW), 14 (cell queries), 15, 16, 17 (`method_402`), 18 (encounter areas). Others block.
+
+## Hand-offs to the shell
+
+`Field::ui_request()` freezes the field: kind 1 name input (`class_5.method_127`; finishing
+stores the name and queues (32, 0) — mode 200704), kind 2 battle (the seven `method_281`
+operands). **No battle system exists**; `skip_battle()` is a labelled debug continue that
+clears variable bank 2, sets the load-mode variable to 3 and queues (8, 0) without the map
+reload or any battle result other than "won" (`field_608` = 0) — LOW, never presented as play.
+
+## Rendering (`mobile_field_draw.cpp`)
+
+2D: far backdrop or the background colour, layer 0, charas (priority 1), layer 1, charas
+(priority 4), map name, message window, text boxes, fade and flash (`method_197` order;
+FFOracle `field_layers`, `field_charas`, `field_text`, `field_screen`, `display`). Flag-0x800 maps
+draw no tile layers in 2D. Fonts are PixelMplus 12 and window frames are drawn bands and greys
+(ENHANCEMENT; the handset font and the jar's corner bitmap are not used).
+
+Far backdrop (map flag 0x100000; HIGH): boot §16 template (header byte 28), images from
+`feimg.dat` in the header palette (byte 29); layer 0 at (0, 0), further layers tiled with the
+camera parallax of `display.update_far` / `draw_far`. The rect of animation 0 is taken from its
+first frame's part bounds (LOW).
+
+3D (op 0x42; geometry HIGH from FFOracle `world_map.py`): camera (`method_509`: 45°, distance
+160 / tan 22.5° · zoom / 4096, tilt, the camera chara's height, linear fog to sin(const[157]) ·
+160 in `field_419`), ground rows bent over the sphere with the view-cone half-widths
+(`method_365`, `514`..`519`), one textured quad per cell (texels inset by one), drawn by
+FFTrainman's software rasteriser — affine texture mapping (the ground primitives are not
+perspective-corrected) with per-vertex fog (MEDIUM: DoJa's own rasteriser is not reproduced).
+Charas are billboards (`method_370`/`510`/`512`: view-cone test, depth push, far-edge fade),
+drawn screen-aligned at the projected scale (MEDIUM).
+
+## Results (2026-12-21, Linux, Chapter 1 dump)
+
+- New Game runs map 0 → 101 → 100 → 101 → 200 → 1 → 300 → 1 → 300, two name inputs (members 0,
+  7), the first battle (formation 150, debug-continued), a third name input (member 6), and
+  reaches free play on the world map (map 1, (66, 84), 3D) after ~2,000 updates; 12,000
+  updates with no runtime error.
+- Saving there and loading back restores the 3D world map (load mode 2 re-arms event 261).
+- 17/17 CTest; `trainman_mobile_field_contracts` covers the scheduler rules above.
+
+## Not done
+
+Battles; menus (field menu, shops, choices 0x3b/0x3c, item select); the jar font and window
+bitmap; audio; palette effects; animated chips; the battle-return map reload; shadows on
+billboards; member stats (HP/MP, jobs, items); encounter rolls beyond what scripts do (common
+event 262 runs, its `StartBattle` reaches the hand-off). No differential run against FFOracle's
+`world_map.py` / `field_screen.py` vectors yet — the next verification step.
