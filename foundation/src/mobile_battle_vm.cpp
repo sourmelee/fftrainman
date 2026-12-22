@@ -33,6 +33,7 @@ std::string Battle::bem(int index) const {
     return s;
 }
 void Battle::top_message(const std::string& text, int time) {             // method_592
+    top_icon_ = 0;
     f578 = true;
     f579 = time > 0 ? std::max(1, time * f606 / 16) : time;
     top_text_ = text;
@@ -115,6 +116,7 @@ void Battle::build_targets(int mode, Actor* self, Actor* preset, int flags) {   
     if (mode == 12) { f632 = self; random_target(self->f687 == 0 ? 0 : 1, flags | 8); f632 = nullptr; }
     if (mode == 10) random_target(2, flags);
     if (mode == 8) for (int k = 0; k < 13; ++k) add_target(&actors[std::size_t(k)], flags);
+    f633 = flags;
     for (int k = 0; k < f634; ++k) f637[std::size_t(k)] = f635[std::size_t(k)];
     f636 = f634;
     clear_targets();

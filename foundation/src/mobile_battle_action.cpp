@@ -611,6 +611,10 @@ void Battle::act(Actor& a) {
         pose(a);
         break;
     case 1: kind_fight(a); break;
+    case 2: kind_cast(a); break;
+    case 11: kind_spell(a); break;
+    case 12: kind_spell_show(a); break;
+    case 14: kind_scan(a); break;
     case 3:
         gfx[std::size_t(a.f684)].obj->pic.play(1);
         f611 = 2; f610 |= 2;                                              // method_644(2)

@@ -43,6 +43,7 @@ def main():
     parser.add_argument("--probe", required=True, help="trainman_battle_probe")
     parser.add_argument("--output", required=True)
     parser.add_argument("--frames", type=int, default=60)
+    parser.add_argument("--formation", type=int, default=None, help="replace the world-map battle's formation (method_810)")
     parser.add_argument("--keys", default="", help="key presses during the battle: frame:key[+key],... (DoJa key names)")
     parser.add_argument("--trace", action="store_true", help="also write the jar's per-frame battle state (jar_trace.json)")
     parser.add_argument("--seed", type=int, default=20261221, help="java.util.Random seed at the battle frame")
@@ -98,6 +99,15 @@ def main():
             walked += 1
             if walked > 5000:
                 raise SystemExit("no battle started")
+        if args.formation is not None:                    # another formation: method_810, then method_551's hook-4 check
+            m810 = index["methods"]["class_16.method_810"]
+            jvm.call(m810[0], m810[1], m810[2], args.formation)
+            jvm.set(F("class_16.field_600"), args.formation)
+            f681 = jvm.get(F("class_16.field_681"))
+            if f681 and f681 > 0:
+                m781 = index["methods"]["class_16.method_781"]
+                if not jvm.call(m781[0], m781[1], m781[2], 4, f681).get("ret"):
+                    jvm.set(F("class_16.field_681"), 0)
         jvm.rng(seed=SEED, log=True, reset_count=True)
         dump = {"seed": SEED, "walked": walked,
                 "members": [to_decomp(m, fm7) for m in jvm.get(F("class_20.field_993"), depth=3)],

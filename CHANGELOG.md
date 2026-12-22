@@ -7,6 +7,19 @@ canonical version is `VERSION` (mirrored in `CMakeLists.txt` and
 
 ## [Unreleased]
 
+## [0.0.19] - 2026-12-22
+
+### Added
+- Battle layer 3b-2a (`mobile_battle_magic.cpp`): magic — the cast, the spell (targets,
+  reflectors, Reflect, hit checks, damage), its animation (screen fades, per-target and group
+  effects, palette shimmer), scans, screen shakes and the spell-icon message. Monsters cast their
+  spells. Verified against the original jar on three spell-casting formations, every frame exact
+  (contract `trainman/mobile-battle-layer3b2a-v1`).
+- `verify_battle.py --formation N` replaces the world-map battle's formation in the jar.
+
+### Fixed
+- `method_693` keeps its target flags (`field_633`) for Reflect.
+
 ## [0.0.18] - 2026-12-22
 
 ### Added

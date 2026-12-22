@@ -90,7 +90,7 @@ public:
     std::array<bool, 128> f674{};           // battle flags
     std::array<int, 128> f675{};            // battle vars
     std::array<bool, 13> f678{};            // init hook run
-    int f634 = 0, f636 = 0, f638 = 0;
+    int f633 = 0, f634 = 0, f636 = 0, f638 = 0;
     std::array<Actor*, 13> f635{}, f637{}, f639{};   // target lists
     std::array<std::array<int, 13>, 9> f676{};
     std::array<int, 9> f677{};
@@ -103,6 +103,7 @@ public:
     bool f578 = false, f580 = false, f581 = false, f592 = false, f594 = false, f595 = false, f596 = false;
     int f579 = 0, f614 = 0, f615 = 0, f616 = 0, f617 = 0, f618 = 0;
     bool f593 = false, f665 = false;
+    std::array<int, 7> f537{}, f538{};      // shakes (method_605..607); 537 moves the background
     // the command window (method_571 / 582)
     int f555 = 0, f556 = 0, f557 = 0, f559 = 0, f562 = 0, f565 = 0, f569 = 2, f570 = 0, f574 = 0, f575 = 0, f577 = 0;
     bool f560 = false, f561 = false, f563 = true;
@@ -167,6 +168,24 @@ private:
     bool spell_allowed(const Actor&, int spell) const;   // method_752
     int combo_spell(Actor&, int kind, int id);   // method_724
     void kind_party(Actor&);                // method_766 (10)
+    // magic
+    int spell_cost(const Actor&, const mdata::Magic&) const;   // method_683
+    void top_message_icon(const std::string&, int icon);   // method_593
+    void shake_start(std::array<int, 7>&, int x, int y, int period);   // method_605
+    void shake_stop(std::array<int, 7>&);   // method_606
+    void shake_step(std::array<int, 7>&);   // method_607
+    void flash_fade_to(int colour, int a0, int a1, int frames, bool reverse);   // method_602 on field_534
+    void spell_targets(Actor&, const mdata::Magic&);   // method_753
+    void spell_hits(Actor&);                // method_716
+    void spell_damage(Actor&);              // method_719
+    mfx::Effect* spell_effect(Actor& a, Actor& t, const mdata::Magic*, int layer);   // method_754
+    void target_tint(Actor&, int colour, int delay);   // method_758
+    void spell_animation(const mdata::Magic&, Actor&, bool tint_targets);   // method_755 (+ 759)
+    void kind_cast(Actor&);                 // method_767 (2)
+    void kind_spell(Actor&);                // method_763 (11)
+    void kind_spell_show(Actor&);           // method_764 (12)
+    void kind_scan(Actor&);                 // method_768 (14)
+    int top_icon_ = 0;
     static constexpr std::array<int, 2> row_commands{{3, 4}};   // field_523
     std::uint32_t k885_ = 0, k886_ = 0, k888_ = 0, k889_ = 0;
     int k890_ = 0;

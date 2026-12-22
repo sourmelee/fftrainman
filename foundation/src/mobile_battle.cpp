@@ -789,6 +789,8 @@ void Battle::frame() {                                                    // met
         }
     }
     fx_->step();                                                          // method_631 / 626 / 632 and field_534
+    shake_step(f538);                                                     // method_607 (538, then 537)
+    shake_step(f537);
     mpal::step_fx(palettes);                                              // class_2.method_75
 }
 
@@ -919,8 +921,17 @@ void Battle::draw(Image& screen, const field::PanelFont& font) {           // me
         }
         buffer1_party_ = false;
     }
-    for (unsigned y = 0; y < 184; ++y)                                    // buffer 0's battle area (shake offset 0)
-        std::copy_n(buffer0_.pixels.begin() + std::ptrdiff_t(y * 256), 240, screen.pixels.begin() + std::ptrdiff_t(y * 240));
+    {                                                                     // buffer 0's battle area at field_537's shake offset
+        const int ox = (f537[0] & 1) ? f537[1] : 0, oy = (f537[0] & 1) ? f537[2] : 0;
+        for (int y = 0; y < 184; ++y) {
+            const int sy = y - oy;
+            for (int x = 0; x < 240; ++x) {
+                const int sx = x - ox;
+                screen.pixels[std::size_t(y) * 240 + std::size_t(x)] =
+                    (sx >= 0 && sx < 256 && sy >= 0 && sy < 336) ? buffer0_.pixels[std::size_t(sy) * 256 + std::size_t(sx)] : 0xFF000000u;
+            }
+        }
+    }
     // class_0's queue: replayed priority by priority, in the order queued.
     std::vector<std::pair<int, std::function<void()>>> q;
     auto add = [&](int prio, std::function<void()> fn) { q.emplace_back(prio, std::move(fn)); };
@@ -1089,7 +1100,15 @@ void Battle::draw(Image& screen, const field::PanelFont& font) {           // me
         if (top_dirty_) {
             mui::Painter b(buffer1_, font, jar_, &section15_);
             b.window(0, 136, 240, 24);
-            b.text(top_text_, 120, 142, 10, 0xFFFFFFFFu);
+            if (top_icon_ > 0) {                                          // method_593: icon + text, centred together
+                const int w = b.width(top_text_) + 8, x = (240 - w) / 2;
+                b.colour(0xFFFFFFFFu);
+                if (jar_.icon_all) {
+                    mui::Painter i(buffer1_, font, jar_, &section15_);
+                    i.icon(x, 144, 8 * (top_icon_ - 1), 8, 8, 8);
+                }
+                b.text(top_text_, x + 8, 142, 9, 0xFFFFFFFFu);
+            } else b.text(top_text_, 120, 142, 10, 0xFFFFFFFFu);
             top_dirty_ = false;
         }
         add(9, [&] { copy1(0, 136, 0, 0, 240, 24); });
