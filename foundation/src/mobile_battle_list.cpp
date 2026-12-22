@@ -14,6 +14,7 @@ namespace trainman::mbattle {
 namespace {
 constexpr std::uint32_t k_ok = 1048608u, k_back = 4194304u;
 constexpr std::uint32_t k_left = 65552u, k_right = 262208u, k_up = 131076u, k_down = 524544u;
+constexpr std::uint32_t white = 0xFFFFFFFFu, grey = 0xFF808080u;           // -1, -8355712 (namespace scope: MSVC)
 }
 
 // class_20.method_872: the entries a list command offers (class_20.field_919, field_915 long).
@@ -351,7 +352,6 @@ void Battle::list_menu(Actor* cur) {
 
 // method_555 for states 3..6 (the class_0 queue at priority 9, the hands at 10).
 void Battle::draw_list(const DrawQueue& add, mui::Painter& p) {
-    constexpr std::uint32_t white = 0xFFFFFFFFu, grey = 0xFF808080u;    // -1, -8355712
     const int base = f558->f782 * 3;
     const int at = f568[std::size_t(3 + base)], top = f568[std::size_t(5 + base)];
     int mark = f568[std::size_t(4 + base)];

@@ -7,6 +7,12 @@ canonical version is `VERSION` (mirrored in `CMakeLists.txt` and
 
 ## [Unreleased]
 
+## [0.0.23] - 2026-12-22
+
+### Fixed
+- The Windows (MSVC) build: the list screens' colour constants were used inside lambdas
+  without being captured (0.0.22's release build failed; v0.0.22 has no binaries).
+
 ## [0.0.22] - 2026-12-22
 
 ### Added

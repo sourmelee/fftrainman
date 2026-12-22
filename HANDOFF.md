@@ -1,7 +1,7 @@
 # FFTrainman handoff
 
 Entry point for anyone continuing FFTrainman, human or agent. Updated 2026-12-22
-for **0.0.22**. Original code is now GPL-3.0-or-later. See [NOTICE.md](NOTICE.md). Rules for changes are in [AGENTS.md](AGENTS.md).
+for **0.0.23**. Original code is now GPL-3.0-or-later. See [NOTICE.md](NOTICE.md). Rules for changes are in [AGENTS.md](AGENTS.md).
 
 ## Reviewed field reference contract
 
@@ -111,7 +111,7 @@ dirty checkout; use a separate clean clone if the active one has edits.
   swap exact against the jar (`verify_battle.py --bag`). Kind 10 now follows the jar build.
 - Next: 3b-3 (status side effects: sleep / stop, poison, confuse / berserk, petrify, toad / mini;
   the automatic command; the battle-script palette / effect ops), 3d (the bottom message).
-- Tags `v0.0.16`..`v0.0.22` need pushing by Jack.
+- `v0.0.22` was tagged but its Windows build failed (fixed in 0.0.23); tag `v0.0.23` for a release.
 
 ## Results (0.0.21)
 
