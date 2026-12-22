@@ -68,6 +68,25 @@ message window → text boxes → map-name dismissal → camera → far backdrop
 (mode 0x20000: confirm facing a cell queues (30, id), counters reach one cell further) → mode
 return → view switch.
 
+## The mode machine (0.0.27, M-VERIFIED: [record](contracts/trainman-mobile-field-runtime-v2.json))
+
+`mobile_field_modes.cpp` runs one mode per update, as `method_180` does. A request (`field_314`) is entered
+at the next update, so every hand-over takes the original's number of frames.
+
+| Mode | What it does |
+| --- | --- |
+| 65536..65539 | Map load (0 change, 1 resume, 2 continue, 3 after a battle) |
+| 131072 | Free play: talk, soft key 1 = save where common event const[29] allows it, soft key 2 = menu, damage floors, poison steps |
+| 131328 / 131329 / 131330 | An event waits / a choice / handing over an item |
+| 196608..196612, 196613, 196614 | Menu, party swap, shop, name input, help; save; chapter-end save. 196608 + n goes to var0[const 40]; 200704 closes: flag const[36], trigger 32 |
+| 262144..266240 | The way into a battle (op 0x74: type, frames), the battle, the reload |
+| 327680..331776 | The chapter gate (op 0x61). The server is gone: the gate opens when its chapter is the one running (ENHANCEMENT) |
+| 393216 / 393217 | Waiting for the jingle / the message with the field standing still |
+| 1048576.. | The chapter's end: back to the title |
+
+`Field::ui_request()` names the screen a mode wants; the shell reports the end with `finish_ui`,
+`finish_name` or `finish_battle`.
+
 ## Charas (HIGH; `method_213`..`method_263`)
 
 Modes 1 face, 2 wander (`method_237`/`239`, region-bounded for move type 2), 3 player (keys →
@@ -89,11 +108,16 @@ shake, 0x2e auto-scroll, 0x32 wait, 0x34 BGM fade (the wait is kept, no audio), 
 0x41 map change, 0x42 view, 0x43 tilt, 0x50 battle (hand-off), 0x57, 0x5a sprite change (kinds
 0 and 3), 0x5e return point, 0x64 map flags, 0x66 call, 0x67 key wait, 0x68 / 0x69 command
 lists, 0x6b, 0x6c name input (hand-off), 0x6e fog colour, 0x72 zoom, 0x74 encounter transition.
-Counted and skipped (not drawn): 0x25 / 0x26 field effects. Palette ops 0x27-0x29 run since 0.0.26 ([PALETTE.md](PALETTE.md)); audio 0x34-0x38 since 0.0.21 ([AUDIO.md](AUDIO.md)).
+Since 0.0.27 also 0x02 map name, 0x06 timer, 0x08 item, 0x09 equip, 0x0d / 0x0e abilities and spells, 0x17 whole
+party, 0x25 / 0x26 field effects (`mfx::Engine`, `field_281`), 0x2f cell patch, 0x30 gil window, 0x31, 0x39, 0x3a,
+0x3b / 0x3c choices, 0x3e hand over an item, 0x4f shop, 0x51 save, 0x53 / 0x61 gate, 0x54 chapter end, 0x55, 0x5c,
+0x6d job, 0x70 menu rows, 0x71 side, 0x73 hero points, 0x76 help, 0x78, 0x79 rename, 0x7a chara patch, 0x7b, 0x7c.
+Chapter 1 uses no other opcode. Commands that change flags, variables, items or the party re-evaluate the appear
+conditions at once when the map uses that kind of condition (`method_486`). Palette ops 0x27-0x29 run since 0.0.26 ([PALETTE.md](PALETTE.md)); audio 0x34-0x38 since 0.0.21 ([AUDIO.md](AUDIO.md)).
 Any other opcode stops the field with `opcode_0xNN_not_implemented` (the shell shows it).
 
-References (`method_407`): targets 0, 1, 2, 3, 5 (party values, `method_410`; groups 3 and 6
-block), 6 (event queries — the decompile merges locals here, MEDIUM), 8 (`method_412`; group 3
+References (`method_407`): targets 0, 1, 2, 3, 4 (member values, `method_401`), 5 (party values,
+`method_410`), 7 (item values, `method_411`), 6 (event queries — the decompile merges locals here, MEDIUM), 8 (`method_412`; group 3
 = the battle outcome `class_16.field_608`), 9, 10, 11 (`method_413`; play time is derived from
 updates, LOW), 14 (cell queries), 15, 16, 17 (`method_402`), 18 (encounter areas). Others block.
 
@@ -121,11 +145,8 @@ updates, LOW), 14 (cell queries), 15, 16, 17 (`method_402`), 18 (encounter areas
 Member stats, gil and inventories live in `mparty::GameState` (`Field::party`), shared with saves
 and the coming battle port.
 
-`Field::ui_request()` freezes the field: kind 1 name input (`class_5.method_127`; finishing
-stores the name and queues (32, 0) — mode 200704), kind 2 battle (the seven `method_281`
-operands). **No battle system exists**; `skip_battle()` is a labelled debug continue that
-clears variable bank 2, sets the load-mode variable to 3 and queues (8, 0) without the map
-reload and any battle result other than "won" (0.0.13: it now performs the mode-3 keep reload) (`field_608` = 0) — LOW, never presented as play.
+`Field::ui_request()` freezes the field (see the mode machine). `skip_battle()` is a labelled debug
+continue that counts the battle as won.
 
 ## Rendering (`mobile_field_draw.cpp`)
 

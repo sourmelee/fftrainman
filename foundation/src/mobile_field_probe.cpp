@@ -24,8 +24,11 @@ int main(int argc, char** argv) {
     try {
         const doja::assets::Chapter chapter(doja::read_scratchpad(doja::read_local_file(std::filesystem::u8path(argv[1]), 800064)));
         std::vector<std::string> sys;
+        std::optional<doja::assets::Image> icon_all, btl_system;
         for (const auto& m : doja::read_zip(doja::read_local_file(std::filesystem::u8path(argv[2]), 8 << 20)))
             if (m.name == "sysmes.dat" && m.valid) sys = doja::assets::system_messages(m.data);
+            else if (m.name == "icon_all.bmp" && m.valid) { if (auto ix = doja::assets::decode_indexed(m.data.data(), m.data.size())) icon_all = doja::assets::render_indexed(*ix); }
+            else if (m.name == "btl_system.bmp" && m.valid) { if (auto ix = doja::assets::decode_indexed(m.data.data(), m.data.size())) btl_system = doja::assets::render_indexed(*ix); }
         const auto names = doja::assets::field_names(chapter);
         const field::PanelFont font(doja::read_local_file(std::filesystem::u8path(argv[3]), 8 << 20));
         const int map = argc > 4 ? std::atoi(argv[4]) : 0, ticks = argc > 5 ? std::atoi(argv[5]) : 3000;
@@ -41,6 +44,54 @@ int main(int argc, char** argv) {
             return t;
         }, 1);
         fld.new_game();
+        fld.set_images({icon_all ? &*icon_all : nullptr, btl_system ? &*btl_system : nullptr, &sys});
+        // TRAINMAN_FIELD_INPUT: one line per update of the original's run (verify_field.py):
+        // "k held pressed repeat [name <member> <utf-8>] [end <kind> <flags>] [party ...]"; the
+        // observed state goes to TRAINMAN_FIELD_OBSERVE, a JSON object per update.
+        if (const char* script = std::getenv("TRAINMAN_FIELD_INPUT")) {
+            std::ifstream lines(script);
+            std::ofstream observed(std::getenv("TRAINMAN_FIELD_OBSERVE"));
+            const char* seed = std::getenv("TRAINMAN_FIELD_SEED");
+            fld.rng() = doja::MobileRandom(std::int64_t(seed ? std::strtoull(seed, nullptr, 10) : 1));
+            doja::assets::Image shot(240, 320, 0xFF000000u);
+            const bool draw_all = std::getenv("TRAINMAN_FIELD_DRAW") != nullptr;
+            std::string line;
+            fld.request_map(map, -1, 0, 0, 0);
+            if (!frames.empty()) std::filesystem::create_directories(frames);
+            while (std::getline(lines, line)) {
+                std::istringstream ls(line);
+                mfield::Input in;
+                int k = 0, shoot = 0;
+                ls >> k >> in.held >> in.pressed >> in.repeat >> shoot;
+                std::string word;
+                while (ls >> word) {
+                    if (word == "goto") { int m = 0, L = 0, x = 0, y = 0, d = 0; ls >> m >> L >> x >> y >> d; fld.request_map(m, L, x, y, d); }
+                    else if (word == "seed") { std::int64_t v = 0; ls >> v; fld.rng() = doja::MobileRandom(v); }
+                    else if (word == "bgm") { int v = 0; ls >> v; fld.bgm_playing = v != 0; }
+                    else if (word == "name") { int member = 0; std::string n; ls >> member >> n; fld.party.members.at(std::size_t(member)).name = n; }
+                    else if (word == "var") { int b = 0, i = 0, v = 0; ls >> b >> i >> v; fld.state.set_variable(b, i, v); }
+                    else if (word == "flag") { int b = 0, i = 0, v = 0; ls >> b >> i >> v; fld.state.control_flag(b, i, v); }
+                }
+                if (fld.ui_request()) { if (fld.ui_request()->kind == mfield::Field::battle) fld.finish_battle(0); else fld.finish_ui(); }
+                const bool ok = fld.update(in);
+                observed << "{\"k\":" << k;
+                for (const auto& [name, values] : fld.observe()) {
+                    observed << ",\"" << name << "\":[";
+                    for (std::size_t i = 0; i < values.size(); ++i) observed << (i ? "," : "") << values[i];
+                    observed << ']';
+                }
+                observed << ",\"error\":\"" << fld.error() << "\"}\n";
+                fld.sound_requests.clear();
+                if (draw_all) fld.draw(shot, font);                         // the canvas keeps its picture between frames
+                if (shoot && !frames.empty()) {
+                    char name[64]; std::snprintf(name, sizeof name, "n%05d.bmp", k);
+                    bmp(frames / name, shot);
+                }
+                if (!ok) break;
+            }
+            std::cout << "updates " << fld.updates() << " map " << fld.map_id() << " error \"" << fld.error() << "\"\n";
+            return fld.error().empty() ? 0 : 1;
+        }
         fld.tracing = std::getenv("TRAINMAN_FIELD_TRACE") != nullptr;
         fld.request_map(map, -1, 0, 0, 0);
         if (!frames.empty()) std::filesystem::create_directories(frames);

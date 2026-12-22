@@ -278,17 +278,40 @@ int main() {
             need(f.ui_request() && f.state.variable(2, 6) == 0, "the field stays frozen during the menu");
             f.finish_name("Rain");
             need(f.party.members[3].name == "Rain", "the name is stored");
-            run(f, 2);
+            run(f, 20);                                                     // back to the field, then 15 frames of transition
             need(f.ui_request() && f.ui_request()->kind == 2 && f.ui_request()->args[0] == 150 && f.ui_request()->args[4] == 31, "battle requested with its operands");
             f.state.set_variable(2, 6, 7);
             const int px = f.player().w[3], py = f.player().w[4];
             f.skip_battle();
-            run(f, 1);                                                       // mode 65539: the keep reload
+            run(f, 3);                                                       // modes 262400, 266240, 65539: the keep reload
             need(f.state.variable(2, 6) == 0 && f.state.variable(0, 0) == 3 && f.map_id() == 1 && f.error().empty(),
                  "after a battle the map reloads with load mode 3 (bank 2 cleared, var0[const 39] = 3)");
             need(f.player().w[3] == px && f.player().w[4] == py, "the battle-return reload keeps the player where it was");
             run(f, 3);
             need(f.state.variable(2, 6) == 0 && !f.ui_request(), "the interrupted event does not resume (stacks cleared, as in the jar)");
+        }
+        // A yes / no question (0x3b), a cell patch (0x2f), the menu soft key and its lock (0x70).
+        {
+            const Bytes ask = cat({{0x3b}, s16(1), {0}, s16(4)});                 // "no" goes to command 4
+            const Bytes patch = cat({{0x2f, 1, 1, 0, 0}, s16(0), s16(2), s16(3), s16(7)});
+            const Bytes lock = cat({{0x70}, s16(0), s16(1)});
+            const auto ch = chapter({{1, map(5, 5, {0, 1, 1, 0}, {when_flag(event(0, 4, {set_flag(0, 1, 1), ask, set_var(2, 9, 1), end, set_var(2, 9, 2), patch, lock, end}), 0, 1, false)})},
+                                     {common_map, map(1, 1, {0, 0, 0, 0}, {})}});
+            auto answer = [&](bool no) {
+                auto f = make(ch);
+                for (auto& m : f.party.members) m.record = 0;
+                f.party.slots[0][0] = 0;
+                f.request_map(1, -1, 0, 0, 0);
+                run(f, 6);
+                need(f.mode() == 131329 && f.state.variable(2, 9) == 0, "the field waits for the answer");
+                mfield::Input in;
+                if (no) { in.pressed = in.repeat = in.held = mfield::keys::down; f.update(in); }
+                in.pressed = in.repeat = in.held = mfield::keys::confirm; f.update(in);
+                run(f, 4);
+                return f.state.variable(2, 9) * 10 + (f.menu_enabled() ? 1 : 0);
+            };
+            need(answer(false) == 11, "yes goes on with the next command");
+            need(answer(true) == 20, "no jumps, and the script can lock the menu");
         }
         // Member HP/MP (0x10/0x11), condition repair (0x12 flag 8), full heal (0x13): method_487..491.
         {

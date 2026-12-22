@@ -7,6 +7,25 @@ canonical version is `VERSION` (mirrored in `CMakeLists.txt` and
 
 ## [Unreleased]
 
+## [0.0.27] - 2026-12-22
+
+### Added
+- The field's mode machine (`mobile_field_modes.cpp`, class_10.method_180): choices, item hand-over, menu /
+  shop / help / save / chapter-end requests, the chapter gate, waits that stop the field.
+- Every remaining opcode Chapter 1 uses, field effects 0x25 / 0x26, member / item / event references,
+  appear conditions on items, members and the timer, damage floors and poison steps.
+- Drawing: choice, gil, timer and item windows, the world minimap, wipes, battle transitions, the jar's
+  window frames, wait mark and hand cursor, effects between the layers by priority.
+- `tools/trainman/verify_field.py`: the jar's field and the native one side by side; contract
+  `trainman/mobile-field-runtime-v2`.
+- Soft key 1 (C) in play; a scripted save opens FFTrainman's slots; the chapter's end returns to the title.
+
+### Fixed
+- Differences the comparison found: tilt / zoom reset per map, message and choice state, picture slots
+  counted by use, conditions re-evaluated inside an event, unknown animations ignored, animated tiles one
+  frame early, tile-sheet auto-scroll and shake order, item and variable tags in field texts, stale
+  palette fades after a map change, the blend rounding.
+
 ## [0.0.26] - 2026-12-22
 
 ### Added

@@ -1,7 +1,7 @@
 # FFTrainman handoff
 
 Entry point for anyone continuing FFTrainman, human or agent. Updated 2026-12-22
-for **0.0.26**. Original code is now GPL-3.0-or-later. See [NOTICE.md](NOTICE.md). Rules for changes are in [AGENTS.md](AGENTS.md).
+for **0.0.27**. Original code is now GPL-3.0-or-later. See [NOTICE.md](NOTICE.md). Rules for changes are in [AGENTS.md](AGENTS.md).
 
 ## Reviewed field reference contract
 
@@ -105,7 +105,17 @@ dirty checkout; use a separate clean clone if the active one has edits.
 - Order: visible bugs, then battles, then audio as a native MFi/MLD synthesizer (snd.dat).
 - Tags cannot be pushed from Claude's environment: releases need a tag pushed by Jack.
 
-## Latest results (0.0.26)
+## Latest results (0.0.27)
+
+- The field equals the original jar on every update of New Game's opening and of a tour through all 163
+  Chapter 1 maps (about 22,400 updates: charas, events, variables, messages, RNG;
+  contract `trainman/mobile-field-runtime-v2`, `tools/trainman/verify_field.py`). 2D screens equal the
+  jar's pixels outside text glyphs.
+- Every opcode Chapter 1 uses is ported, with the mode machine, choices, field effects, transitions,
+  damage floors and the minimap. The oracle needs keys held *and* released (BATTLE.md, "Jar ground truth").
+- Next: class_5 (the menu, shops, name entry, help); until then the shell closes those screens with a notice.
+
+## Results (0.0.26)
 
 - Field palette ops 0x27..0x29 (class_2 bank for slots 27..60, live-palette drawing); the
   intro's sheet palette equals the jar on 40 updates (contract `trainman/mobile-field-palette-v1`,

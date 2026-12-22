@@ -1,5 +1,6 @@
 #pragma once
 #include "trainman/mobile_party.hpp"
+#include "trainman/mobile_ui.hpp"
 #include "trainman/field_events.hpp"
 #include "trainman/mobile_assets.hpp"
 #include "trainman/mobile_palette.hpp"
@@ -28,7 +29,19 @@ constexpr std::uint32_t up = 131076, down = 524544, left = 65552, right = 262208
 constexpr std::uint32_t confirm = 1048608, soft1 = 2097152, soft2 = 4194304;
 constexpr std::uint32_t text = 2032638;              // any key that advances text
 }
-struct Input { std::uint32_t held = 0, pressed = 0; };
+// held = class_20.field_885, pressed = field_886 (one frame), repeat = field_888 (see KeyRepeat).
+struct Input { std::uint32_t held = 0, pressed = 0, repeat = 0; };
+// The main loop's repeat (field_888..890): a press, then from the third frame on every frame
+// while exactly the same keys stay down.
+struct KeyRepeat {
+    std::uint32_t last = 0;
+    int wait = 0;
+    std::uint32_t step(std::uint32_t held, std::uint32_t pressed) {
+        if (pressed) { last = pressed; wait = 3; return pressed; }
+        if (held && held == last && (wait = wait > 0 ? wait - 1 : 0) == 0) return held;
+        return 0;
+    }
+};
 
 struct Text { std::string text, speaker; };
 // Bank 0 = field text (boot section 14), bank 1 = system text (jar sysmes.dat).
@@ -75,10 +88,20 @@ public:
     const mdata::Tables& tables() const;
     // New Game party state (class_20.method_860 + method_932), jar-verified (verify_party.py).
     void new_game();
-    // Menus the field hands to the shell (class_5). The field stays frozen until finished.
-    // kind 1 = name input (0x6c); kind 2 = battle (0x50, args = the seven method_281 operands).
-    struct UiRequest { int kind = 0; int member = 0; std::string title, initial; std::array<int, 7> args{}; };
+    // Screens the field hands to the shell (modes 196608.., 262144.., 1048576..). The field stays
+    // frozen until the shell reports the end with finish_ui / finish_name / finish_battle.
+    enum Screen { name_input = 1, battle = 2, menu = 3, party_swap = 4, shop = 5, help = 6, save = 7, chapter_save = 8, chapter_end = 9 };
+    struct UiRequest {
+        int kind = 0, member = 0;
+        std::string title, initial;                                  // name input; title also = the shop's keeper line
+        std::array<int, 7> args{};                                   // battle operands; help: first, last page, flag; chapter_end: variant
+        std::vector<int> goods;                                      // shop: field_928
+        bool magic_shop = false;                                     // shop: field_925
+        Transition resume{};                                         // chapter_save: where the next chapter starts
+    };
     const std::optional<UiRequest>& ui_request() const { return ui_; }
+    // Mode 200704: the class_5 / save screen closed. `saved` = class_20.field_1090 after a save.
+    void finish_ui(bool saved = false);
     void finish_name(const std::string& name);
     // FFTrainman's save point (ENHANCEMENT): the field is idle — free mode, no blocking event,
     // no message, fade, menu or map change pending, the player standing still.
@@ -95,7 +118,10 @@ public:
     // it (bit 512 = lost, 1024 = escaped), which the field's scripts read.
     void finish_battle(int battle_flags);
     // method_189 + method_190: the map loads at the next update.
-    void request_map(int map, int layer, int x, int y, int dir, int mode = 0) { pending_ = Transition{map, layer, x, y, dir, mode}; }
+    void request_map(int map, int layer, int x, int y, int dir, int mode = 0, bool keep = false) {
+        pending_ = Transition{map, layer, x, y, dir, mode, keep};
+        set_mode_request(0x10000 + mode, 0);
+    }
     // One 15 Hz field update (method_180). Returns false once blocked by an error.
     bool update(const Input&);
 
@@ -108,6 +134,13 @@ public:
     bool loaded() const { return map_id_ >= 0; }
     bool view3d() const { return view_ == 1; }
     bool event_mode() const { return mode_ == 0x20100; }
+    int mode() const { return mode_; }                               // class_10.field_312
+    bool menu_enabled() const { return (menu_rows & 1) != 0; }        // class_5.field_96 & 1
+    int menu_rows = -1;                                               // class_5.field_96: rows a script may switch off (op 0x70)
+    bool can_menu() const { return softkeys_[1] == 4; }              // the soft key labels (method_1060) this frame
+    bool can_warp_save() const { return softkeys_[0] == 17; }
+    // The jar's own pictures (icon sheet, system sheet) and boot section 17 layouts, for the windows.
+    void set_images(mui::JarImages jar) { jar_ = jar; }
     bool shaking() const { return shake_[0] != -1; }          // field_335[0] != -1
     const Chara& player() const { return charas_[0]; }
     unsigned updates() const { return updates_; }
@@ -121,6 +154,8 @@ public:
     bool bgm_playing = false;
     unsigned executed() const { return executed_; }
     const mpal::Bank& palette_bank() const { return pbank_; }   // class_2's slots (tools / tests)
+    // The state a run is compared by (tools/trainman/verify_field.py): decompile field number -> ints.
+    std::vector<std::pair<std::string, std::vector<int>>> observe() const;
     // Trace of executed commands "event:pc:op" (diagnostics; bounded).
     std::vector<std::string> trace;
     bool tracing = false;
@@ -167,15 +202,59 @@ private:
     std::vector<std::array<int, 3>> waits_;                     // field_375
     std::array<std::array<int, 2>, 32> triggers_{};             // field_373
     int trigger_count_ = 0;                                     // field_372
+    int condition_groups_ = 0;                                  // field_390: condition kinds the map uses
     std::array<int, 17> op_{};                                  // field_388
     Input input_;
-    int mode_ = 0x20000, mode_request_ = 0x20000, mode_owner_ = 0;   // field_312 / 314 / 316
+    int mode_ = 0, mode_request_ = 0, mode_owner_ = 0;          // field_312 / 314 / 316
+    int previous_mode_ = 0, owner_request_ = 0;                 // field_313 / 317
+    void set_mode_request(int mode, int owner) { mode_request_ = mode; owner_request_ = owner; }   // method_192
+    bool leaving() const { return (mode_ & ~0xFFFF) != (mode_request_ & ~0xFFFF); }   // method_195
+    void mode_field(const Input&);                              // the 131072 branch of method_180
+    void mode_battle();                                         // 262144
+    void mode_gate();                                           // 327680
+    void soft_keys();                                           // the label pass of method_180
+    bool blocking_event() const;                                // method_464
+    bool filter_event(int constant);                            // method_462
+    bool floor_damage() const;
+    bool poison_step();
+    std::array<int, 2> softkeys_{};
+    std::optional<UiRequest> next_ui_;                          // prepared by the command, opened by the mode
+    std::array<int, 4> gate_{};                                 // field_433
+    // choices (field_288, field_289): bank, unused, cursor, rows, item id, item count
+    int save_result_ = 0;                                       // class_20.field_1090
+    bool floor_flash_ = false;                                  // the poison / damage-floor flash this frame
+    std::array<int, 6> choice_{};
+    std::array<std::array<int, 2>, 24> choice_rows_{};
+    std::vector<int> bag_;                                      // item select (method_868 / 875): ids
+    int bag_cursor_ = 0, bag_top_ = 0;                          // field_916, field_918
+    int bag_input();                                            // method_875: the item confirmed, or -1
+    // field effects (ops 0x25 / 0x26): field_281 / field_282 over class_16's engine
+    struct FieldEffect { std::array<int, 8> w{}; mfx::Effect* effect = nullptr; std::array<mfx::Obj*, 2> actors{}; };
+    std::unique_ptr<mfx::Engine> fx_;
+    mutable std::unique_ptr<mfx::ChapterImages> fx_images_;
+    std::array<FieldEffect, 13> effects_{};
+    void effects_reset();                                       // method_551 / 324
+    void effect_start(const Bytes&);
+    void effect_stop(FieldEffect&);                             // method_332
+    void effects_update();
+    int screen_x(int layer, int v) const, screen_y(int layer, int v) const;   // method_201 / 202
+    void extra_command(const Bytes&);                           // the commands of mobile_field_modes.cpp
+    int run_filter(int constant);                               // method_461
+    std::int32_t item_query(int id, int group, int sel) const;  // method_411
+    std::int32_t member_query(int member, int group, int sel) const;   // method_407 target 4
+    int timer_flags_ = 0, timer_show_ = 0;                      // field_277, field_279
+    bool gil_window_ = false;                                   // field_290
+    mui::JarImages jar_{};
     std::array<int, 4> dungeon_{};
-    std::array<int, 2> encounter_{};                            // field_432 [0] type, [2] frames                              // class_20.field_1011
+    std::array<int, 2> encounter_{0, 15};                            // field_432 [0] type, [2] frames
+    int transition_ = 0;                                        // field_432[1]
+    mutable std::array<Image, 2> blur_;                         // class_0's work images for the blurred transitions
+    void draw_field(Image& screen, const field::PanelFont& font, bool player) const;
 
     // charas
     std::array<Chara, 32> charas_{};
     std::array<std::array<int, 2>, 32> pictures_{};             // field_331
+    std::array<int, 32> picture_users_{};                       // field_331[..][2]
     int camera_ = 0;                                            // field_332
     std::array<int, 24> scroll_{};                              // field_345
     std::map<int, doja::assets::Animation> records_;
@@ -240,8 +319,6 @@ private:
     void member_condition(Member*, int mask, bool set, bool repair);   // method_491
     void member_hp(Member*, int value, bool absolute);                // method_488
     void member_mp(Member*, int value, bool absolute);                // method_489
-    std::array<std::uint8_t, 3> member_bits_{};                // class_20.field_1002
-    std::array<int, 5> lineup_{10, 10, 10, 10, 10};             // class_20.field_1049
     int battle_flags_ = 0;                                      // class_16.field_608 (debug skip leaves it 0 = won)
     int timer_ = 0;                                             // field_278
     int indirect(bool on, int v) const { return on ? state.variable(2, v) : v; }
@@ -276,6 +353,7 @@ private:
     void bump(Chara&, int dir);                                 // method_229
     void load_picture(Chara&, int sheet, int palette);          // method_279
     void bind_record(Chara&);                                   // method_262
+    void play(Chara&, int anim);                                // class_18.method_833
     void update_visibility();                                   // method_447
     void update_charas(const Input&);
     void update_camera();                                       // method_348

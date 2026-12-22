@@ -1,4 +1,4 @@
-# FFTrainman v0.0.26
+# FFTrainman v0.0.27
 
 Independent preservation engine for Final Fantasy Legends Mobile (DoJa).
 It reads your own recovered JAR and scratchpads natively and offers a walkable field
@@ -52,7 +52,7 @@ F10 closes. Details and limits: [field prototype](docs/trainman/FIELD_PROTOTYPE.
 | RNG | DoJa Rand | M-VERIFIED, [RNG_VERIFICATION.md](docs/trainman/RNG_VERIFICATION.md) |
 | Audio | The chapter's own snd.dat in the game: the jar's sound class (requests, volumes, fades) and a streaming MFi player with seamless loops; title, field scripts and battles; volume option. Timbre: two-operator FM per GM family (an approximation) | Battle sound calls M-VERIFIED (319 jar events); MFi layout M-ASSET; timbre unverified, [AUDIO.md](docs/trainman/AUDIO.md) |
 | Party state | Members, jobs, equipment, abilities and New Game from the chapter's own data | New Game M-VERIFIED against the original jar, [PARTY_STATE.md](docs/trainman/PARTY_STATE.md) |
-| Mobile field runtime | Event scheduler, ~45 opcodes, map changes, charas and collision, messages, fades, shake, far backdrops, 3D view, party | HIGH/MEDIUM per [MOBILE_FIELD_RUNTIME.md](docs/trainman/MOBILE_FIELD_RUNTIME.md) |
+| Mobile field runtime | The jar's frame loop and event VM with every opcode Chapter 1 uses: map changes, charas and collision, messages, choices, effects, fades, shake, far backdrops, 3D view with the minimap, party | M-VERIFIED on all 163 Chapter 1 maps, [MOBILE_FIELD_RUNTIME.md](docs/trainman/MOBILE_FIELD_RUNTIME.md) |
 | Title, New Game, saves, options | The jar's title, Chapter 1 to the world map, native save slots (v3), name entry, options | Title picture M-VERIFIED; save format and options ENHANCEMENT, [TITLE_AND_SAVES.md](docs/trainman/TITLE_AND_SAVES.md) |
 | Battles (layers 1-3d) | Start, setup and screen; battle-script VM and ATB; monsters' attacks and magic, damage, palettes; the command window, targets, party Fight, spells, items, abilities and hand changes; status effects; scripted presentation (palettes, fades, effects, shakes, transforms, moves) and the bottom message; victory, treasure, level-ups, defeat and escape | M-VERIFIED, [BATTLE.md](docs/trainman/BATTLE.md) |
 | Palettes | class_2 fades, blends and transforms; field palette ops 0x27..0x29 on live picture slots | 400/400 jar vectors; field intro M-VERIFIED, [PALETTE.md](docs/trainman/PALETTE.md) |

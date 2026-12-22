@@ -340,14 +340,14 @@ local, not committed):
 - `class_20.field_897` = game mode (1 title, 3 field, 4 battle), `class_10.field_350` = current map,
   `class_10.field_312` = field mode, `class_10.field_386` = event stacks (via FFOracle's
   declaration-order jar index).
-- The intro (map 0, event 1) advances its text pages on digit keys but not on SELECT or the soft keys;
-  it then waits at WaitKey (mask 0x1f, pc 13) and did not resume with SELECT or digit 1 sent with a held
-  mask through the oracle's step input. Not yet understood: either the oracle input needs another
-  form or FFTrainman's WaitKey / page-advance key handling differs from the jar (FFTrainman advances
-  the intro on its confirm key). **Open; check before relying on either.**
+- The intro's key waits (WaitKey, mask 0x1f) read the *held* keys and the text pages the *pressed* ones,
+  so the oracle needs both: hold select three frames of every eight and press it on the first
+  (`step(1, input=[[0, 1 << 20 or 0, ["select"] or None]])`). With that the jar plays New Game through the
+  whole opening, and FFTrainman equals it on every update (`verify_field.py`,
+  contract `trainman/mobile-field-runtime-v2`). An earlier note here called this open.
 - The jar draws the intro text on a dark blue background (0, 0, 252); since 0.0.26 FFTrainman does too
-  (palette ops 0x27-0x29, contract `trainman/mobile-field-palette-v1`). The intro's text layout
-  still differs: the jar left-aligns the lines after the first, FFTrainman centres them.
+  (palette ops 0x27-0x29, contract `trainman/mobile-field-palette-v1`). The intro's text lines sit where
+  the jar puts them (0.0.27 comparison; only the glyphs differ).
 - Battle entry (decompile): 0x50 → `class_10.method_281` (formation `field_600` via `method_810` from
   `form.bin`, background `field_601/602`, BGM `field_603`, flags `field_604/607`), field mode 262144
   (transition), `class_20.method_1013(4, 3, 3)`, battle mode 4 runs `class_16.method_553` each frame;

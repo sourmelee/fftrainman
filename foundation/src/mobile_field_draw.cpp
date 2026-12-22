@@ -14,7 +14,7 @@ std::uint32_t blend(std::uint32_t dst, std::uint32_t src, int alpha) {
     const int a = int((src >> 24) & 255) * alpha / 255;
     if (a <= 0) return dst;
     if (a >= 255) return 0xFF000000u | (src & 0xFFFFFFu);
-    auto ch = [&](int s) { const int d = int((dst >> s) & 255), v = int((src >> s) & 255); return std::uint32_t(d + (v - d) * a / 255) << s; };
+    auto ch = [&](int s) { const int d = int((dst >> s) & 255), v = int((src >> s) & 255); return std::uint32_t((v * a + d * (255 - a)) / 255) << s; };   // the DoJa stub's rounding
     return 0xFF000000u | ch(16) | ch(8) | ch(0);
 }
 struct Canvas {
@@ -50,19 +50,6 @@ struct Canvas {
     }
 };
 int sb(int v) { v &= 255; return v > 127 ? v - 256 : v; }
-// j.method_989: eight vertical colour bands, three grey borders (mobile_graphics.md §7).
-void window(Canvas& cv, int x, int y, int w, int h) {
-    for (int b = 0; b < 8; ++b) {
-        const int r = 56 + (16 - 56) * b / 7, g = r, bl = 160 + (88 - 160) * b / 7;
-        const int y0 = y + h * b / 8, y1 = y + h * (b + 1) / 8;
-        cv.fill(x, y0, w, y1 - y0, 0xFF000000u | std::uint32_t(r) << 16 | std::uint32_t(g) << 8 | std::uint32_t(bl));
-    }
-    const std::uint32_t greys[3] = {0xFFB4B4B4u, 0xFFF8F8F8u, 0xFF787878u};
-    for (int k = 0; k < 3; ++k) {
-        cv.fill(x + k, y + k, w - 2 * k, 1, greys[k]); cv.fill(x + k, y + h - 1 - k, w - 2 * k, 1, greys[2]);
-        cv.fill(x + k, y + k, 1, h - 2 * k, greys[k]); cv.fill(x + w - 1 - k, y + k, 1, h - 2 * k, greys[2]);
-    }
-}
 std::string java_prefix(const std::string& s, int n) {                      // String.substring(0, n)
     std::size_t i = 0;
     for (int k = 0; k < n && i < s.size(); ++k) {
@@ -111,6 +98,7 @@ struct Draw {
     const Field& f;
     const field::PanelFont& font;
     Canvas cv;
+    bool with_player = true;
 
     const Image* text(const std::string& s) {
         auto it = f.text_images_.find(s);
@@ -148,7 +136,7 @@ struct Draw {
         auto it = f.chara_images_.find(key);
         if (it == f.chara_images_.end()) {
             std::optional<Image> img;
-            try { img = doja::assets::pack_entry_image(f.chapter_.require("chpk.dat"), key.first, key.second); } catch (const std::exception&) {}
+            try { img = doja::assets::pack_entry_image(f.chapter_.require("chpk.dat"), mfx::jar_entry(f.chapter_.require("chpk.dat"), key.first), key.second); } catch (const std::exception&) {}
             it = f.chara_images_.emplace(key, std::move(img)).first;
         }
         return it->second ? &*it->second : nullptr;
@@ -163,15 +151,15 @@ struct Draw {
         const int n = rec[5], speed = f.c(144 + rec[6]);
         if (speed <= 0 || n <= 0) return chip;
         int k = 0;
-        const int step = f.frame_ / speed;
+        const int step = (f.view_ == 1 ? f.frame_ : std::max(f.frame_ - 1, 0)) / speed;   // 2D cells are chosen in the update (field_349), before field_319 moves on
         if (rec[4] == 0) k = step % n;
         else if (rec[4] == 1 && n > 1) { const int m = n - 1; k = step % (m * 2); k = m - std::abs(k - m); }
         return rec[0] + k;
     }
     void layer(int L) {                                                     // method_364 / field_layers.cell
         if (!f.flag(1 << L)) return;
-        const int sx = f.scroll_[std::size_t(L + 20)] - (f.shaken_tiles() ? f.shake_[6] : 0);
-        const int sy = f.scroll_[std::size_t(L + 22)] - (f.shaken_tiles() ? f.shake_[7] : 0);
+        const int sx = f.scroll_[std::size_t(L + 20)];
+        const int sy = f.scroll_[std::size_t(L + 22)];
         const int ox = ((sx % 16) + 16) % 16, oy = ((sy % 16) + 16) % 16;
         const std::uint32_t bg = 0xFF000000u | std::uint32_t(f.background_ & 0xFFFFFF);
         for (int row = 0; row < 21; ++row) for (int col = 0; col < 16; ++col) {
@@ -214,7 +202,7 @@ struct Draw {
     }
     void charas(int priority) {                                             // method_369 / 373
         int idx[32], key[32], n = 0;
-        for (int k = 0; k < 32; ++k) if ((f.charas_[std::size_t(k)].w[18] & 3072) == 3072) idx[n++] = k;
+        for (int k = 0; k < 32; ++k) if ((k != 0 || with_player) && (f.charas_[std::size_t(k)].w[18] & 3072) == 3072) idx[n++] = k;
         for (int i = 0; i < n; ++i) { const auto& c = f.charas_[std::size_t(idx[i])].w; key[i] = c[22] + 8 + sb(f.c(81 + c[10])); }
         for (int i = 0; i < n; ++i) for (int j = i + 1; j < n; ++j)
             if (!(key[i] < key[j])) { std::swap(key[i], key[j]); std::swap(idx[i], idx[j]); }
@@ -407,10 +395,10 @@ struct Draw {
     // A chara as a camera-facing billboard (method_510 / 512): its anchor goes through the
     // camera, the picture is drawn screen-aligned at the projected scale (MEDIUM: DoJa's
     // own rasterisation of the quad is not reproduced).
-    void billboards(const Camera3D& cam) {
+    void billboards(const Camera3D& cam, int only = -1) {
         const int bend = f2i(float(cam.height) * std::cos(float(cam.tilt) * deg)) / 38 << 4;
         int idx[32], key[32], n = 0;
-        for (int k = 0; k < 32; ++k) if (in_view(cam, f.charas_[std::size_t(k)], bend)) idx[n++] = k;
+        for (int k = 0; k < 32; ++k) if ((only < 0 ? k != 0 || with_player : k == only) && in_view(cam, f.charas_[std::size_t(k)], bend)) idx[n++] = k;
         for (int i = 0; i < n; ++i) { const auto& c = f.charas_[std::size_t(idx[i])].w; key[i] = c[22] + 8 + sb(f.c(81 + c[10])); }
         for (int i = 0; i < n; ++i) for (int j = i + 1; j < n; ++j) if (!(key[i] < key[j])) { std::swap(key[i], key[j]); std::swap(idx[i], idx[j]); }
         const Chara& camc = f.charas_[std::size_t(f.camera_)];
@@ -464,6 +452,175 @@ struct Draw {
             }
         }
     }
+    mui::Painter ui() { return mui::Painter(cv.img, font, f.jar_); }
+    void frame(int x, int y, int w, int h) { ui().window(x, y, w, h); }      // method_989
+    // Effect pictures of priorities [from, to] (class_16.method_627 into class_0's queue).
+    void effects(int from, int to) {
+        if (!f.fx_ || !f.fx_images_) return;
+        mfx::Canvas canvas{cv.img};
+        for (const mfx::Picture* p : f.fx_->draw_list())
+            if (p->prio >= from && p->prio <= to) mfx::draw_picture(canvas, *p, [&](int slot) { return (*f.fx_images_)(slot); });
+    }
+    static std::string digits(int v, int n) {                                // class_5.method_150 (full-width digits)
+        static const char* wide[10] = {"０", "１", "２", "３", "４", "５", "６", "７", "８", "９"};
+        std::string out;
+        for (int k = 0; k < n; ++k) { out = wide[std::size_t(std::abs(v) % 10)] + out; v /= 10; }
+        return out;
+    }
+    std::string sys(int id) const { return f.text_ ? f.text_(1, id).text : std::string(); }
+    void timer() {
+        if (!(f.timer_flags_ & 2)) return;
+        int x = 178, y = 306, w = 62;
+        std::uint32_t text = 0xFFFFFF;
+        int shade = 0;
+        const int t = f.timer_show_;
+        if (!(f.timer_flags_ & 1)) text = std::uint32_t(f.c(99) << 16 | f.c(100) << 8 | f.c(101));
+        if (f.timer_flags_ & 8) {
+            text = 0xFFFFFF;
+            if (t < 5) { w = 62 * t / 5; x = (240 - w) / 2; y = 153; }
+            else if (t < 10) { x = 89; y = 153; const int g = (t - 5) * 255 / 5; text = std::uint32_t(g << 16 | g << 8 | g); shade = g / 2; }
+            else { x = 89 + (t - 10) * 89 / 5; y = 153 + (t - 10) * 153 / 5; }
+        }
+        cv.fill(x, y, w, 14, 0xFF000000u | std::uint32_t(shade << 16 | shade << 8 | shade), 128);
+        if (t < 5) return;
+        if (!(f.timer_flags_ & 1) || (f.frame_ & f.c(102))) string(sys(5), x + 25, y + 1, text);
+        string(digits(f.timer_ / 15 / 60, 2), x + 1, y + 1, text);
+        string(digits(f.timer_ / 15 % 60, 2), x + 37, y + 1, text);
+    }
+    void minimap() {                                                         // the world map's corner map (method_498, 520..529)
+        if (!f.flag(512) || f.view_ != 1 || f.party.f978 == 0) return;
+        const int alpha = (f.c(168) * 100 / 255) * 255 / 100;
+        cv.fill(152, 232, 80, 80, 0xFF000000u, alpha);
+        const int w = std::min(80, f.width_), h = std::min(80, f.height_);
+        const int ox = 152 + ((80 - w) >> 1), oy = 232 + ((80 - h) >> 1);
+        const bool wx = f.flag(0x1000000), wy = f.flag(0x4000000);
+        const auto& p = f.charas_[0].w;
+        const int x0 = !wx && w < 80 ? 0 : p[3] - w / 2, y0 = !wy && h < 80 ? 0 : p[4] - h / 2;
+        for (int j = 0; j < h; ++j) for (int i = 0; i < w; ++i) {
+            int x = x0 + i, y = y0 + j;
+            if (wx) x = (x % f.width_ + f.width_) % f.width_;
+            if (wy) y = (y % f.height_ + f.height_) % f.height_;
+            if (x < 0 || y < 0 || x >= f.width_ || y >= f.height_) continue;
+            const int k = f.c(177 + f.chip(0, x, y)[9]);
+            if (k == 0) continue;
+            cv.put(ox + i, oy + j, 0xFF000000u | std::uint32_t(f.c(173 + k * 3) << 16 | f.c(172 + k * 3) << 8 | f.c(171 + k * 3)), alpha);
+        }
+        auto dot = [&](int colour, int x, int y, int tw, int th) {           // method_524 .. 527
+            auto rel = [](int v, int from, int span, int size, bool wrap) {
+                if (!wrap) return v - std::max(from, -span);
+                const int a = (from % size + size) % size;
+                int d = ((v - a) % size + size) % size;
+                return d > span ? -(size - d) : d;
+            };
+            const int rx = rel(x, x0, w, f.width_, wx), ry = rel(y, y0, h, f.height_, wy);
+            if (rx + tw - 1 < 0 || rx >= w || ry + th - 1 < 0 || ry >= h) return;
+            const int l = std::clamp(rx - 1, 0, w), t = std::clamp(ry - 1, 0, h), rr = std::clamp(rx + tw, 0, w), b = std::clamp(ry + th, 0, h);
+            const std::uint32_t rgb = std::uint32_t(f.c(184 + colour * 3) << 16 | f.c(185 + colour * 3) << 8 | f.c(186 + colour * 3));
+            cv.fill(ox + l, oy + t, rr - l, b - t, 0xFF000000u | rgb, alpha);
+        };
+        for (int i = 0; i < f.map_count_; ++i) {
+            const Event& e = f.events_[std::size_t(i)];
+            if (e.rec[47] == 0 || !f.appears(e)) continue;
+            const int cell = f.event_cell(e);
+            const bool chara = e.rec[7] == 0;
+            dot(e.rec[47], cell & 255, cell >> 8 & 255, chara ? 1 : e.rec[4], chara ? 1 : e.rec[5]);
+        }
+        if (p[18] & 2048) dot(1, p[3], p[4], 1, 1);
+    }
+    void choices() {                                                         // the answer window
+        if (!(f.message_[3] & 8)) return;
+        const int n = f.choice_[3];
+        std::vector<std::string> rows;
+        for (int k = 0; k < n; ++k) rows.push_back(f.choice_[0] == 0 ? sys(1 + k) : f.fetch(0, f.choice_rows_[std::size_t(k)][0]).text);
+        int w = 0;
+        for (const auto& row : rows) w = std::max(w, width(row) + 16);
+        const int h = n * 14 + 16, x = 240 - w, y = f.message_[10] == 1 ? 264 - h : f.message_[10] == 0 ? 56 : 0;
+        frame(x, y, w, h);
+        for (int k = 0; k < n; ++k) string(rows[std::size_t(k)], x + 8, y + 8 + k * 14);
+        ui().icon(x - 8, y + 8 + f.choice_[2] * 14, 8, 40, 16, 16);          // method_963, the hand
+    }
+    void gil() {
+        if (!f.gil_window_) return;
+        const int y = f.message_[10] == 1 ? 264 - 28 : f.message_[10] == 0 ? 56 : 0;
+        frame(0, y, 124, 28);
+        string(sys(116), 8, y + 8);
+        const std::string n = std::to_string(f.gil());
+        string(n, 116 - width(n), y + 8);
+    }
+    void bag() {                                                             // method_875's window
+        if (f.mode_ != 131330) return;
+        frame(0, 240, 240, 80);
+        const int n = int(f.bag_.size());
+        for (int k = 0; k < 10 && f.bag_top_ + k < n; ++k) {
+            const int id = f.bag_[std::size_t(f.bag_top_ + k)], x = 4 + k % 2 * 116, y = 246 + k / 2 * 14;
+            const auto& it = f.tables().items.at(std::size_t(id));
+            const bool on = !(it.f269 & 8);
+            const int icon = it.f258 < 24 ? it.f258 : it.f258 == 24 ? 26 : 0;
+            if (icon) ui().icon(x, y + 2, (icon - 1) * 8, on ? 8 : 16, 8, 8);
+            const std::uint32_t rgb = on ? 0xFFFFFF : 0x808080;
+            string(it.name, x + 8, y, rgb);
+            const std::string count = std::to_string(f.party.items[std::size_t(f.party.item_side)][std::size_t(id)]);
+            string(count, x + 116 - width(count), y, rgb);
+        }
+        ui().icon(f.bag_cursor_ % 2 * 116, 246 + f.bag_cursor_ / 2 * 14, 8, 40, 16, 16);
+    }
+    // Mode 262145 (method_181): the way into a battle, over the last field frame. Type 0 is a rising
+    // white; the others zoom the field into itself at half opacity (type 2 with a turning star of
+    // lines), the player's picture sharp on top, then the same white. Type 1's rotation is not
+    // drawn (no Chapter 1 script asks for it).
+    void transition() {
+        const int flags = f.encounter_[0] == 0 ? 8 : 15, n = std::max(f.encounter_[1], 1), t = f.transition_;
+        if (flags & 4) {
+            Image& front = f.blur_[0];
+            Image& back = f.blur_[1];
+            back = front;
+            const int zoom = 4096 + f.c16(120) + t * (f.c16(122) - f.c16(120)) / n;
+            const int w = zoom * 240 >> 12, h = zoom * 320 >> 12, x0 = (240 - w) / 2, y0 = (320 - h) / 2;
+            Canvas out{front};
+            out.reset();
+            for (int y = 0; y < 320; ++y) for (int x = 0; x < 240; ++x)
+                out.put(x, y, back.pixels[std::size_t(std::clamp((y - y0) * 320 / h, 0, 319)) * 240 + std::size_t(std::clamp((x - x0) * 240 / w, 0, 239))], 128);
+            if (f.encounter_[0] == 2) star(front, t, n);
+        }
+        if (flags & 1) cv.img = f.blur_[0];
+        if (flags & 2) player();
+        if ((flags & 8) && t > 0) cv.fill(0, 0, 240, 320, 0xFFFFFFFFu, std::clamp(t * 255 / n, 0, 255));
+    }
+    void star(Image& img, int t, int n) {
+        const float turn = float(t * 180 / n) * deg;
+        const int reach = int(std::sqrt(128.0f) * 10.0f), points = std::max(f.c(128), 1);
+        const int r = t * 255 / n, g = std::abs(255 - t * 510 / n), b = t * 510 / n % 256;
+        const std::uint32_t colour = 0xFF000000u | std::uint32_t(r << 16 | g << 8 | b);
+        mui::Painter p(img, font, f.jar_);
+        p.colour(colour);
+        std::uint32_t noise = std::uint32_t(t) * 2654435761u + 1;               // the jar draws these from the shared Random while painting
+        auto rnd = [&](int k) { noise = noise * 1664525u + 1013904223u; return int((noise >> 16) % std::uint32_t(std::max(k, 1))); };
+        for (int axis = 0; axis < 2; ++axis) {
+            int px = 0, py = 0;
+            for (int k = 0; k < points; ++k) {
+                const int rx = (axis == 0 ? reach : reach / 2) + (axis == 1 ? reach / 4 - rnd(reach / 2) : 0);
+                const int ry = (axis == 1 ? reach : reach / 2) + (axis == 0 ? reach / 4 - rnd(reach / 2) : 0);
+                const float a = float(k * (360 / points) + axis * 90) * deg;
+                const bool first = k < points / 2;
+                const int cx = (axis == 0 ? (first ? 120 - reach : 120 + reach) : 120) + int(std::cos(a) * float(rx));
+                const int cy = (axis == 1 ? (first ? 160 - reach : 160 + reach) : 160) + int(std::sin(a) * float(ry));
+                const int x = 120 + int(std::cos(turn) * float(cx - 120) - std::sin(turn) * float(cy - 160));
+                const int y = 160 + int(std::sin(turn) * float(cx - 120) + std::cos(turn) * float(cy - 160));
+                if (k != 0 && k != points / 2) p.line(x, y, px, py);
+                px = x; py = y;
+            }
+        }
+    }
+    void player() {
+        const Chara& ch = f.charas_[0];
+        const auto& c = ch.w;
+        if ((c[18] & 3072) != 3072 || c[1] == -1) return;
+        if (f.view_ == 1) {
+            billboards(make_camera(f.tilt_[0], f.zoom_[0], f.charas_[std::size_t(f.camera_)].w[5], f.c(157)), 0);
+            return;
+        }
+        picture(ch, screen(c[2], c[21] + c[13], true), screen(c[2], c[22] + 8, false) + c[14] - c[5], 255 * c[27] / std::max(f.c(87), 1));
+    }
     void boxes() {                                                          // field_text._box
         for (std::size_t b = 0; b < 5; ++b) {
             const auto& v = f.boxes_[b];
@@ -511,10 +668,10 @@ struct Draw {
             const int w = 16 + width(f.speaker_), h = 16 + 12;
             int y = base;
             if (m[10] == 0) y -= 56; else if (m[10] == 1) y -= h;
-            window(cv, 0, y, w, h);
+            frame(0, y, w, h);
             string(f.speaker_, 8, y + 8);
         }
-        window(cv, 0, base, 240, 56);
+        frame(0, base, 240, 56);
         const int per = std::max(f.c(111), 1);
         int off = m[0] == 2 ? -48 * m[8] / std::max(f.c(108), 1) : 0;
         cv.clip(4, base + 4, 232, 48);
@@ -530,26 +687,52 @@ struct Draw {
             string(s, line_x(width(f.lines_[std::size_t(end)])), yy);
         }
         cv.reset();
-        if (m[0] == 3 && (m[8] & f.c(106) & 255)) cv.fill(226, base + 44, 7, 4, 0xFFFFFFFFu);   // wait mark (ENHANCEMENT)
+        if (m[0] == 3) ui().icon(227, base + 56 - 7 - ((m[8] & f.c(106)) ? 0 : 2), 26, 49, 12, 7);
     }
-    void fades() {                                                          // field_screen fade / flash
+    void fades(bool wipes) {                                                // field_280; wipes: method_851 at the top priority
         const auto& a = f.fade_;
         if (a[0] != 0 && a[6] > 0) {
-            if (a[3] == 0) {
+            if (a[3] == 0 && !wipes) {
                 const int alpha = int((std::uint32_t(a[4]) >> 24) & 255) * a[5] / a[6];
                 if (alpha > 0) cv.fill(0, 0, 240, 320, 0xFF000000u | std::uint32_t(a[4] & 0xFFFFFF), std::min(alpha, 255));
-            } else {
-                const int alpha = 255 * a[5] / a[6];
-                cv.fill(0, 0, 240, 320, a[3] == 2 ? 0xFFFFFFFFu : 0xFF000000u, std::min(alpha, 255));
+            } else if (a[3] != 0 && wipes) {
+                const int t = a[2] == 0 ? a[5] : a[6] - a[5], n = a[6];   // (sic: an opening wipe grows too)
+                if (a[3] == 1) {                                            // two black curtains with soft edges
+                    const int edge = t * 320 / n - n * 10;
+                    if (edge > 0) { cv.fill(0, 0, 240, edge, 0xFF000000u); cv.fill(0, 320 - edge, 240, edge, 0xFF000000u); }
+                    for (int k = 0; k < n * 5; ++k) {
+                        const int alpha = (n * 5 - k) * 255 / (n * 5), y = edge + (k << 1);
+                        const int h = std::min(y + 2, 2);
+                        if (h > 0) cv.fill(0, std::max(y, 0), 240, h, 0xFF000000u, alpha);
+                        const int y2 = 320 - edge - (k << 1), h2 = std::min(320 - y2, 2);
+                        if (h2 > 0) cv.fill(0, y2, 240, h2, 0xFF000000u, alpha);
+                    }
+                } else if (a[3] <= 3) cv.fill(0, 0, 240, 320, a[3] == 2 ? 0xFFFFFFFFu : 0xFF000000u, std::clamp(255 * t / n, 0, 255));
             }
         }
-        if (a[8] > 0 && (a[8] & f.c(104))) cv.fill(0, 0, 240, 320, std::uint32_t(a[7]));
+        if (!wipes && a[8] > 0 && (a[8] & f.c(104))) cv.fill(0, 0, 240, 320, std::uint32_t(a[7]));
     }
 };
 
 void Field::draw(Image& screen, const field::PanelFont& font) const {
     if (screen.width != 240 || screen.height != 320) screen = Image(240, 320, 0xFF000000u);
+    if ((mode_ & ~0xFFFF) == 0x40000) {
+        if (mode_ == 262144 && encounter_[0] != 0) {                        // the picture the transition works on: the field without the player
+            if (blur_[0].width != 240) blur_[0] = Image(240, 320, 0xFF000000u);
+            draw_field(blur_[0], font, false);
+        } else if (mode_ == 262145) {
+            Draw d{*this, font, Canvas{screen}};
+            d.cv.reset();
+            d.transition();
+        }
+        return;
+    }
+    if (loaded() && ((mode_ & ~0xFFFF) == 0x10000 || (mode_ & ~0xFFFF) == 0x30000)) return;   // method_181 draws nothing
+    draw_field(screen, font, true);
+}
+void Field::draw_field(Image& screen, const field::PanelFont& font, bool player) const {
     Draw d{*this, font, Canvas{screen}};
+    d.with_player = player;
     d.cv.reset();
     d.cv.fill(0, 0, 240, 320, 0xFF000000u | std::uint32_t(background_ & 0xFFFFFF));
     if (!loaded()) return;
@@ -558,21 +741,36 @@ void Field::draw(Image& screen, const field::PanelFont& font) const {
         const Camera3D cam = make_camera(tilt_[0], zoom_[0], charas_[std::size_t(camera_)].w[5], c(157));
         d.ground(cam);
         d.billboards(cam);
-    } else {
+        d.effects(0, 5);
+    } else {                                                                // class_0's queue, priority by priority
         if (!flag(2048)) d.layer(0);
         if (flag(4) && !flag(2048)) d.layer(1);
+        d.effects(0, 0);
         d.charas(1);
+        d.effects(1, 2);
         if (!flag(4) && !flag(2048)) d.layer(1);
+        d.effects(3, 3);
         d.charas(4);
+        d.effects(4, 5);
     }
-    if (show_name_ && !map_name_.empty()) {
-        window(d.cv, 8, 4, 224, 28);
+    if (floor_flash_) d.cv.fill(0, 0, 240, 320, 0xFF008000u, 64);
+    d.timer();
+    d.effects(6, 6);
+    d.minimap();
+    if (show_name_) {
+        d.frame(8, 4, 224, 28);
         std::string name = map_name_;
-        std::replace(name.begin(), name.end(), '\n', ' ');
+        name.erase(std::remove(name.begin(), name.end(), '\n'), name.end());
         d.string(name, 120 - d.width(name) / 2, 12);
     }
-    d.message();
     d.boxes();
-    d.fades();
+    d.effects(7, 7);
+    d.fades(false);
+    d.bag();
+    d.message();
+    d.choices();
+    d.gil();
+    d.effects(8, 11);
+    d.fades(true);
 }
 } // namespace trainman::mfield

@@ -1,0 +1,66 @@
+{
+  "contract": "trainman/mobile-field-runtime-v2",
+  "oracle_revision": "ead8b2c51698c78e43f06dcc869d0515239a8cd4",
+  "inputs": {
+    "Final_Fantasy_Legends.jar": "83bca60ee71ab558e5b700f1abf6971b2e2bd87675ac911bf31e40410a811eb7",
+    "Scratchpads/Chapter1.sp": "147e1b14ec10355b8162ead14d78e732742ec841fe58077503236a38afbf73e0"
+  },
+  "scope": "class_10's frame (method_180) and event VM on Chapter 1: New Game through the opening (key held and released), and a tour that enters all 163 maps below 9000 in turn, 120 frames each, walking and talking (keys = walk).",
+  "compared_each_update": [
+    "mode field_312, map 350, view 303, camera 332",
+    "every active chara: field_327 (50 words), its picture (331) and animation clock (class_18 856/857/859/861)",
+    "fade 280, message 283, choices 288, text boxes 294, shake 335, scroll 345, tilt 421, zoom 422, timer 277..279, effects 281",
+    "event stacks 386 / 387",
+    "flag banks 361..365, variable banks 366..370",
+    "party slots, gil, bag, members (HP, MP, condition, level, EXP, job, row, maxima)",
+    "java.util.Random draw count"
+  ],
+  "runs": [
+    {
+      "keys": "hold",
+      "tour": null,
+      "updates": 2399,
+      "compared": 2399,
+      "differing": {}
+    },
+    {
+      "keys": "walk",
+      "tour": "30:120:0,1,2,100,101,200,300,400,500,501,503,504,505,506,507,508,600,601,602,603,604,605,606,607,608,609,700,701,702,800,801,900,901,902,904,905,1000,1001,1002,1003,1004",
+      "updates": 4995,
+      "compared": 4995,
+      "differing": {}
+    },
+    {
+      "keys": "walk",
+      "tour": "30:120:1005,1006,1007,1008,1009,1011,1012,1013,1014,1015,1016,1017,1018,1019,1100,1200,1300,1400,1500,1600,1603,1700,1701,1702,1704,1705,1706,1707,1708,1709,1710,1800,1801,1802,1803,1804,1900,2000,2001,2002,2003",
+      "updates": 4999,
+      "compared": 4999,
+      "differing": {}
+    },
+    {
+      "keys": "walk",
+      "tour": "30:120:2004,2005,2006,2007,2009,2010,2011,2012,2013,2014,2015,2016,2017,2200,2300,2301,2302,2303,2304,2305,2306,2400,2401,2402,2403,2404,2405,2406,2407,2408,2409,2410,2500,2501,2502,2503,2504,2509,2510,2512,2513",
+      "updates": 4994,
+      "compared": 4994,
+      "differing": {}
+    },
+    {
+      "keys": "walk",
+      "tour": "30:120:2514,2515,2516,2517,2518,2519,2520,2600,2601,2603,2604,2605,2606,2609,2610,2611,2612,2613,2614,2615,2616,2617,2618,2620,2621,2625,2626,2627,2628,2630,2632,2700,2800,2900,2901,2902,3000,3001,3002",
+      "updates": 4997,
+      "compared": 4997,
+      "differing": {}
+    }
+  ],
+  "screens": "one frame in 23 of each tour run: 2D screens equal the jar pixel for pixel outside text glyphs (FFTrainman's font); 3D ground is not drawn by the oracle's stub",
+  "rng": "java.util.Random reseeded on both sides at the first map load and after each battle",
+  "limitations": [
+    "battles are ended as won on both sides; menus, shops, name entry and saves are closed at once",
+    "maps are entered by method_189 at their header entry with the flags the tour has set, not by story progress",
+    "FFOracle JVM oracle: desktop JVM, stub DoJa graphics, virtual clock"
+  ],
+  "tools": {
+    "jar_and_compare": "tools/trainman/verify_field.py",
+    "native": "trainman_mobile_field_probe with TRAINMAN_FIELD_INPUT / _OBSERVE"
+  }
+}

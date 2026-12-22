@@ -146,43 +146,44 @@ Field::~Field() = default;
 
 Text Field::fetch(int bank, int id) const {
     Text t = text_ ? text_(bank, id) : Text{};
-    auto resolve = [](const std::string& tag, long n, const void* ctx) -> std::string {
-        const auto& p = *static_cast<const Party*>(ctx);
-        return tag == "cha" && n >= 0 && n < 20 ? p.members[std::size_t(n)].name : std::string();
+    auto resolve = [](const std::string& tag, long n, const void* ctx) -> std::string {   // class_20.method_1047
+        const Field& f = *static_cast<const Field*>(ctx);
+        const auto name = [n](const auto& list) { return n >= 0 && std::size_t(n) < list.size() ? list[std::size_t(n)].name : std::string(); };
+        if (tag == "tmp") return std::to_string(f.state.variable(2, int(n)));
+        if (tag == "cha") return name(f.party.members);
+        if (tag == "par") { const int m = f.party.member_at(int(n)); return m >= 0 ? f.party.members[std::size_t(m)].name : std::string(); }
+        if (tag == "ite") return name(f.tables().items);
+        if (tag == "job") return name(f.tables().jobs);
+        if (tag == "abc") return name(f.tables().commands);
+        if (tag == "abp") return name(f.tables().abilities);
+        if (tag == "mag") return name(f.tables().magic);
+        return std::string();
     };
     for (std::string* s : {&t.text, &t.speaker})
-        try { if (doja::assets::has_tags(*s)) *s = doja::assets::expand_tags(*s, resolve, &party); } catch (const std::exception&) {}
+        try { if (doja::assets::has_tags(*s)) *s = doja::assets::expand_tags(*s, resolve, this); } catch (const std::exception&) {}
     return t;
 }
 bool Field::can_save() const {
-    if (!loaded() || pending_ || ui_ || mode_ != 0x20000 || (message_[0] != 0 && message_[0] != 4) || fade_[0] != 0 || busy(charas_[0])) return false;
-    for (std::size_t i = 0; i < depth_.size(); ++i)
-        if (depth_[i] > 0 && stacks_[i][0][0] == 1 && stacks_[i][0][4] == 0) return false;
-    return true;
+    if (!loaded() || pending_ || ui_ || next_ui_ || mode_ != 0x20000 || mode_request_ != 0x20000 || (message_[0] != 0 && message_[0] != 4) || fade_[0] != 0 || busy(charas_[0])) return false;
+    return !blocking_event();
 }
 bool Field::battle_fixed_party() const { return state.variable(0, c(44)) == 1; }
-void Field::skip_battle() {                                                // stands in for modes 262144..266240
-    if (!ui_ || ui_->kind != 2) return;
-    ui_.reset();
-    // Mode 266240: method_189(3, field_351, -1, 0, 0, 0, keep = true) and trigger (8, 0); the load
-    // (mode 65539) clears variable bank 2, the trigger queue and the event stacks, sets
-    // var0[const 39] = 3 and the map's scripts continue from there.
-    battle_flags_ = 0;                                                     // the debug skip counts as won
-    queue(8, 0);
-    pending_ = Transition{map_id_, -1, 0, 0, 0, 3, true};
-    mode_request_ = 0x20000;
-}
+void Field::skip_battle() { finish_battle(0); }                             // the debug skip counts as won
 void Field::finish_battle(int battle_flags) {
-    if (!ui_ || ui_->kind != 2) return;
-    skip_battle();
-    battle_flags_ = battle_flags;
-}
-void Field::finish_name(const std::string& name) {                         // mode 200704 after class_5
-    if (!ui_ || ui_->kind != 1) return;
-    party.members[std::size_t(std::clamp(ui_->member, 0, 19))].name = name;
+    if (!ui_ || ui_->kind != battle) return;
     ui_.reset();
-    queue(32, 0);
-    mode_request_ = 0x20000;
+    battle_flags_ = battle_flags;                                           // the field goes on in mode 262400
+}
+void Field::finish_name(const std::string& name) {
+    if (!ui_ || ui_->kind != name_input) return;
+    party.members[std::size_t(std::clamp(ui_->member, 0, 19))].name = name;
+    finish_ui();
+}
+void Field::finish_ui(bool saved) {
+    if (!ui_ || ui_->kind == battle || ui_->kind == chapter_end) return;
+    if (ui_->kind == save || ui_->kind == chapter_save) save_result_ = saved ? 1 : 0;
+    ui_.reset();
+    set_mode_request(200704, 0);
 }
 
 int Field::c16(int i) const { return std::int16_t(c(i) << 8 | c(i + 1)); }
@@ -197,6 +198,7 @@ void Field::load_map(const Transition& t) {                                 // m
     header_ = b;
     map_id_ = t.map;
     view_ = view_request_ = 0;                                              // method_502
+    tilt_ = {c(155), 0, 0, 0, 0}; zoom_ = {c16(162), 0, 0, 0, 0};             // method_499
     shake_clear();                                                          // method_180 mode 65536: method_314
     if (!t.keep) show_name_ = b[4] != 0;
     width_ = b[9]; height_ = b[10];
@@ -226,6 +228,13 @@ void Field::load_map(const Transition& t) {                                 // m
             for (int i = 0; i < 11; ++i) r[std::size_t(i)] = t11[std::size_t(i)];
             chips_[std::size_t(k)].push_back(r);
         }
+        if (!flag(2048))                                                    // water and fire: the sheet's colours turn (class_2.method_73)
+            for (const auto& r : chips_[std::size_t(k)])
+                if (r[10] != 0) {
+                    static const int frames[8] = {22, 15, 7, 3, 2, 2, 2, 2};  // field_337
+                    mpal::fx_set(pbank_, 59 + k, 3, 0, 0, set.trailer[0], set.trailer[1], frames[set.trailer[2] & 7], false, 0);
+                    break;
+                }
     }
     cells_ = m.layers;
     planes_ = m.attributes;
@@ -266,6 +275,10 @@ void Field::load_map(const Transition& t) {                                 // m
         place(ch, 0, 0, 0, 1);
     }
     for (auto& p : pictures_) p = {-1, 0};
+    picture_users_ = {};
+    for (int k = 0; k < 32; ++k) load_slot(27 + k, std::nullopt);
+    for (auto& ch : charas_) { ch.w[1] = -1; ch.w[18] &= ~32768; }          // method_212
+    choice_ = {}; for (auto& row : choice_rows_) row = {};                  // method_304
     Chara& pl = charas_[0];
     if (!t.keep) {
         int layer = t.layer, x = t.x, y = t.y, dir = t.dir;
@@ -316,41 +329,65 @@ void Field::load_map(const Transition& t) {                                 // m
     }
     for (auto& ch : charas_) if (ch.w[0] != -1) bind_record(ch);
 
+    condition_groups_ = 0;                                                  // field_390
+    for (const auto& e : events_) {
+        static const std::size_t sizes[6] = {4, 4, 8, 2, 2, 5};
+        std::size_t at = 9;
+        for (int g = 0; g < 6; ++g) { if (e.rec[at]) condition_groups_ |= 1 << g; at += 1 + sizes[g]; }
+    }
     stacks_.assign(events_.size(), {});
     depth_.assign(events_.size(), 0);
     waits_.assign(events_.size(), {});
     for (std::size_t i = 0; i < waits_.size(); ++i) waits_[i][0] = int(i);
     trigger_count_ = 0;
     fade_ = {};
-    message_ = {}; lines_.clear();
+    message_ = {}; message_[3] = 6; lines_.clear();                         // method_297
     for (auto& box : boxes_) box = {};
     boxes_on_ = false;
     scroll_ = {};
     update_camera();
-    mode_ = mode_request_ = 0x20000;
+    effects_reset();
+    gil_window_ = false; timer_show_ = 0; floor_flash_ = false;
 }
 
-void Field::load_picture(Chara& ch, int sheet, int palette) {               // method_279 (slots only)
-    int found = -1;
+void Field::load_picture(Chara& ch, int sheet, int palette) {               // method_277 / 279, slots counted by use
+    const auto drop = [&](int slot) {                                       // method_278
+        if (--picture_users_[std::size_t(slot)] > 0) return;
+        pictures_[std::size_t(slot)] = {-1, 0};
+        if (view_ != 1) load_slot(27 + slot, std::nullopt);
+    };
     for (int i = 0; i < 32; ++i)
-        if (pictures_[std::size_t(i)][0] == sheet && pictures_[std::size_t(i)][1] == palette) found = i;
-    if (found < 0) for (int i = 0; i < 32; ++i) if (pictures_[std::size_t(i)][0] == -1) { found = i; break; }
-    if (found < 0) fail("chara_picture_slots_full");
-    const bool fresh = pictures_[std::size_t(found)] != std::array<int, 2>{sheet, palette};
-    pictures_[std::size_t(found)] = {sheet, palette};
-    ch.w[1] = found;
-    if (fresh) {                                                            // class_2.method_47 into slot 27 + i
-        std::optional<doja::assets::PalettedImage> img;
-        try { img = doja::assets::pack_entry_paletted(chapter_.require("chpk.dat"), sheet, palette); } catch (const std::exception&) {}
-        load_slot(27 + found, std::move(img));
-    }
+        if (pictures_[std::size_t(i)][0] == sheet && pictures_[std::size_t(i)][1] == palette) {
+            if (ch.w[1] == i) return;
+            ++picture_users_[std::size_t(i)];
+            if (ch.w[1] != -1) drop(ch.w[1]);
+            ch.w[1] = i;
+            return;
+        }
+    if (ch.w[1] != -1) { drop(ch.w[1]); ch.w[1] = -1; }
+    int slot = -1;
+    for (int i = 31; i >= 0; --i) if (pictures_[std::size_t(i)][0] == -1) slot = i;
+    if (slot < 0) fail("chara_picture_slots_full");
+    ch.w[1] = slot;
+    pictures_[std::size_t(slot)] = {sheet, palette};
+    picture_users_[std::size_t(slot)] = 1;
+    if (view_ == 1) return;                                                 // 3D: a texture, no palette slot
+    std::optional<doja::assets::PalettedImage> img;                         // class_2.method_47 into slot 27 + i
+    try { img = doja::assets::pack_entry_paletted(chapter_.require("chpk.dat"), mfx::jar_entry(chapter_.require("chpk.dat"), sheet), palette); } catch (const std::exception&) {}
+    load_slot(27 + slot, std::move(img));
 }
 void Field::bind_record(Chara& ch) {                                        // method_262
     const int rec = ch.w[43];
     if (!records_.count(rec)) records_.emplace(rec, doja::assets::field_animation_record(chapter_, rec));
     ch.record = rec;
-    ch.clock.play(ch.w[7]);
+    ch.clock = Clock{};                                                     // class_18.method_832 (animation 0)
+    play(ch, ch.w[7]);
     ch.clock.speed = c(73 + ch.w[11]);
+}
+
+void Field::play(Chara& ch, int anim) {                                     // class_18.method_833: unknown animations are ignored
+    if (ch.record < 0) { ch.clock.play(anim); return; }
+    if (anim >= 0 && std::size_t(anim) < records_.at(ch.record).anims.size()) ch.clock.play(anim);
 }
 
 // ------------------------------------------------------------------------------- cells
@@ -633,7 +670,7 @@ void Field::act(Chara& ch, int id) {                                        // m
             const int anim = base + anim_offset(ch);
             if (ch.w[7] != anim) {
                 const int frame = ch.clock.frame, acc = ch.clock.acc;
-                ch.clock.play(anim);
+                play(ch, anim);
                 ch.clock.speed = c(73 + ch.w[11]);
                 if (ch.w[18] & 16) { ch.clock.frame = frame; ch.clock.acc = acc; }
             }
@@ -705,7 +742,7 @@ bool Field::step(Chara& ch) {                                               // m
         ch.w[7] = anim; ch.w[25] = ch.w[24];
         if (!(ch.w[18] & 512)) {
             const int frame = ch.clock.frame, acc = ch.clock.acc;
-            ch.clock.play(anim);
+            play(ch, anim);
             ch.clock.frame = frame; ch.clock.acc = acc;
         }
     }
@@ -754,21 +791,11 @@ void Field::update_charas(const Input& in) {
         }
         case 3: {
             if (!busy(ch)) {
-                bool blocking = false;
-                for (std::size_t i = 0; i < events_.size(); ++i)
-                    if (depth_[i] > 0 && stacks_[i][0][4] == 0 && stacks_[i][0][0] == 1) blocking = true;
-                if (!blocking && pending_ == std::nullopt) {
+                if (!blocking_event() && !leaving()) {
                     const auto held = [&](std::uint32_t m) { return (in.held & m) != 0; };
                     const int want = held(keys::up) ? 1 : held(keys::down) ? 2 : held(keys::left) ? 4 : held(keys::right) ? 8 : 0;
                     const int open = open_dirs(ch, want);
-                    int allowed = 15;
-                    const int filter = c16(12) | c(28);
-                    if (event_index(filter) >= 0) {
-                        const int i = event_index(filter);
-                        push_frame(i, 0, events_[std::size_t(i)].kind() == 5, i, 0);
-                        run_event(i, true);
-                        allowed = state.variable(2, 0);
-                    }
+                    const int allowed = run_filter(28);                               // method_461
                     const int mask = open | ((open & ~allowed & 15) << 4);
                     if (mask) {
                         act(ch, pick_dir(mask));
@@ -834,8 +861,16 @@ void Field::update_camera() {                                               // m
         const int ox = flag(0x1000) ? cam.w[13] : 0, oy = flag(0x1000) ? cam.w[14] : 0;
         scroll_[std::size_t(L)] = follow(scroll_[std::size_t(L)], (width_ - 15) << 4, cam.w[21] + ox, 120);
         scroll_[std::size_t(L + 2)] = follow(scroll_[std::size_t(L + 2)], (height_ - 20) << 4, cam.w[22] + oy, 160);
-        scroll_[std::size_t(L + 20)] = scroll_[std::size_t(L)];
-        scroll_[std::size_t(L + 22)] = scroll_[std::size_t(L + 2)];
+        const int spans[2] = {width_ << 4, height_ << 4};
+        const bool drifting = scroll_[std::size_t(L + 8)] != 0 || scroll_[std::size_t(L + 10)] != 0;   // method_347 (op 0x2e)
+        for (int a = 0; a < 2; ++a) {
+            const std::size_t k = std::size_t(L + 2 * a);
+            const int turn = spans[a] << 12;
+            if (drifting && turn > 0) scroll_[k + 12] = (scroll_[k + 12] + scroll_[k + 8] + turn) % turn;
+            scroll_[k + 16] = scroll_[k + 20];
+            const int at = scroll_[k] - ((shake_[2] & 1) ? shake_[std::size_t(6 + a)] : 0);
+            scroll_[k + 20] = drifting && spans[a] > 0 ? (at + (scroll_[k + 12] >> 12)) % spans[a] : at;
+        }
     }
 }
 
@@ -851,7 +886,20 @@ bool Field::appears(const Event& e) const {                                 // m
             Bytes b(r.begin(), r.end());
             if (g == 0 || g == 1) ok = state.flag(r[p], s16(b, p + 1)) == (r[p + 3] != 0);
             else if (g == 2) ok = check(state.variable(r[p], s16(b, p + 1)), r[p + 7], s32(b, p + 3));
-            else throw std::runtime_error("appear_condition_needs_party_or_time_" + std::to_string(g));
+            else if (g == 3) ok = item_query(s16(b, p), 3, 0) != 0;
+            else if (g == 4) { ok = false; for (int k = 0; k < 5; ++k) ok |= party.member_at(k) == s16(b, p); }
+            else {
+                const int from = s32(b, p), to = from + 15;
+                switch (r[p + 4]) {
+                case 0: ok = timer_ >= from && timer_ < to; break;
+                case 1: ok = timer_ < from || timer_ >= to; break;
+                case 2: ok = timer_ >= to; break;
+                case 3: ok = timer_ < from; break;
+                case 4: ok = timer_ >= from; break;
+                case 5: ok = timer_ <= to; break;
+                default: ok = false;
+                }
+            }
             if (!ok) return false;
         }
         p += std::size_t(sizes[g]);
@@ -861,6 +909,19 @@ bool Field::appears(const Event& e) const {                                 // m
 int Field::event_index(int id) const {
     for (std::size_t i = 0; i < events_.size(); ++i) if (events_[i].id() == id) return int(i);
     return -1;
+}
+int Field::run_filter(int constant) {                                      // method_460 / 461: a common event as a function
+    const int i = event_index(c16(12) | c(constant));
+    if (i < 0) return 15;
+    push_frame(i, 0, events_[std::size_t(i)].kind() == 5, i, 0);
+    run_event(i, true);
+    return state.variable(2, 0);
+}
+bool Field::filter_event(int constant) { return event_index(c16(12) | c(constant)) >= 0 && run_filter(constant) == 1; }
+bool Field::blocking_event() const {                                        // method_464
+    for (std::size_t i = 0; i < events_.size(); ++i)
+        if (depth_[i] > 0 && stacks_[i][0][4] == 0 && stacks_[i][0][0] == 1) return true;
+    return false;
 }
 bool Field::queued(int type, int id) const {
     for (int i = 0; i < trigger_count_; ++i)
@@ -897,8 +958,10 @@ std::int32_t Field::reference(int target, int p2, int k, int i) {          // me
     case 1: return state.flag(k, i) ? 1 : 0;
     case 2: return i != 0 ? 1 : 0;
     case 3: return state.variable(k, i);
+    case 4: return member_query(p2, k, i);
     case 5: return party_value(p2, k, i);
     case 6: return event_query(p2, k, i);
+    case 7: return item_query(p2, k, i);
     case 8:                                                                 // method_412
         switch (k) {
         case 0: return i == 0 ? state.variable(0, c(46)) : i == 1 ? state.variable(0, c(45)) : i == 2 ? state.variable(0, c(44)) : 0;
@@ -987,7 +1050,8 @@ void Field::member_mp(Member* m, int value, bool absolute) {
     m->mp = std::min(std::max(target, 0), m->totals[1]);
 }
 
-void Field::refresh_leader() {
+void Field::refresh_leader() {                                              // method_293 / 294
+    if (charas_[0].w[18] & 32768) return;                                   // the script gave the player another look
     const int slot = party.leader_slot();
     if (const Member* m = party.at(slot)) {
         load_picture(charas_[0], m->sheet, m->palette);
@@ -1018,11 +1082,11 @@ std::int32_t Field::party_value(int p2, int group, int sel) {              // me
         if (sel == 5) return slots[std::size_t(party.leader_slot())];
         if (sel == 6) { int n = 0; for (int v : slots) if (v != -1) ++n; return n; }
         return 0;
-    case 3: fail("party_value_3_not_implemented");                         // class_20.field_999 (not decoded here)
+    case 3: return party.gil[std::size_t(party.item_side)];                 // method_891
     case 4: return sel >= 0 && sel < 4 ? dungeon_[std::size_t(sel)] : 0;
-    case 5: return sel >= 0 && sel < 20 ? (member_bits_[std::size_t(sel / 8)] >> (sel % 8) & 1) : 0;
-    case 6: fail("party_value_6_not_implemented");                         // class_20.field_1000 side flags
-    case 7: return sel >= 0 && sel < 5 ? lineup_[std::size_t(sel)] : 0;
+    case 5: return sel >= 0 && sel < 20 ? (party.unlocked_jobs[std::size_t(sel / 8)] >> (sel % 8) & 1) : 0;
+    case 6: return sel >= 0 && sel < 256 ? (party.side_magic[std::size_t(party.item_side)][std::size_t(sel / 8)] >> (sel % 8) & 1) : 0;
+    case 7: return sel >= 0 && sel < 5 ? party.memory_pool[std::size_t(sel)] : 0;
     default: return 0;
     }
 }
@@ -1049,21 +1113,22 @@ std::int32_t Field::system_value(int group, int sel) {
         if (sel >= 0 && sel <= 2) {
             int r = 0;
             for (int k = 0; k < 8; ++k) {
-                const bool on = sel == 0 ? (input_.held & wait_keys[k]) != 0 : sel == 1 ? (input_.pressed & wait_keys[k]) != 0 : (input_.held & wait_keys[k]) != 0;
+                const bool on = ((sel == 0 ? input_.held : sel == 1 ? input_.pressed : input_.repeat) & wait_keys[k]) != 0;
                 if (on) r |= 1 << k;
             }
             return r;
         }
+        if (sel == 3) return save_result_;                                   // class_20.method_1070
         if (sel == 4) {
             bool boxes_full = true;
             for (const auto& b : boxes_) if (b[0] == 0) { boxes_full = false; break; }
             const bool bits[7] = {message_[0] != 0, message_[0] != 0 && (message_[3] & 8) != 0, boxes_full, fade_[0] != 0,
-                                  false, tilt_[3] < tilt_[4], zoom_[3] < zoom_[4]};
+                                  shake_[0] != -1, tilt_[3] < tilt_[4], zoom_[3] < zoom_[4]};
             int r = 0;
             for (int k = 0; k < 7; ++k) if (bits[k]) r |= 1 << k;
             return r;
         }
-        fail("system_value_4_" + std::to_string(sel) + "_not_implemented");
+        return 0;
     default: return 0;
     }
 }
@@ -1131,9 +1196,24 @@ std::int32_t Field::event_query(int id, int group, int sel) {
         if (sel >= 9 && sel <= 12) { const int d = sel - 9; return pack(layer, wrap_x(layer, x, step_x[d]), wrap_y(layer, y, step_y[d])); }
         if (sel >= 13 && sel <= 16) return wrap_x(layer, x, step_x[sel - 13]);
         if (sel >= 17 && sel <= 20) return wrap_y(layer, y, step_y[sel - 17]);
+        if (sel == 21) return layer == 0 ? 1 : 0;
+        if (sel == 22) return facing ^ 1;
         return 0;
     }
-    fail("event_query_group_" + std::to_string(group) + "_not_implemented");
+    if (group == 2) return player ? 0 : e->rec[7];
+    if (group == 3) {
+        const Chara* ch = find_chara(id);
+        if (!ch) return 0;
+        const auto& pic = pictures_[std::size_t(std::clamp(ch->w[1], 0, 31))];
+        return sel == 0 ? ch->w[43] : sel == 1 ? pic[0] : sel == 2 ? pic[1] : sel == 3 ? ch->w[7] : 0;
+    }
+    if (group == 4) {                                                       // the open directions (method_238)
+        Chara* ch = find_chara(id);
+        if (!ch) return 0;
+        const int v = open_dirs(*ch, 15);
+        return v & 15 & ~(v / 16 & 15);
+    }
+    return 0;
 }
 
 bool Field::run_event(int index, bool clear) {                              // method_481
@@ -1157,7 +1237,7 @@ bool Field::run_event(int index, bool clear) {                              // m
     if (!clear && f[4] == 0) return false;
     unsigned budget = 0;
     for (;;) {
-        if (pending_) return clear;
+        if (leaving() && (mode_request_ & ~0xFFFF) != 0x30000 && (mode_request_ & ~0xFFFF) != 0x50000 && (mode_request_ & ~0xFFFF) != 0x60000) return clear;
         if (++budget > 20000) fail("event_command_budget");
         switch (f[3]) {
         case 0: f[3] = 1; continue;
@@ -1174,6 +1254,11 @@ bool Field::run_event(int index, bool clear) {                              // m
             }
             ++executed_;
             command(cmd);
+            {                                                               // conditions a command may have changed (method_486)
+                const int op = cmd.empty() ? 0 : cmd[0];
+                const int groups = op == 0x03 || op == 0x6b ? 4 : op == 0x04 ? 3 : op == 0x06 ? 32 : op == 0x08 ? 8 : op == 0x17 || op == 0x18 ? 16 : op == 0x6f || op == 0x71 ? 24 : 0;
+                if (condition_groups_ & groups) update_visibility();
+            }
             switch (op_[4]) {
             case 0: f[6] = op_[6]; break;
             case 1: f[6] = op_[5]; break;
@@ -1181,7 +1266,7 @@ bool Field::run_event(int index, bool clear) {                              // m
             case 4: f[6] = int(run.cmds.size()); break;
             default: break;
             }
-            if (op_[14] == 1 && (op_[16] == 1 || f[4] == 0)) { mode_request_ = op_[15]; mode_owner_ = f[1]; }
+            if (op_[14] == 1 && (op_[16] == 1 || f[4] == 0)) set_mode_request(op_[15], op_[11] == 1 ? f[1] : 0);
             int next = 1;
             if (op_[7] == 1) {
                 push_frame(f[1], f[3], f[4], f[5], f[6]);
@@ -1209,9 +1294,6 @@ bool Field::run_event(int index, bool clear) {                              // m
                 case 18: if (!commanded(w[2])) queue(21, w[2]); break;
                 case 13: if (!mpal::running(pbank_, w[2])) queue(14, w[2]); break;   // a palette fade's end (method_64)
                 case 22: if (!bgm_playing) queue(35, 0); break;              // class_1.method_44
-                // Kind 23 runs under the jar's mode 393216 (method_477), which fires trigger 34
-                // when method_44 turns false; the mode itself is not modelled.
-                case 23: if (!bgm_playing) queue(34, 0); break;
                 case 2: {
                     int bits = 0;
                     for (int k = 0; k < 8; ++k) if (input_.held & wait_keys[k]) bits |= 1 << k;
@@ -1233,7 +1315,10 @@ bool Field::run_event(int index, bool clear) {                              // m
                         break;
                     }
                     case 13: case 15: case 17: case 18: hit |= tr[1] == w[2]; break;
-                    case 4: case 5: case 6: fail("choice_waits_not_implemented");
+                    case 4: case 5: case 6:                                 // method_472: jump to the chosen row
+                        hit = true;
+                        f[6] = choice_rows_.at(std::size_t(std::clamp(tr[1], 0, 23)))[1];
+                        break;
                     default: hit = true;
                     }
                 }
@@ -1390,7 +1475,7 @@ void Field::command(const Bytes& c) {                                       // m
     }
     case 0x37: f357_ = 0; sound_requests.push_back({0, 0, 0}); break;       // stop the BGM
     case 0x38: sound_requests.push_back({1, 0, 0}); break;                  // method_37(0)
-    case 0x77: wait(c.at(1) ? 23 : 22, 0); break;                           // wait for the BGM / jingle to end
+    case 0x77: wait(c.at(1) ? 23 : 22, 0); if (c.at(1)) op_[15] = 0x60000; op_[16] = 1; break;   // wait for the BGM / jingle to end
     case 0x3d: {
         const int mask = c.at(1);
         int refs[2][4], bit = 0;
@@ -1410,7 +1495,7 @@ void Field::command(const Bytes& c) {                                       // m
         break;
     }
     case 0x3f: op_[4] = 1; op_[5] = s16(c, 1); break;
-    case 0x41: { int v[5]; masked_s16(c, 1, 5, v); request_map(v[0], v[1], v[2], v[3], v[4]); break; }
+    case 0x41: { int v[5]; masked_s16(c, 1, 5, v); request_map(v[0], v[1], v[2], v[3], v[4]); break; }     // method_188
     case 0x42: view_request_ = view_ == 1 ? 0 : 1; break;
     case 0x43: {
         const int a = std::min(std::max(int(c.at(1)), this->c(153)), this->c(154));
@@ -1431,7 +1516,11 @@ void Field::command(const Bytes& c) {                                       // m
             Chara* o = find_chara(v[1]);
             if (!o) fail("sprite_change_missing_source");
             rec = o->w[43]; sheet = pictures_[std::size_t(o->w[1])][0]; pal = pictures_[std::size_t(o->w[1])][1]; anim = o->w[7];
-        } else fail("sprite_change_from_party_not_implemented");
+        } else if (kind == 1 || kind == 2) {                                 // a member's own look (by id / by party slot)
+            const Member* m = kind == 2 ? party.at(v[1]) : v[1] >= 0 && v[1] < 20 ? &party.members[std::size_t(v[1])] : nullptr;
+            if (!m) fail("sprite_change_missing_member");
+            rec = m->record; sheet = m->sheet; pal = m->palette;
+        } else fail("sprite_change_kind_" + std::to_string(kind));
         const int new_rec = (keepf & 1) ? rec : ch->w[43];
         const int new_sheet = (keepf & 2) ? sheet : pictures_[std::size_t(std::max(ch->w[1], 0))][0];
         const int new_pal = (keepf & 4) ? pal : pictures_[std::size_t(std::max(ch->w[1], 0))][1];
@@ -1442,6 +1531,13 @@ void Field::command(const Bytes& c) {                                       // m
         ch->w[40] = new_anim - std::max(new_anim - 1, 0) % 4;
         ch->w[24] = std::max(new_anim - 1, 0) % 4; ch->w[25] = ch->w[24];
         bind_record(*ch);
+        {                                                                   // method_295: a look other than its own is kept
+            int own_sheet = 0, own_palette = 0;
+            if (ch == &charas_[0]) { if (const Member* m = party.at(party.leader_slot())) { own_sheet = m->sheet; own_palette = m->palette; } }
+            else if (const int e = event_index(ch->w[0]); e >= 0) { own_sheet = events_[std::size_t(e)].rec[43]; own_palette = events_[std::size_t(e)].rec[45]; }
+            const auto& pic = pictures_[std::size_t(std::max(ch->w[1], 0))];
+            if (pic[0] != own_sheet || pic[1] != own_palette) ch->w[18] |= 32768; else ch->w[18] &= ~32768;
+        }
         break;
     }
     case 0x5e: { int v[4]; masked_s16(c, 1, 4, v); dungeon_ = {v[0], v[2], v[3], v[1]}; break; }
@@ -1483,28 +1579,29 @@ void Field::command(const Bytes& c) {                                       // m
         if (c.at(3) && zoom_[3] < zoom_[4]) wait(21, 0);
         break;
     }
-    case 0x50: {                                                            // StartBattle (method_281): hand to the shell
+    case 0x50: {                                                            // StartBattle (method_281): modes 262144..
         UiRequest r;
-        r.kind = 2;
+        r.kind = battle;
         for (int k = 0, p = 1; k < 7; ++k, p += 3) r.args[std::size_t(k)] = indirect(c.at(std::size_t(p)) != 0, s16(c, std::size_t(p + 1)));
-        ui_ = r;
+        next_ui_ = r;
         wait(7, 0);
         op_[16] = 1; op_[15] = 0x40000;
         break;
     }
     case 0x6c: {                                                            // NameInput (method_340 -> class_5.method_127)
-        const int member = c.at(5);
-        ui_ = UiRequest{1, member, fetch(0, s16(c, 1)).text, fetch(0, s16(c, 3)).text};
+        UiRequest r;
+        r.kind = name_input; r.member = c.at(5);
+        r.title = fetch(0, s16(c, 1)).text; r.initial = fetch(0, s16(c, 3)).text;
+        next_ui_ = r;
         wait(20, 0);
         op_[16] = 1; op_[15] = 0x30003;
         break;
     }
-    case 0x74: encounter_ = {c.at(1), c.at(2)}; break;                      // method_425 (state only)
+    case 0x74: encounter_ = {c.at(1), c.at(2)}; break;                      // method_425
     // Presentation the runtime does not draw: effects, palette changes (counted).
     case 0x6e: fog_colour_ = s32(c, 1); break;
     case 0x27: case 0x28: case 0x29: palette_op(c); break;                  // method_383 / 384
-    case 0x25: case 0x26: ++skipped_[op]; break;
-    default: fail("opcode_" + [&] { char b[8]; std::snprintf(b, sizeof b, "0x%02x", op); return std::string(b); }() + "_not_implemented");
+    default: extra_command(c);                                              // mobile_field_modes.cpp
     }
 }
 
@@ -1601,7 +1698,8 @@ void Field::update_message(const Input& in) {                              // me
             if (m[2] == c(109)) { m[6] = std::min(per, m[11] - m[5] * per); m[7] = 0; }
         }
         m[0] = m[1]; m[8] = 0;
-        if (m[0] == 0 || m[0] == 4) queue(9, 0);
+        if (m[0] == 0) { queue(9, 0); m[3] &= ~8; }
+        else if (m[0] == 4) queue(9, 0);
     }
     if (m[0] == 0) return;
     ++m[8];
@@ -1680,106 +1778,6 @@ void Field::update_boxes(const Input& in) {
     if (idle) { for (auto& v : boxes_) v = {}; boxes_on_ = false; queue(10, 0); }
 }
 
-// ------------------------------------------------------------------------------- update
-bool Field::update(const Input& in) {
-    if (!error_.empty()) return false;
-    try {
-        if (pending_) {                                                     // mode 0x10000: load
-            const Transition t = *pending_;
-            pending_.reset();
-            auto clear_flags = [&](int bank) { for (auto& w : state.flags[std::size_t(bank)]) w = 0; };          // method_387
-            auto clear_vars = [&](int bank) { for (auto& v : state.variables[std::size_t(bank)]) v = 0; };       // method_389
-            switch (t.mode) {                                                // method_180, modes 65536..65539
-            case 0: clear_flags(2); clear_vars(3); clear_vars(2); break;
-            case 1: case 2: clear_flags(0); clear_vars(0); clear_vars(2); break;
-            case 3: clear_vars(2); break;
-            default: break;
-            }
-            load_map(t);
-            frame_ = 0;                                                     // field_319 = 0 in mode 65536
-            state.set_variable(0, c(39), t.mode);                               // method_395(0, const[39], mode)
-            sound_requests.push_back({5, 0, 0});                            // class_1.method_29 (after method_317)
-            if (t.mode == 2) queue(31, 0);
-            ++updates_;
-            return true;
-        }
-        if (!loaded() || ui_) return true;                                  // menus freeze the field
-        mode_ = (mode_request_ & 0x20000) ? mode_request_ : 0x20100;
-        input_ = in;
-        ++updates_;
-        const Chara& pl = charas_[0];
-        const bool stepped = queued(19, 0), confirm = (in.pressed & keys::confirm) != 0;
-        for (int i = 0; i < map_count_; ++i) {
-            const Event& e = events_[std::size_t(i)];
-            const int k = e.kind();
-            if ((k != 6 && k != 7 && k != 8) || pl.w[2] != e.rec[46] || !appears(e)) continue;
-            if (pl.w[3] >= e.rec[2] && pl.w[3] < e.rec[2] + e.rec[4] && pl.w[4] >= e.rec[3] && pl.w[4] < e.rec[3] + e.rec[5]) {
-                queue(28, e.id());
-                if (stepped) queue(27, e.id());
-                if (confirm) queue(29, e.id());
-            }
-        }
-        update_visibility();
-        bool clear = true;
-        for (int i = 0; i < int(events_.size()) && !pending_; ++i) clear = run_event(i, clear);
-        trigger_count_ = 0;
-        if (pending_) return true;
-        update_shake();
-        update_fade();
-        update_charas(in);
-        update_message(in);
-        update_boxes(in);
-        if (show_name_ && (in.pressed & 6226292u)) show_name_ = false;
-        update_camera();
-        update_far();
-        if (tilt_[3] < tilt_[4]) {
-            const int t = ++tilt_[3], p = std::min(std::max(t - 1, 0), tilt_[4] - 1), d = tilt_[2] - tilt_[1];
-            tilt_[0] = tilt_[0] - p * d / tilt_[4] + t * d / tilt_[4];
-            if (tilt_[3] == tilt_[4]) queue(24, 0);
-        }
-        if (zoom_[3] < zoom_[4]) {
-            const int t = ++zoom_[3], p = std::min(std::max(t - 1, 0), zoom_[4] - 1), d = zoom_[2] - zoom_[1];
-            zoom_[0] = zoom_[0] - p * d / zoom_[4] + t * d / zoom_[4];
-            if (zoom_[3] == zoom_[4]) queue(33, 0);
-        }
-        if (mode_ == 0x20000 && charas_[0].w[30] == 1 && confirm) {             // talk
-            Chara& p = charas_[0];
-            int x = p.w[3] + step_x[p.w[23]], y = p.w[4] + step_y[p.w[23]];
-            if (attribute(p.w[2], x, y) & 32) { x = wrap_x(p.w[2], x, step_x[p.w[23]]); y = wrap_y(p.w[2], y, step_y[p.w[23]]); }
-            if (const Event* e = region_event(p.w[2], x, y)) {
-                queue(30, e->id());
-                if (Chara* o = find_chara(e->id()); o && (o->w[18] & 1)) set_facing(*o, dir_toward(o->w[3], o->w[4], p.w[3], p.w[4]), false);
-            }
-        }
-        if (mode_ == 0x20100 && mode_owner_ >= 0 && std::size_t(mode_owner_) < depth_.size()) {
-            const auto& base = stacks_[std::size_t(mode_owner_)][0];
-            const bool still = (depth_[std::size_t(mode_owner_)] > 0 && base[3] == 3) || depth_[std::size_t(mode_owner_)] > 1;
-            if (!still) mode_request_ = 0x20000;
-        }
-        if (view_request_ != view_) {                                       // method_504
-            view_ = view_request_;
-            if (view_ == 1) {                                               // 3D: textures instead of the palette slots
-                load_slot(59, std::nullopt); load_slot(60, std::nullopt);
-                for (int k = 0; k < 32; ++k) load_slot(27 + k, std::nullopt);
-            } else {                                                        // back to 2D: fresh slots, fresh palettes
-                load_sheets(true);
-                for (int k = 0; k < 32; ++k)
-                    if (pictures_[std::size_t(k)][0] != -1) {
-                        std::optional<doja::assets::PalettedImage> img;
-                        try { img = doja::assets::pack_entry_paletted(chapter_.require("chpk.dat"), pictures_[std::size_t(k)][0], pictures_[std::size_t(k)][1]); } catch (const std::exception&) {}
-                        load_slot(27 + k, std::move(img));
-                    }
-            }
-        }
-        mpal::step_fx(pbank_);                                           // class_2.method_75 (the field frame's end)
-        ++frame_;                                                           // field_319++ (mode 0x20000 branch)
-        mpal::step_fades(pbank_);                                        // class_2.method_53 (the main loop, after the mode)
-    } catch (const std::exception& e) {
-        error_ = e.what();
-        return false;
-    }
-    return true;
-}
 // ------------------------------------------------------------------------------- palettes
 void Field::load_slot(int slot, std::optional<doja::assets::PalettedImage> img) {
     psrc_[std::size_t(slot)] = std::move(img);

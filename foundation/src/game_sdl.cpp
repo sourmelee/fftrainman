@@ -215,6 +215,10 @@ private:
     std::uint32_t held_keys() const;
     void tick();
     void tick_game();
+    std::pair<const void*, unsigned> drawn_{};                  // the field frame in screen_
+    void open_screen();                                         // a screen the field asked for (class_5, save, battle)
+    mfield::KeyRepeat repeat_;
+    mui::JarImages jar_images() const { return {icons_ ? &*icons_ : nullptr, btl_system_ ? &*btl_system_ : nullptr, &system_}; }
     // Sound: the class_1 state, the native player, the SDL queue (rendered in step with the ticks).
     void pump_sound();
     void take_sounds(int kind, int id, int frames);
@@ -332,6 +336,7 @@ std::unique_ptr<mfield::Field> App::make_world() {
         return t;
     }, std::uint64_t(std::time(nullptr)));
     w->new_game();                      // class_20 method_860 + method_932 (party state of a new game)
+    w->set_images(jar_images());
     return w;
 }
 void App::new_game() {
@@ -391,9 +396,15 @@ void App::write_slot(int slot) {
     game.party = world_->party;
     game.dungeon = world_->dungeon();
     std::string error;
-    if (save::write_slot(saves_, slot, game, &error)) toast_ = tr("セーブしました", "Game saved");
+    if (const auto& ui = world_->ui_request(); ui && ui->kind == mfield::Field::chapter_save) {   // where the next chapter starts
+        const auto& t = ui->resume;
+        game.map = t.map; game.layer = t.layer; game.x = t.x; game.y = t.y; game.facing = t.dir & 3;
+    }
+    const bool written = save::write_slot(saves_, slot, game, &error);
+    if (written) toast_ = tr("セーブしました", "Game saved");
     else toast_ = std::string(tr("セーブできません: ", "Cannot save: ")) + error;
     toast_ticks_ = 45;
+    if (world_->ui_request()) world_->finish_ui(written);
     mode_ = Mode::play;
 }
 
@@ -444,6 +455,7 @@ void App::press_slots(Key key) {
     else if (key == Key::down) cursor_ = (cursor_ + 1) % count;
     else if (key == Key::back || (key == Key::confirm && cursor_ == save::slot_count)) {
         mode_ = after_slots_; cursor_ = 1;
+        if (mode_ == Mode::play && world_ && world_->ui_request()) world_->finish_ui(false);
     } else if (key == Key::confirm) {
         if (mode_ == Mode::load) load_slot(cursor_);
         else write_slot(cursor_);
@@ -513,6 +525,7 @@ std::uint32_t App::held_keys() const {
     if (k[SDL_SCANCODE_RIGHT] || k[SDL_SCANCODE_D]) held |= mfield::keys::right;
     if (k[SDL_SCANCODE_RETURN] || k[SDL_SCANCODE_Z] || k[SDL_SCANCODE_SPACE]) held |= mfield::keys::confirm;
     if (k[SDL_SCANCODE_X] || k[SDL_SCANCODE_BACKSPACE]) held |= mfield::keys::soft2;
+    if (k[SDL_SCANCODE_C] || k[SDL_SCANCODE_TAB]) held |= mfield::keys::soft1;
     return held;
 }
 void App::take_sounds(int kind, int id, int frames) {
@@ -587,6 +600,7 @@ void App::tick_game() {
     mfield::Input in;
     in.pressed = pressed_;
     in.held = (cfg_.smoke ? 0u : held_keys()) | pressed_;
+    in.repeat = repeat_.step(in.held, in.pressed);
     pressed_ = 0;
     if (!world_->update(in)) {
         last_error_ = world_->error();
@@ -595,14 +609,28 @@ void App::tick_game() {
         return;
     }
     ++play_ticks_;
-    if (const auto& ui = world_->ui_request()) {
-        if (ui->kind == 1) { name_.clear(); mode_ = Mode::name; if (!cfg_.smoke) SDL_StartTextInput(); }
-        else if (ui->kind == 2) {
-            cursor_ = 0; mode_ = Mode::battle;
-            battle_ = std::make_unique<mbattle::Battle>(*chapter_, world_->tables(), world_->party, world_->rng(),
-                mui::JarImages{icons_ ? &*icons_ : nullptr, btl_system_ ? &*btl_system_ : nullptr, &system_});
-            battle_->begin(mbattle::Start{ui->args, world_->battle_fixed_party()});
-        }
+    if (world_->ui_request()) open_screen();
+}
+void App::open_screen() {
+    const auto ui = *world_->ui_request();
+    switch (ui.kind) {
+    case mfield::Field::name_input: name_.clear(); mode_ = Mode::name; if (!cfg_.smoke) SDL_StartTextInput(); break;
+    case mfield::Field::battle:
+        cursor_ = 0; mode_ = Mode::battle;
+        battle_ = std::make_unique<mbattle::Battle>(*chapter_, world_->tables(), world_->party, world_->rng(), jar_images());
+        battle_->begin(mbattle::Start{ui.args, world_->battle_fixed_party()});
+        break;
+    case mfield::Field::save: case mfield::Field::chapter_save:           // the jar's save screen -> FFTrainman's slots (ENHANCEMENT)
+        refresh_slots(); after_slots_ = Mode::play; mode_ = Mode::save; cursor_ = 0;
+        break;
+    case mfield::Field::chapter_end:
+        world_.reset();
+        sound_.request_bgm(0);
+        go_title();
+        break;
+    default:                                                              // class_5's other screens are not ported yet
+        toast_ = tr("このメニューは移植中です", "This menu is not ported yet"); toast_ticks_ = 45;
+        world_->finish_ui();
     }
 }
 
@@ -615,6 +643,7 @@ std::vector<std::string> App::title_entries() const {
             tr("オプション", "Options"), tr("試作マップ", "Prototype Map")};
 }
 void App::draw_title() {
+    drawn_ = {};
     for (unsigned y = 0; y < 320; ++y)
         std::copy_n(title_.pixels.begin() + std::ptrdiff_t(y * title_.width), 240, screen_.pixels.begin() + std::ptrdiff_t(y * 240));
     mfx::Canvas cv{screen_};
@@ -679,7 +708,10 @@ void App::draw_slots() {
 }
 void App::draw_world() {
     if (!world_) return;
-    world_->draw(screen_, font_);
+    if (drawn_ != std::make_pair(static_cast<const void*>(world_.get()), world_->updates())) {   // once per update: some pictures build on the last one
+        world_->draw(screen_, font_);
+        drawn_ = {world_.get(), world_->updates()};
+    }
     if (!frame_) frame_ = Texture(checked(SDL_CreateTexture(r_, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, 240, 320)), SDL_DestroyTexture);
     checked(SDL_UpdateTexture(frame_.get(), nullptr, screen_.pixels.data(), 240 * 4));
     checked(SDL_RenderCopy(r_, frame_.get(), nullptr, nullptr));
@@ -707,6 +739,7 @@ void App::draw_name() {                                                    // EN
 void App::draw_battle() {
     if (!battle_) { draw_world(); return; }
     battle_->draw(screen_, font_);
+    drawn_ = {};
     if (!frame_) frame_ = Texture(checked(SDL_CreateTexture(r_, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, 240, 320)), SDL_DestroyTexture);
     checked(SDL_UpdateTexture(frame_.get(), nullptr, screen_.pixels.data(), 240 * 4));
     checked(SDL_RenderCopy(r_, frame_.get(), nullptr, nullptr));
@@ -798,6 +831,7 @@ void App::handle(const SDL_Event& event) {
     case SDLK_RIGHT: case SDLK_d: press(Key::right); break;
     case SDLK_RETURN: case SDLK_z: case SDLK_SPACE: press(Key::confirm); break;
     case SDLK_ESCAPE: case SDLK_BACKSPACE: case SDLK_x: press(Key::back); break;
+    case SDLK_c: if (mode_ == Mode::play) pressed_ |= mfield::keys::soft1; break;   // the left soft key
     default: break;
     }
 }

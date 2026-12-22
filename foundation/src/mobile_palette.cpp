@@ -311,7 +311,7 @@ void load(Bank& b, int k, const std::vector<std::array<std::uint8_t, 3>>& palett
 }
 void unload(Bank& b, int k) {
     const auto u = std::size_t(k);
-    b.st[640 + u] = 0;
+    b.st[u] = 0;                                                // method_66: the fade stops; the colour count stays
     b.base[u].reset(); b.cur[u].reset(); b.target[u].reset(); b.pal[u].reset();
     b.dirty[u] = true;
 }
