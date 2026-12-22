@@ -5,6 +5,51 @@ Mobile audio set. **That condition is not met by the supplied Android archives.*
 Android audio is therefore not enabled as a restoration source or default dependency.
 The original readable Mobile banks remain the source for native audio development.
 
+## In-game audio (0.0.21)
+
+The game now plays the chapter's own `snd.dat` (the scratchpad's Mobile banks; nothing from
+Android). Three pieces:
+
+- **`mobile_sound` — class_1 (jar class `s`), a port.** The game's sound calls are latched
+  (`method_37` / `38` effects on presenters 1 / 2 from bank 2, `method_39` BGM and `method_40`
+  jingles on presenter 0 from banks 0 / 1) and acted on once per frame by `method_33`: a request
+  for the BGM already playing is ignored; the same effect again within two frames of its start,
+  while it plays, is dropped (the comparison ignores the bank); `method_42` mutes presenter 0 to
+  volume 1 instead of stopping it; starting presenter 0 restores the options' volume
+  (`method_32`); volumes run 1..100 from the options' table {0, 33, 66, 100} (`field_876`, default
+  index 2); fades (`method_30` / `31`) step their counter on both branches (the bytecode; CFR hides
+  the step on the fade-in branch). The presenter is an interface, so the state machine runs in
+  tests and probes without audio.
+- **`mobile_synth` — the player.** One streaming player per presenter walks the bounded MFi note
+  plan (tempo, gates, levels, pitch bends, pan) sample by sample at 48 kHz. An endlessly looping
+  BGM jumps from the plan's end (the second infinite rewind) back to its first infinite rewind,
+  where the dispatcher's state is the same (`MfiDispatch::loop_event` / `loop_tick`,
+  `MfiNotePlan::loops`); the jump keeps the sounding voices. A melody that ends reports DoJa's
+  COMPLETE event once its voices have died away (-60 dB). Voices are two-operator FM with a patch
+  per General MIDI family (MFi bank >= 2: program `| (bank & 1) << 6`, as independent MLD players
+  map it) and a noise / sweep drum voice for percussion lanes. **The timbre is an A-FALLBACK
+  approximation:** the handsets' FM patches, volume curve and output stage are unknown. Mixing is
+  linear with a soft limiter; about 4 % of one core for a dense BGM.
+- **Wiring.** The field's opcodes 0x34 (fade, + `method_34` when fading out), 0x35 (BGM below 50,
+  immediate or variable bank 2, recorded in `field_357`), 0x36 (effect), 0x75 (jingle), 0x37 (stop
+  the BGM), 0x38 (`method_37(0)`) and 0x77 (wait until the BGM / jingle ends: wait kinds 22 / 23 →
+  triggers 35 / 34) queue requests; a map load cancels a fade (`method_29`). The battle queues its
+  calls, including the effect engine's sound events (class_12 → `method_38`). The shell drains
+  both each 15 Hz tick, steps the field fade (`method_31`), runs `method_33` and renders one tick
+  of PCM (3,200 frames) into SDL's queue, so the music follows the game's clock (and pauses with
+  it). The title plays BGM 1 (`j.method_854`); starting or loading a game stops it. Options gain
+  a volume row (the jar cycles it with soft key 1 instead). Without an audio device the state
+  machine and the player still run, so script waits on the music behave the same.
+
+Verification ([record](contracts/trainman-mobile-sound-v1.json)): the battle verifier starts the
+native class_1 from the jar's at the battle frame, completes sounds by the oracle's policy, and
+compares every presenter play / stop with the oracle's trace. Eight battles, 2,315 frames, 319 jar
+events: every frame equal. **M-VERIFIED** for the battle's sound calls. The field opcodes and the
+title music are ported from the jar with a synthetic contract only; what the music sounds like is
+not verified at all (the oracle's presenters are silent).
+
+Debug: `TRAINMAN_SOUND_LOG=1` prints each class_1 request the shell takes.
+
 ## Read-only OBB audit
 
 Four local archives were checked directly: `Android/main.obb`, the 1.2.0 extract's

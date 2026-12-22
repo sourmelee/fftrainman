@@ -89,8 +89,9 @@ public:
     int f627 = 0, f628 = 0, f629 = 0, f630 = 0, f631 = 0;
     std::optional<std::array<std::array<int, 2>, 5>> f680;   // fixed party placements
     int f681 = 0, f682 = 0;
-    std::vector<int> bgm_requests;          // class_1.method_39 calls (no audio yet)
-    std::vector<int> se_requests;           // class_1.method_38 calls
+    // class_1 calls in order, drained by the shell's sound state: {kind, id} with kind 0 BGM
+    // (method_39), 1 sound effect (method_37), 7 second sound effect channel (method_38).
+    std::vector<std::pair<int, int>> sound_requests;
 
     // ---- battle scripts (layer 2): the VM state (bsc.dat, method_782..799)
     struct Frame { std::array<int, 11> v{}; };   // field_673[k]: bank, mode, priority, owner, selected, pc, op, attacker, target, preset mode, preset target
@@ -128,7 +129,6 @@ public:
     std::array<int, 21> f568{};             // cursors
     std::array<int, 640> f571{};            // list entries
     std::array<bool, 640> f572{};
-    std::vector<int> sys_sounds;            // class_1.method_37 calls (no audio yet)
     int f666 = 0, f667 = 0, f668 = 0;     // an effect the script chose for the impact (ops 111..114)
     int f597 = 0;                           // field magic to start (method_817)
     int f619 = 0, f620 = 0, f621 = 0, f622 = 0, f623 = 0, f624 = 0;   // reward modifiers, drop count

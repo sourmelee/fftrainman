@@ -52,7 +52,7 @@ void Battle::open_command(Actor& a) {                                     // met
     a.f722 &= -268435457; a.f724 &= -1048577;                             // 815
     if (a.f722 & 16777216) a.f722 &= -16777217;
     if ((a.f722 & 51511296) == 0) { a.f812 = 0; pose(a); }
-    sys_sounds.push_back(9);                                              // class_1.method_37(9)
+    sound_requests.push_back({1, 9});                                              // class_1.method_37(9)
 }
 void Battle::close_command(bool ok) {                                     // method_572
     if (!f554 || f549 != 2) return;
@@ -246,13 +246,13 @@ void Battle::command_menu() {
     Actor* cur = f558;
     if (f562 > 0) { --f562; return; }
     if (f549 != 2 || !cur || (cur->f721 & 7872) || (cur->f722 & 2) || cur->f761[0] > 0 || (cur->f723 & 524288) == 0) {
-        sys_sounds.push_back(1);
+        sound_requests.push_back({1, 1});
         close_command(false);
         return;
     }
     if (f563 && f557 > 0 && (k886_ & 130) && f640 != f641) {               // the next member's turn first
         Actor* was = cur;
-        sys_sounds.push_back(1);
+        sound_requests.push_back({1, 1});
         close_command(false);
         Actor* q = command_pop();
         if (q && can_act(*q) && (q->f723 & 524288)) open_command(*q);
@@ -261,7 +261,7 @@ void Battle::command_menu() {
         return;
     }
     if ((f557 > 2 || f573) && f557 < 7 && !f567.at(std::size_t(f566.at(std::size_t(f568[0]))))) {
-        sys_sounds.push_back(1);
+        sound_requests.push_back({1, 1});
         f573 = false;
         f608 &= -983041;
         f557 = 1;
@@ -270,8 +270,8 @@ void Battle::command_menu() {
         bool chosen = false;
         if (f574 & 32) { f573 = false; chosen = true; }
         else {
-            if (k886_ & k_soft2) { sys_sounds.push_back(1); f573 = false; }
-            else if (k888_ & k_ok) { sys_sounds.push_back(1); f573 = false; chosen = true; }
+            if (k886_ & k_soft2) { sound_requests.push_back({1, 1}); f573 = false; }
+            else if (k888_ & k_ok) { sound_requests.push_back({1, 1}); f573 = false; chosen = true; }
             else {
                 int dir = 0;
                 if (k886_ & k_soft1) dir = 16;
@@ -279,10 +279,10 @@ void Battle::command_menu() {
                 else if (k886_ & k_down) dir = 2;
                 else if (k886_ & k_left) dir = (f607 & 4) == 0 ? 4 : 8;
                 else if (k886_ & k_right) dir = (f607 & 4) != 0 ? 4 : 8;
-                if (dir) sys_sounds.push_back(1);
+                if (dir) sound_requests.push_back({1, 1});
                 switch (f575) {
                 case 0:
-                    if (!f576 || f576->f687 != 0 || !targetable(f576)) { sys_sounds.push_back(1); f573 = false; }
+                    if (!f576 || f576->f687 != 0 || !targetable(f576)) { sound_requests.push_back({1, 1}); f573 = false; }
                     else if (dir) {
                         if (dir == 8 || dir == 16) { if (f574 & 2) target_mode(1); }
                         else if (dir == 4 && (f574 & 4)) target_mode(4);
@@ -304,12 +304,12 @@ void Battle::command_menu() {
                 case 1: {
                     int n = 0;
                     for (int k = 0; k < 5; ++k) if (targetable(&actors[std::size_t(k)])) ++n;
-                    if (n <= 0) { sys_sounds.push_back(1); f573 = false; }
+                    if (n <= 0) { sound_requests.push_back({1, 1}); f573 = false; }
                     else if (dir && (dir == 4 || dir == 16) && (f574 & 1)) target_mode(0);
                     break;
                 }
                 case 4:
-                    if (!f576 || f576->f687 != 1 || !targetable(f576)) { sys_sounds.push_back(1); f573 = false; }
+                    if (!f576 || f576->f687 != 1 || !targetable(f576)) { sound_requests.push_back({1, 1}); f573 = false; }
                     else if (dir) {
                         Actor* from = f576;
                         int pick = -1, best = 160000;
@@ -332,14 +332,14 @@ void Battle::command_menu() {
                 case 5: {
                     int n = 0;
                     for (int k = 5; k < 13; ++k) if (targetable(&actors[std::size_t(k)])) ++n;
-                    if (n <= 0) { sys_sounds.push_back(1); f573 = false; }
+                    if (n <= 0) { sound_requests.push_back({1, 1}); f573 = false; }
                     else if (dir && (dir == 8 || dir == 16) && (f574 & 4)) target_mode(4);
                     break;
                 }
                 case 8: {
                     int n = 0;
                     for (int k = 0; k < 13; ++k) if (targetable(&actors[std::size_t(k)])) ++n;
-                    if (n <= 0) { sys_sounds.push_back(1); f573 = false; }
+                    if (n <= 0) { sound_requests.push_back({1, 1}); f573 = false; }
                     break;
                 }
                 default: break;
@@ -387,8 +387,8 @@ void Battle::command_menu() {
     case 1:
         if (k888_ & k_ok) {
             f562 = 1;
-            if (!f567.at(std::size_t(f566.at(std::size_t(f568[0]))))) { sys_sounds.push_back(3); return; }
-            sys_sounds.push_back(1);
+            if (!f567.at(std::size_t(f566.at(std::size_t(f568[0]))))) { sound_requests.push_back({1, 3}); return; }
+            sound_requests.push_back({1, 1});
             clear_choice(*cur);
             f559 = f566.at(std::size_t(f568[0]));
             f561 = false;
@@ -399,14 +399,14 @@ void Battle::command_menu() {
             after_command();
             return;
         }
-        if (k886_ & k_right) { sys_sounds.push_back(1); f557 = 2; return; }
+        if (k886_ & k_right) { sound_requests.push_back({1, 1}); f557 = 2; return; }
         if ((k886_ & k_up) || (k888_ & k_up)) {
-            sys_sounds.push_back(1);
+            sound_requests.push_back({1, 1});
             if (f568[0] <= 0) { f568[0] = f565 - 1; f568[1] = std::max(0, f568[0] - 6); return; }
             --f568[0];
             if (f568[0] < f568[1]) { f568[1] = f568[0]; return; }
         } else if ((k886_ & k_down) || (k888_ & k_down)) {
-            sys_sounds.push_back(1);
+            sound_requests.push_back({1, 1});
             if (f568[0] < f565 - 1) {
                 ++f568[0];
                 if (f568[0] > f568[1] + 6) { f568[1] = f568[0] - 6; return; }
@@ -419,18 +419,18 @@ void Battle::command_menu() {
             f562 = 1;
             clear_choice(*cur);
             if (f567.at(std::size_t(c))) {
-                sys_sounds.push_back(1);
+                sound_requests.push_back({1, 1});
                 f559 = c;
                 if (t_.commands.at(std::size_t(c)).f508 == 0) { close_command(true); return; }
                 after_command();
                 return;
             }
-            sys_sounds.push_back(3);
+            sound_requests.push_back({1, 3});
             return;
         }
-        if (k886_ & k_left) { sys_sounds.push_back(1); f557 = 1; list_commands(cur); return; }
-        if ((k886_ & k_up) || (k888_ & k_up)) { sys_sounds.push_back(1); if (--f568[2] < 0) { f568[2] = 1; return; } }
-        else if ((k886_ & k_down) || (k888_ & k_down)) { sys_sounds.push_back(1); if (++f568[2] >= 2) f568[2] = 0; }
+        if (k886_ & k_left) { sound_requests.push_back({1, 1}); f557 = 1; list_commands(cur); return; }
+        if ((k886_ & k_up) || (k888_ & k_up)) { sound_requests.push_back({1, 1}); if (--f568[2] < 0) { f568[2] = 1; return; } }
+        else if ((k886_ & k_down) || (k888_ & k_down)) { sound_requests.push_back({1, 1}); if (++f568[2] >= 2) f568[2] = 0; }
         return;
     }
     default:

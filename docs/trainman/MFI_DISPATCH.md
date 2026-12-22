@@ -36,6 +36,11 @@ rewind counts and last dispatched tick. With `--timed`, it also reports elapsed
 microseconds. Instrument, resource, conditional-stop and synthesizer commands
 remain in the dispatch stream for future handlers.
 
+The first infinite rewind is recorded (`loop_event`, the index of the first event dispatched
+after it, and `loop_tick`). The note plan turns it into `loops`, `loop_microseconds` and the
+action / level / pitch / pan indices at that point: past the plan's end (the next infinite rewind)
+a player continues there with the same state. The 25 looping BGMs of Chapter 1 all mark it.
+
 ## Tempo scheduling
 
 Contract `doja/audio/tempo-timeline-v1` assigns an elapsed time to each event on

@@ -504,7 +504,7 @@ void Battle::update(std::uint32_t pressed, std::uint32_t held) {
         else if (f545 == 1) frame();
         else if (f545 == 2) { if (!waits()) result_window(); }
         else if (f545 == 3) end_battle();
-        else if (f545 == 4) { if (k886_ & 4194305) { f546 = 1; f545 = 1; } }   // the pause (key 0 / soft 2 resume)
+        else if (f545 == 4) { if (k886_ & 4194305) { sound_requests.push_back({1, 10}); f546 = 1; f545 = 1; } }   // the pause (key 0 / soft 2 resume)
         mpal::step_fades(palettes);                                       // class_2.method_53 (the main loop)
         (void)pressed;
     } catch (const std::exception& e) {
@@ -658,7 +658,7 @@ void Battle::setup() {                                                    // met
             else a.f768 = math_.rand(8) * a.f769 / 24;
         }
     }
-    bgm_requests.push_back(f603);                                         // class_1.method_39
+    sound_requests.push_back({0, f603});                                         // class_1.method_39
     f546 = 1;
     set_phase((f607 & 7) ? 0 : 1);
 }
@@ -666,7 +666,7 @@ void Battle::setup() {                                                    // met
 bool Battle::waits() {                                                    // method_642
     bool waiting = false;
     if ((f610 & 1) && f531) {                                             // method_643's key wait
-        if (f533 <= 0 && (k888_ & std::uint32_t(f532))) { f531 = false; f610 &= ~1; }   // class_1.method_37(1): a sound
+        if (f533 <= 0 && (k888_ & std::uint32_t(f532))) { sound_requests.push_back({1, 1}); f531 = false; f610 &= ~1; }
         else { --f533; waiting = true; }
     }
     if (f610 & 2) { if (f611 > 0) { --f611; waiting = true; } else f610 &= ~2; }
@@ -803,12 +803,14 @@ void Battle::frame() {                                                    // met
         }
     }
     fx_->step();                                                          // method_631 / 626 / 632 and field_534
+    for (const auto& snd : fx_->sounds) sound_requests.push_back({7, snd.second});   // class_12's sound events: class_1.method_38
+    fx_->sounds.clear();
     shake_step(f538);                                                     // method_607 (538, then 537)
     shake_step(f537);
     mfx::fade_tick(f535);                                                 // method_598(field_535), (field_536)
     mfx::fade_tick(f536);
     mpal::step_fx(palettes);                                              // class_2.method_75
-    if (k886_ & 1) { f546 = 4; f545 = 4; }                                // key 0: the pause (class_1.method_37(10))
+    if (k886_ & 1) { sound_requests.push_back({1, 10}); f546 = 4; f545 = 4; }   // key 0: the pause
 }
 
 // ---------------------------------------------------------------------------- drawing

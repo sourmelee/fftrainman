@@ -113,12 +113,21 @@ def main():
         dump = {"seed": SEED, "walked": walked,
                 "members": [to_decomp(m, fm7) for m in jvm.get(F("class_20.field_993"), depth=3)],
                 "j": {k: jvm.get(F(f"class_20.field_{k}"), depth=3) for k in (975, 976, 997, 998, 984, 985, 974, 977, 999, 986, 1006, 900, 1007)},
-                "c": {k: jvm.get(F(f"class_16.field_{k}"), depth=3) for k in (600, 601, 602, 603, 604, 607)}}
+                "c": {k: jvm.get(F(f"class_16.field_{k}"), depth=3) for k in (600, 601, 602, 603, 604, 607)},
+                # class_1 (sound) at the battle frame, and its three AudioPresenter stubs.
+                "snd": {k: jvm.get(F(f"class_1.field_{k}"), depth=2) for k in range(9, 22)},
+                # AudioPresenter.getMediaResource() != null (method_43 stops only then).
+                "presenters": [jvm.ihash([F("class_1.field_25") + [k, "sound:Lcom/nttdocomo/ui/MediaSound;"]])[0] is not None
+                               for k in range(3)]}
+        jvm.trace()                                          # clear: sound events are read per frame below
+        jar_sounds = []
         phase2 = None
         for f in range(args.frames):
             jvm.glog(on=True)
             jvm.step(1, input=[[0, None, keys[f]]] if f in keys else None)
             frames.append(jvm.glog(on=False))
+            jar_sounds.append([[e["ev"], e["port"]] + ([e["bank"], e["idx"]] if e["ev"] == "play" else [])
+                               for e in jvm.trace() if e.get("ev") in ("play", "stop")])
             jvm.screenshot(output / f"jar_{f:02d}.png")
             if f == 0:
                 actors = [to_decomp(a, fm17) for a in jvm.get(F("class_16.field_540"), depth=2)]
@@ -195,6 +204,12 @@ def main():
                 lines.append(f"mf {i} {n} " + " ".join(str(int(x)) for x in v))
             elif isinstance(v, (bool, int)):
                 lines.append(f"mf {i} {n} {int(v)}")
+    # class_1 at the battle frame: "snd <field> <values>", then "pres <port> <has sound> <remaining>".
+    for k, v in dump["snd"].items():
+        vals = v if isinstance(v, list) else [v]
+        lines.append(f"snd {k} " + " ".join(str(int(x)) for x in vals))
+    for port, has in enumerate(dump["presenters"][:3]):
+        lines.append(f"pres {port} {int(has)} -1")
     c = dump["c"]
     lines.append(f"start {c[600]} {c[601]} {c[602]} {c[603]} {c[604]} {c[607]}")
     (output / "state.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
@@ -402,6 +417,20 @@ def main():
                 ys, xs = np.nonzero(d)
                 pixel_samples.append({"frame": f, "pixels": int(d.sum()), "box": [int(xs.min()), int(ys.min()), int(xs.max()), int(ys.max())],
                                       "native": a[ys[0], xs[0]].tolist(), "jar": b[ys[0], xs[0]].tolist()})
+    # Sound: class_1's play / stop calls on its three presenters, per frame (the jar's from the
+    # oracle trace, the native from class_1's port driven by the battle's requests), to the stop.
+    native_sounds = []
+    sound_file = output / "native_sound.txt"
+    if sound_file.exists():
+        for line in sound_file.read_text(encoding="utf-8").splitlines():
+            parts = line.split()
+            native_sounds.append([[p.split(",")[0]] + [int(x) for x in p.split(",")[1:]] for p in parts[1:]])
+    sound_frames = min(last + 1, len(native_sounds), len(jar_sounds))
+    sound_diffs = [{"frame": f, "jar": jar_sounds[f], "native": native_sounds[f]}
+                   for f in range(sound_frames) if jar_sounds[f] != native_sounds[f]]
+    sound_report = {"frames": sound_frames, "events_jar": sum(len(x) for x in jar_sounds[:sound_frames]),
+                    "events": [[f] + e for f in range(sound_frames) for e in jar_sounds[f]][:24],
+                    "frames_differing": len(sound_diffs), "first_differences": sound_diffs[:6]}
     report = {"contract": "trainman/mobile-battle-v1", "oracle_revision": PIN, "inputs": before,
               "native_probe_sha256": hashlib.sha256(probe.read_bytes()).hexdigest(),
               "battle": {"formation": c[600], "background": c[601], "palette": c[602], "bgm": c[603],
@@ -421,6 +450,7 @@ def main():
               "vm_at_stop": vm_report,
               "vm_every_frame": {"frames": min(last + 1, len(blocks), len(vm_states)), "fields_compared": frame_fields,
                                  "frames_differing": frame_bad, "first": first_frame_bad, "samples": samples},
+              "sound": sound_report,
               "inputs_unchanged": before == hashes(),
               "harness": ("FFOracle JVM oracle: desktop JVM with stub DoJa graphics (integer alpha blending), "
                           "virtual clock, seeded instrumented java.util.Random reseeded at the battle frame; the "
@@ -428,7 +458,7 @@ def main():
     (output / "report.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({k: v for k, v in report.items() if k != "inputs"}, indent=2))
     if (mismatches or state_mismatch or not rng_ok or area_bad or hud_bad or clock_mismatch or not report["top_message"]["same_text"]
-            or (vm_report is not None and vm_report["mismatch_count"]) or frame_bad or not report["inputs_unchanged"]):
+            or (vm_report is not None and vm_report["mismatch_count"]) or frame_bad or sound_diffs or not report["inputs_unchanged"]):
         raise SystemExit(1)
 
 

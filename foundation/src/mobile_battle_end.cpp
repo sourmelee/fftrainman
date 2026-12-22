@@ -65,7 +65,7 @@ void Battle::victory() {                                                  // met
     switch (f550) {
     case 0:
         if (!f564) { ++f550; return; }
-        // (f604 & 4) == 0 && (f607 & 256) == 0: class_1.method_39(37), the fanfare (audio not ported)
+        if ((f604 & 4) == 0 && (f607 & 256) == 0) sound_requests.push_back({0, 37});   // the fanfare
         for (int k = 0; k < 5; ++k) {
             Actor& a = actors[std::size_t(k)];
             if (alive(a) && (a.f722 & 3072) == 0) home(a, -1, true);
@@ -262,7 +262,7 @@ void Battle::escape() {                                                   // met
             walk_to(a, 256, ay, -1, -1);
         }
         f610 |= 4;
-        // (f607 & 64) == 0: class_1.method_37(11), the escape sound (audio not ported)
+        if ((f607 & 64) == 0) sound_requests.push_back({1, 11});           // the escape sound
         ++f550;
         return;
     case 1:
@@ -288,7 +288,7 @@ void Battle::fade_out() {                                                 // met
 void Battle::warp_out() {                                                 // method_570
     switch (f550) {
     case 0:
-        // class_1.method_38(43): a sound (audio not ported)
+        sound_requests.push_back({7, 43});
         flash_fade_to(-65281, 0, 128, 20, false);
         f610 |= 16;
         ++f550;
@@ -305,6 +305,7 @@ void Battle::warp_out() {                                                 // met
         return;
     case 3:
         frame_fills_.push_back({0, 0, 240, 320, 11});
+        sound_requests.push_back({7, 0});
         f546 = 3;
         return;
     default:
@@ -371,7 +372,7 @@ void Battle::end_battle() {                                               // met
     f545 = 0;
     f546 = 0;
     if ((f604 & 8) && (f608 & 512) && (f604 & 2)) f679 = 3;
-    // (f604 & 4) == 0 && (f607 & 256) == 0: class_1.method_39(0) — f607 is 0 here (audio not ported)
+    if ((f604 & 4) == 0 && (f607 & 256) == 0) sound_requests.push_back({0, 0});   // f607 is 0 here
     finished_ = true;
     stop_ = Stop::end;
     ready_ = -1;

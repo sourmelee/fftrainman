@@ -77,6 +77,10 @@ MfiDispatch dispatch_tracks(const std::vector<MfiTrackEvents>& tracks, const Dis
                     if (slot.remaining < 0 && result.infinite_rewinds >= limits.infinite_rewinds) {
                         result.stop_reason = "infinite_preview_limit"; return result;
                     }
+                    if (slot.remaining < 0 && result.infinite_rewinds == 0) {
+                        result.loop_event = result.events.size();
+                        result.loop_tick = now;
+                    }
                     if (slot.remaining < 0) ++result.infinite_rewinds; else ++result.finite_rewinds;
                     cursors = slot.snapshot;
                     for (auto& cursor : cursors) if (!cursor.done) cursor.due = add(now, cursor.due);
@@ -263,8 +267,13 @@ MfiNotePlan route_mfi_notes(const Bytes& bytes, const DispatchLimits& limits) {
         result.pan_changes.push_back({tick, timestamp(tick), channel, pan});
         pans[channel] = pan;
     };
-    for (const auto& dispatched : dispatch.events) {
+    for (std::size_t index = 0; index < dispatch.events.size(); ++index) {
+        const auto& dispatched = dispatch.events[index];
         const auto tick = dispatched.tick;
+        if (index == dispatch.loop_event) {
+            result.loop_action = result.actions.size(); result.loop_level = result.level_changes.size();
+            result.loop_pitch = result.pitch_changes.size(); result.loop_pan = result.pan_changes.size();
+        }
         result.end_tick = tick;
         emit(gates.advance(tick));
         const auto& event = tracks[dispatched.track].events[dispatched.source_event];
@@ -365,6 +374,14 @@ MfiNotePlan route_mfi_notes(const Bytes& bytes, const DispatchLimits& limits) {
     }
     result.open_gates = gates.active();
     result.end_microseconds = timestamp(result.end_tick);
+    if (result.stop_reason == "infinite_preview_limit" && dispatch.loop_event != static_cast<std::size_t>(-1)) {
+        if (dispatch.loop_event >= dispatch.events.size()) {   // the rewind was the last event
+            result.loop_action = result.actions.size(); result.loop_level = result.level_changes.size();
+            result.loop_pitch = result.pitch_changes.size(); result.loop_pan = result.pan_changes.size();
+        }
+        result.loops = result.end_microseconds > timestamp(dispatch.loop_tick);
+        result.loop_microseconds = timestamp(dispatch.loop_tick);
+    }
     return result;
 }
 } // namespace trainman::doja

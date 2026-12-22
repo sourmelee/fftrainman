@@ -4,6 +4,9 @@
 // the actors after setup. The dump comes from the original jar under the JVM oracle
 // (tools/trainman/verify_battle.py); this probe only reads its arguments and writes OUT_PREFIX*.
 #include "trainman/mobile_battle.hpp"
+#include "trainman/mobile_audio.hpp"
+#include "trainman/mobile_sound.hpp"
+#include <array>
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
@@ -68,6 +71,36 @@ int main(int argc, char** argv) {
         std::int64_t seed = 0;
         std::array<int, 6> start{};
         std::map<int, std::uint32_t> keys;                                     // key <frame> <pressed mask>
+        // class_1 against a recording presenter with the JVM oracle's completion policy (Host:
+        // BGM never, jingles after 45 frames, sound effects after 1), delivered at the frame start.
+        struct Recorder : msound::Presenter {
+            doja::SoundBanks banks{};
+            std::array<int, 3> remaining{-1, -1, -1};
+            std::string events;
+            bool play(int c, int b, int s, int) override {
+                events += " play," + std::to_string(c) + "," + std::to_string(b) + "," + std::to_string(s);
+                static const int after[3] = {-1, 45, 1};
+                remaining[std::size_t(c)] = after[b];
+                return true;
+            }
+            void stop(int c) override { events += " stop," + std::to_string(c); remaining[std::size_t(c)] = -1; }
+            void set_volume(int, int) override {}
+            int slots(int b) const override { return int(banks[std::size_t(b)].size()); }
+            bool has_sound(int b, int s) const override { return banks[std::size_t(b)][std::size_t(s)].size > 0; }
+        } rec;
+        msound::Sound sound(&rec);
+        auto snd_field = [&](int k, const std::vector<long long>& v) {
+            auto arr = [&](auto& a) { for (std::size_t i = 0; i < a.size() && i < v.size(); ++i) a[i] = std::remove_reference_t<decltype(a[0])>(v[i]); };
+            switch (k) {
+            case 9: arr(sound.requested_); break; case 10: arr(sound.bank_); break; case 11: arr(sound.id_); break;
+            case 12: sound.pending_volume_ = int(v.at(0)); break; case 13: arr(sound.volume_); break;
+            case 14: sound.current_bgm_ = int(v.at(0)); break; case 15: sound.fade_ = int(v.at(0)); break;
+            case 16: sound.fade_t_ = int(v.at(0)); break; case 17: sound.fade_len_ = int(v.at(0)); break;
+            case 18: arr(sound.playing_); break; case 19: arr(sound.started_); break;
+            case 20: arr(sound.frames_); break; case 21: arr(sound.last_id_); break;
+            default: break;
+            }
+        };
         std::ifstream in(argv[2]);
         std::string line;
         while (std::getline(in, line)) {
@@ -92,6 +125,13 @@ int main(int argc, char** argv) {
                 std::vector<long long> v; long long x;
                 while (ls >> x) v.push_back(x);
                 set_member(g.members.at(std::size_t(m)), f, v);
+            } else if (tag == "snd") {
+                int k; ls >> k; std::vector<long long> v; long long x;
+                while (ls >> x) v.push_back(x);
+                snd_field(k, v);
+            } else if (tag == "pres") {
+                int port, has, rem; ls >> port >> has >> rem;
+                if (port >= 0 && port < 3) { sound.resource_[std::size_t(port)] = has != 0; rec.remaining[std::size_t(port)] = rem; }
             } else if (tag == "start") for (auto& v : start) ls >> v;
         }
         doja::MobileRandom rng(seed);
@@ -115,8 +155,24 @@ int main(int argc, char** argv) {
         std::ofstream top(std::string(argv[4]) + "_top.txt");
         bool stop_dumped = false;
         std::ofstream vmtrace(std::string(argv[4]) + "_vmtrace.txt");
+        std::ofstream sounds(std::string(argv[4]) + "_sound.txt");
+        if (const doja::Bytes* snd = ch.find("snd.dat")) rec.banks = doja::read_sound_banks(*snd);
         for (int f = 0; f < frames; ++f) {
+            for (int k = 0; k < 3; ++k)                                       // Host.deliverAudio
+                if (rec.remaining[std::size_t(k)] > 0 && --rec.remaining[std::size_t(k)] == 0) { rec.remaining[std::size_t(k)] = -1; sound.media_event(k, 2); }
             battle.update(keys.count(f) ? keys[f] : 0u, 0);
+            for (const auto& r : battle.sound_requests) {                     // class_1 calls, then method_33
+                switch (r.first) {
+                case 0: sound.request_bgm(r.second); break;
+                case 1: sound.request_se(r.second); break;
+                case 7: sound.request_se2(r.second); break;
+                default: break;
+                }
+            }
+            battle.sound_requests.clear();
+            sound.frame();
+            sounds << f << rec.events << '\n';
+            rec.events.clear();
             battle.draw(screen, font);
             trace << f << " phase=" << battle.phase() << " stop=" << int(battle.stop()) << " ready=" << battle.ready_member()
                   << " rng=" << rng.draws() << " f670=" << battle.f670 << " f647=" << battle.f647;

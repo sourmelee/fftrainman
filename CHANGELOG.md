@@ -7,6 +7,23 @@ canonical version is `VERSION` (mirrored in `CMakeLists.txt` and
 
 ## [Unreleased]
 
+## [0.0.21] - 2026-12-22
+
+### Added
+- In-game audio from the chapter's own `snd.dat`: a port of the jar's sound class (class_1:
+  requests, the per-frame start, volumes, fades) and a native streaming MFi player (two-operator
+  FM voices per General MIDI family, an approximation of the handset's sound) with seamless BGM
+  loops. The title, field scripts (opcodes 0x34..0x38, 0x75, 0x77) and battles play their music,
+  jingles and sound effects; the options gain a volume setting (the jar's 0 / 33 / 66 / 100).
+- The battle's sound calls verified against the original jar: eight battles, 319 presenter
+  events, every frame equal (contract `trainman/mobile-sound-v1`).
+- `MfiNotePlan` marks where an endless loop repeats (`loops`, `loop_microseconds`, indices).
+- `TRAINMAN_SOUND_LOG=1` logs the sound requests the game takes.
+
+### Changed
+- The options file is version 2 (adds the volume); version 1 files still load.
+- Battles queue their sound calls in one list (`Battle::sound_requests`).
+
 ## [0.0.20] - 2026-12-22
 
 ### Added

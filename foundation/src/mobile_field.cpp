@@ -1192,6 +1192,10 @@ bool Field::run_event(int index, bool clear) {                              // m
                 switch (w[1]) {
                 case 1: case 11: if (--w[2] <= 0) queue(w[1] == 1 ? 1 : 12, w[1] == 1 ? w[0] : 0); break;
                 case 18: if (!commanded(w[2])) queue(21, w[2]); break;
+                case 22: if (!bgm_playing) queue(35, 0); break;              // class_1.method_44
+                // Kind 23 runs under the jar's mode 393216 (method_477), which fires trigger 34
+                // when method_44 turns false; the mode itself is not modelled.
+                case 23: if (!bgm_playing) queue(34, 0); break;
                 case 2: {
                     int bits = 0;
                     for (int k = 0; k < 8; ++k) if (input_.held & wait_keys[k]) bits |= 1 << k;
@@ -1354,8 +1358,23 @@ void Field::command(const Bytes& c) {                                       // m
         break;
     }
     case 0x32: wait(1, c.at(1)); break;
-    case 0x34: if (c.at(2)) wait(11, c.at(3)); ++skipped_[op]; break;
-    case 0x35: case 0x36: case 0x37: case 0x38: ++skipped_[op]; break;
+    case 0x34: {                                                            // class_1.method_30 (+ method_34)
+        const int dir = c.at(1), frames = c.at(3);
+        sound_requests.push_back({3, dir, frames});
+        if (dir == 0) sound_requests.push_back({4, 0, 0});
+        if (c.at(2)) wait(11, frames);
+        break;
+    }
+    case 0x35: case 0x36: case 0x75: {                                      // BGM / sound effect / jingle
+        const std::int32_t v = c.at(1) ? reference(3, 0, 2, s16(c, 2)) : s16(c, 2);   // method_406
+        if (op == 0x75) sound_requests.push_back({2, v, 0});
+        else if (op == 0x36) sound_requests.push_back({1, v, 0});
+        else if (v < 50) { sound_requests.push_back({0, v, 0}); f357_ = v; }
+        break;
+    }
+    case 0x37: f357_ = 0; sound_requests.push_back({0, 0, 0}); break;       // stop the BGM
+    case 0x38: sound_requests.push_back({1, 0, 0}); break;                  // method_37(0)
+    case 0x77: wait(c.at(1) ? 23 : 22, 0); break;                           // wait for the BGM / jingle to end
     case 0x3d: {
         const int mask = c.at(1);
         int refs[2][4], bit = 0;
@@ -1662,6 +1681,7 @@ bool Field::update(const Input& in) {
             load_map(t);
             frame_ = 0;                                                     // field_319 = 0 in mode 65536
             state.set_variable(0, c(39), t.mode);                               // method_395(0, const[39], mode)
+            sound_requests.push_back({5, 0, 0});                            // class_1.method_29 (after method_317)
             if (t.mode == 2) queue(31, 0);
             ++updates_;
             return true;

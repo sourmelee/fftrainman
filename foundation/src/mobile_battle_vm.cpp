@@ -41,7 +41,10 @@ void Battle::top_message(const std::string& text, int time) {             // met
 }
 void Battle::top_tick() {                                                 // method_594
     if (f579 == -1) return;
-    if (f579 == -2) return;                                               // closed by a key (layer 3: the battle's input)
+    if (f579 == -2) {                                                     // closed by select / key 5
+        if (k888_ & 1048608u) { sound_requests.push_back({1, 1}); f578 = false; }
+        return;
+    }
     if (f579 < -2) { ++f579; return; }
     if (f579 > 0 && --f579 <= 0) f578 = false;
 }
@@ -506,10 +509,10 @@ bool Battle::script_run() {
         switch (op) {
         case 1: pc += s16(b, pc); break;                                 // JMP (relative to the rel word)
         case 2: f611 = u8(b, pc); f610 |= 2; ++pc; yield = true; go = false; break;   // WAIT
-        case 3: bgm_requests.push_back(u8(b, pc)); ++pc; break;
-        case 4: bgm_requests.push_back(0); break;
-        case 5: se_requests.push_back(u8(b, pc)); ++pc; break;
-        case 6: se_requests.push_back(0); break;
+        case 3: sound_requests.push_back({0, u8(b, pc)}); ++pc; break;
+        case 4: sound_requests.push_back({0, 0}); break;
+        case 5: sound_requests.push_back({7, u8(b, pc)}); ++pc; break;
+        case 6: sound_requests.push_back({7, 0}); break;
         case 7: {                                                         // FLAG
             const int bank = u8(b, pc), key = s16(b, pc + 1), mode = u8(b, pc + 3);
             pc += 4;

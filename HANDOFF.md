@@ -1,7 +1,7 @@
 # FFTrainman handoff
 
 Entry point for anyone continuing FFTrainman, human or agent. Updated 2026-12-22
-for **0.0.20**. Original code is now GPL-3.0-or-later. See [NOTICE.md](NOTICE.md). Rules for changes are in [AGENTS.md](AGENTS.md).
+for **0.0.21**. Original code is now GPL-3.0-or-later. See [NOTICE.md](NOTICE.md). Rules for changes are in [AGENTS.md](AGENTS.md).
 
 ## Reviewed field reference contract
 
@@ -49,7 +49,7 @@ jar-verified through its JVM oracle. Nothing in FFSeraph or FFOracle is edited f
 | Dialogue | Field and system text; `<chaN>` resolved from `chara_set` names | MEDIUM for names |
 | Menu | Read-only, Chapter3 save-slot snapshot prepared through Python + JVM | Values HIGH, UI ENHANCEMENT |
 | RNG | DoJa Rand | M-VERIFIED |
-| Audio | MFi to diagnostic tones; no handset instruments, not in game | M-ASSET (independent parser) |
+| Audio | In the game: class_1 port + streaming MFi player (FM approximation); title, field, battles. [AUDIO.md](docs/trainman/AUDIO.md) | Battle sound calls **M-VERIFIED** (JVM oracle); field opcodes synthetic; timbre unverified |
 | Title, New Game, saves, options | `fftrainman_game`: title with original logo; New Game runs Chapter 1 natively through the 3D airship flight, the forest, Falgabard and three name inputs to free play on the 3D world map; 3 native save slots (format v2, party included); options; pause menu | Runtime as above; UI/save format ENHANCEMENT |
 | 3D renderer | Ground sphere, view cone, fog, billboards (FFOracle `world_map.py` geometry); software affine raster | Geometry HIGH (FFOracle JVM numbers), raster MEDIUM |
 | Battle, menus, audio in the game | Battles run to the first command / action, then a labelled debug "continue as if won"; menus and audio not started | — |
@@ -105,7 +105,16 @@ dirty checkout; use a separate clean clone if the active one has edits.
 - Order: visible bugs, then battles, then audio as a native MFi/MLD synthesizer (snd.dat).
 - Tags cannot be pushed from Claude's environment: releases need a tag pushed by Jack.
 
-## Latest results (0.0.20)
+## Latest results (0.0.21)
+
+- Audio (`mobile_sound`, `mobile_synth`, [AUDIO.md](docs/trainman/AUDIO.md)): the chapter's own
+  snd.dat plays in the game — title, field scripts and battles. The class_1 port is M-VERIFIED for
+  the battle's calls (eight battles, 319 jar events); the field opcodes are synthetic-only; the
+  timbre is an approximation (two-operator FM per GM family), not the handset's.
+- Next: 3b-2b (party magic / items, statuses), the bottom message (3d), the field palette ops.
+- Tags `v0.0.16`..`v0.0.21` need pushing by Jack.
+
+## Results (0.0.20)
 
 - The end of a battle (`mobile_battle_end.cpp`): victory, treasure, level-up and defeat battles exact
   against the jar to the hand-over (`verify_battle.py`, formations 6 / 186 / 85 / 218).
@@ -113,7 +122,7 @@ dirty checkout; use a separate clean clone if the active one has edits.
   to the title (`class_20` mode 1, the game over, is not ported).
 - Next: 3b-2b (the list screens: party magic and items, the status side effects), then the
   bottom message (3d), then the field palette ops 0x27..0x29.
-- Tags `v0.0.16`..`v0.0.20` need pushing by Jack.
+- Tags `v0.0.16`..`v0.0.20` needed pushing by Jack.
 
 ## Results (0.0.19)
 

@@ -135,6 +135,33 @@ int main() {
             run(f, 6);
             need(f.state.variable(2, 0) == 1 && f.state.flag(0, 3), "self-disabling autorun runs once");
         }
+        // class_1 calls from the scripts (0x34..0x38, 0x75) and the waits on the BGM (0x77).
+        {
+            const auto ch = chapter({{1, map(5, 5, {0, 1, 1, 0}, {when_flag(event(0, 4, {set_flag(0, 1, 1),
+                set_var(2, 5, 7),
+                cat({{0x35, 0}, s16(12)}),                          // BGM 12
+                cat({{0x35, 1}, s16(5)}),                           // BGM var(2, 5) = 7
+                cat({{0x35, 0}, s16(60)}),                          // 60 >= 50: ignored
+                cat({{0x36, 0}, s16(3)}),                           // sound effect 3
+                cat({{0x75, 0}, s16(2)}),                           // jingle 2
+                {0x34, 0, 0, 20},                                   // fade out over 20 frames (+ method_34)
+                {0x37},                                             // stop the BGM
+                {0x38},                                             // method_37(0)
+                {0x77, 0},                                          // wait until the BGM ends (kind 22)
+                set_var(2, 6, 1), end}), 0, 1, false)})},
+                                     {common_map, map(1, 1, {0, 0, 0, 0}, {})}});
+            auto f = make(ch);
+            f.bgm_playing = true;
+            f.request_map(1, -1, 0, 0, 0);
+            run(f, 3);
+            std::string got;
+            for (const auto& r : f.sound_requests) got += std::to_string(r.kind) + ":" + std::to_string(r.id) + ":" + std::to_string(r.frames) + " ";
+            need(got == "5:0:0 0:12:0 0:7:0 1:3:0 2:2:0 3:0:20 4:0:0 0:0:0 1:0:0 ", "sound opcodes queue class_1 calls in order (method_29 at the map load first)");
+            need(f.state.variable(2, 6) == 0, "0x77 waits while method_44 is true");
+            f.bgm_playing = false;
+            run(f, 2);
+            need(f.state.variable(2, 6) == 1, "0x77 resumes once the BGM has ended");
+        }
         // WaitFrames n resumes after n updates; calls run common events and return.
         {
             const auto ch = chapter({{1, map(5, 5, {0, 1, 1, 0}, {when_flag(event(0, 4, {set_flag(0, 1, 1), wait_frames(3), call(300, 1), set_var(2, 2, 7), end}), 0, 1, false)})},
@@ -331,10 +358,18 @@ int main() {
             { std::FILE* fp = std::fopen(save::slot_path(dir, 2).string().c_str(), "wb"); std::fputs("junk", fp); std::fclose(fp); }
             bool damaged = false;
             need(!save::read_slot(dir, 2, &damaged) && damaged, "damaged slot reported");
-            save::Options o; o.window_scale = 3; o.fullscreen = true; o.show_help = false; o.language = 1;
+            save::Options o; o.window_scale = 3; o.fullscreen = true; o.show_help = false; o.language = 1; o.volume = 1;
             need(save::write_options(dir, o), "options written");
             const auto ob = save::read_options(dir);
-            need(ob.window_scale == 3 && ob.fullscreen && !ob.show_help && ob.language == 1, "options round trip");
+            need(ob.window_scale == 3 && ob.fullscreen && !ob.show_help && ob.language == 1 && ob.volume == 1, "options round trip");
+            {                                                               // options version 1 (no volume) still loads
+                doja::Bytes v1 = {'F', 'T', 'O', 'P', 'T', '0', '0', '1', 0, 1, 2, 1, 0, 1};
+                const std::uint32_t crc = doja::crc32(v1);
+                for (int k = 3; k >= 0; --k) v1.push_back(std::uint8_t(crc >> (8 * k)));
+                const auto old = save::decode_options(v1);
+                need(old.window_scale == 2 && old.fullscreen && !old.show_help && old.language == 1 && old.volume == 2,
+                     "options version 1 decodes with the jar's default volume");
+            }
             std::filesystem::remove_all(dir);
         }
         std::cout << "mobile field and save contracts passed\n";

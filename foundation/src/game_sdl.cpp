@@ -10,10 +10,14 @@
 #include "trainman/mobile_battle.hpp"
 #include "trainman/mobile_effects.hpp"
 #include "trainman/mobile_field.hpp"
+#include "trainman/mobile_sound.hpp"
+#include "trainman/mobile_synth.hpp"
 #include "trainman/native_scene.hpp"
 #include "trainman/save.hpp"
 #include <algorithm>
+#include <array>
 #include <cstdio>
+#include <cstdlib>
 #include <ctime>
 #include <fstream>
 #include <iostream>
@@ -124,6 +128,12 @@ public:
         saves_ = cfg_.saves.empty() ? base_path() / "saves" : cfg_.saves;
         options_ = save::read_options(saves_);
         names_ = doja::assets::field_names(*chapter_);
+        // class_1.method_27: the chapter's snd.dat (the Mobile game's own MFi banks).
+        if (const doja::Bytes* snd = chapter_->find("snd.dat")) {
+            try { mixer_ = std::make_unique<msynth::Mixer>(msynth::Bank(*snd)); } catch (const std::exception&) { mixer_.reset(); }
+        }
+        sound_.attach(mixer_.get());
+        apply_volume();
         if (!cfg_.jar.empty())
             for (const auto& m : doja::read_zip(doja::read_local_file(cfg_.jar, 8 << 20)))
                 if (m.name == "sysmes.dat" && m.valid) system_ = doja::assets::system_messages(m.data);
@@ -187,7 +197,7 @@ private:
     void refresh_slots();
     std::string slot_label(int slot) const;
 
-    void go_title() { mode_ = Mode::title; after_slots_ = Mode::title; cursor_ = 0; title_menu_ = false; title_ticks_ = 0; battle_.reset(); world_.reset(); SDL_StopTextInput(); }
+    void go_title() { sound_.request_bgm(1); mode_ = Mode::title; after_slots_ = Mode::title; cursor_ = 0; title_menu_ = false; title_ticks_ = 0; battle_.reset(); world_.reset(); SDL_StopTextInput(); }
     void show_notice(const std::string& text) { notice_ = text; mode_ = Mode::notice; }
     std::unique_ptr<mfield::Field> make_world();
     void new_game();
@@ -204,6 +214,15 @@ private:
     void press_battle(Key);
     std::uint32_t held_keys() const;
     void tick();
+    void tick_game();
+    // Sound: the class_1 state, the native player, the SDL queue (rendered in step with the ticks).
+    void pump_sound();
+    void take_sounds(int kind, int id, int frames);
+    void apply_volume() { static const int table[4] = {0, 33, 66, 100}; sound_.option_volume = table[std::clamp(options_.volume, 0, 3)]; sound_.volume_all(sound_.option_volume); }
+    std::unique_ptr<msynth::Mixer> mixer_;
+    msound::Sound sound_;
+    SDL_AudioDeviceID audio_ = 0;
+    std::vector<std::int16_t> pcm_;
     void render();
     void draw_title();
     std::vector<std::string> title_entries() const;
@@ -320,6 +339,7 @@ void App::new_game() {
     // header entry places the player (layer -1).
     try {
         world_ = make_world();
+        sound_.request_bgm(0);                                            // leave the title's music
         world_->request_map(0, -1, 0, 0, 0);
         play_ticks_ = 0;
         mode_ = Mode::play;
@@ -331,6 +351,7 @@ void App::new_game() {
 void App::start_prototype() {
     try {
         world_ = make_world();
+        sound_.request_bgm(0);
         world_->party.slots[std::size_t(world_->party.side)][0] = prototype_member;
         world_->request_map(cfg_.map, -1, 0, 0, 0);
         play_ticks_ = 0;
@@ -348,6 +369,7 @@ void App::load_slot(int slot) {
     }
     try {
         world_ = make_world();
+        sound_.request_bgm(0);
         world_->state = game->events;
         world_->party = game->party;
         world_->dungeon() = game->dungeon;
@@ -398,10 +420,10 @@ void App::press_title(Key key) {
     }
 }
 void App::press_options(Key key) {
-    constexpr int count = 5;
+    constexpr int count = 6;
     if (key == Key::up) cursor_ = (cursor_ + count - 1) % count;
     else if (key == Key::down) cursor_ = (cursor_ + 1) % count;
-    else if (key == Key::back || (key == Key::confirm && cursor_ == 4)) { mode_ = after_slots_ == Mode::pause ? Mode::pause : Mode::title; cursor_ = 0; }
+    else if (key == Key::back || (key == Key::confirm && cursor_ == 5)) { mode_ = after_slots_ == Mode::pause ? Mode::pause : Mode::title; cursor_ = 0; }
     else if (key == Key::left || key == Key::right || key == Key::confirm) {
         const int step = key == Key::left ? -1 : 1;
         switch (cursor_) {
@@ -409,6 +431,7 @@ void App::press_options(Key key) {
         case 1: options_.fullscreen = !options_.fullscreen; break;
         case 2: options_.show_help = !options_.show_help; break;
         case 3: options_.language = options_.language ? 0 : 1; break;
+        case 4: options_.volume = (options_.volume + 4 + step) % 4; apply_volume(); break;   // as soft key 1 in the jar (method_35)
         default: break;
         }
         apply_window();
@@ -492,12 +515,53 @@ std::uint32_t App::held_keys() const {
     if (k[SDL_SCANCODE_X] || k[SDL_SCANCODE_BACKSPACE]) held |= mfield::keys::soft2;
     return held;
 }
+void App::take_sounds(int kind, int id, int frames) {
+    static const bool log = std::getenv("TRAINMAN_SOUND_LOG") != nullptr;   // debug: one line per class_1 request
+    if (log) std::cerr << "sound " << kind << ' ' << id << ' ' << frames << " (tick " << play_ticks_ << ", mode " << int(mode_) << ")\n";
+    switch (kind) {
+    case 0: sound_.request_bgm(id); break;                                // method_39
+    case 1: sound_.request_se(id); break;                                 // method_37
+    case 2: sound_.request_jingle(id); break;                             // method_40
+    case 3: sound_.fade(id, frames); break;                               // method_30
+    case 4: sound_.mute_bgm(); break;                                     // method_34
+    case 5: sound_.fade_cancel(); break;                                  // method_29
+    case 7: sound_.request_se2(id); break;                                // method_38
+    default: break;
+    }
+}
+void App::pump_sound() {
+    if (world_) {
+        for (const auto& r : world_->sound_requests) take_sounds(r.kind, r.id, r.frames);
+        world_->sound_requests.clear();
+    }
+    if (battle_) {
+        for (const auto& r : battle_->sound_requests) take_sounds(r.first, r.second, 0);
+        battle_->sound_requests.clear();
+    }
+    if (mode_ == Mode::play) sound_.fade_step();                          // class_10's field frame: method_31
+    sound_.frame();                                                       // the main loop: method_33
+    if (world_) world_->bgm_playing = sound_.bgm_playing();
+    if (!mixer_) return;
+    constexpr std::size_t frames = msynth::sample_rate / 15;              // one tick
+    pcm_.resize(frames * 2);
+    mixer_->render(pcm_.data(), frames, &sound_);
+    if (audio_) {
+        if (SDL_GetQueuedAudioSize(audio_) > std::uint32_t(msynth::sample_rate / 4 * 4)) SDL_ClearQueuedAudio(audio_);   // > 250 ms behind
+        SDL_QueueAudio(audio_, pcm_.data(), std::uint32_t(pcm_.size() * sizeof(std::int16_t)));
+    }
+}
 void App::tick() {
+    tick_game();
+    pump_sound();
+}
+void App::tick_game() {
     if (toast_ticks_) --toast_ticks_;
     if (mode_ == Mode::title) ++title_ticks_;
     if (mode_ == Mode::battle && battle_) {
         battle_->update(pressed_, cfg_.smoke ? 0u : held_keys());
         pressed_ = 0;
+        for (const auto& r : battle_->sound_requests) take_sounds(r.first, r.second, 0);   // before the battle may end
+        battle_->sound_requests.clear();
         if (!battle_->error().empty()) {
             last_error_ = battle_->error();
             show_notice(std::string(tr("この戦闘はまだ実行できません: ", "This battle cannot run yet: ")) + battle_->error());
@@ -595,11 +659,12 @@ void App::draw_options() {
         std::string(tr("フルスクリーン: ", "Fullscreen: ")) + (options_.fullscreen ? tr("オン", "on") : tr("オフ", "off")),
         std::string(tr("操作ヘルプ: ", "Help panel: ")) + (options_.show_help ? tr("オン", "on") : tr("オフ", "off")),
         std::string("言語 / Language: ") + (options_.language ? "English" : "日本語"),
+        std::string(tr("音量: ", "Volume: ")) + (mixer_ ? std::to_string(std::array<int, 4>{0, 33, 66, 100}[std::size_t(std::clamp(options_.volume, 0, 3))]) : tr("(snd.dat なし)", "(no snd.dat)")),
         tr("もどる", "Back"),
     };
     draw_panel(tr("オプション", "Options"), 24, 0, 12, true);
-    for (int i = 0; i < 5; ++i) draw_panel(std::string(i == cursor_ ? "> " : "  ") + rows[i], 24, 0, 56 + i * 28, i == cursor_);
-    draw_panel(tr("左右 / Enter: 変更   Esc: もどる", "Left/Right/Enter: change   Esc: back"), 24, 0, 208, false);
+    for (int i = 0; i < 6; ++i) draw_panel(std::string(i == cursor_ ? "> " : "  ") + rows[i], 24, 0, 52 + i * 26, i == cursor_);
+    draw_panel(tr("左右 / Enter: 変更   Esc: もどる", "Left/Right/Enter: change   Esc: back"), 24, 0, 216, false);
 }
 void App::draw_slots() {
     draw_panel(mode_ == Mode::load ? tr("ロードゲーム", "Load Game") : tr("セーブ", "Save"), 24, 0, 12, true);
@@ -752,7 +817,7 @@ void App::write_report() const {
     }
     out << "], \"options\": {\"scale\": " << options_.window_scale << ", \"fullscreen\": " << (options_.fullscreen ? "true" : "false")
         << ", \"help\": " << (options_.show_help ? "true" : "false") << ", \"language\": " << options_.language << "}"
-        << ",\n  \"mobile_behavior_verified\": false, \"audio\": false, \"battles\": false\n}\n";
+        << ",\n  \"mobile_behavior_verified\": false, \"audio\": " << (mixer_ ? "true" : "false") << ", \"bgm\": " << sound_.current_bgm_ << ", \"battles\": false\n}\n";
 }
 
 int App::run() {
@@ -760,6 +825,13 @@ int App::run() {
     SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "0");
     checked(SDL_Init(SDL_INIT_VIDEO | SDL_INIT_TIMER));
     struct QuitSDL { ~QuitSDL() { SDL_Quit(); } } quit;
+    if (mixer_ && !cfg_.smoke && SDL_InitSubSystem(SDL_INIT_AUDIO) == 0) {   // no device: the sound state still runs
+        SDL_AudioSpec want{}, have{};
+        want.freq = msynth::sample_rate; want.format = AUDIO_S16SYS; want.channels = 2; want.samples = 1024;
+        audio_ = SDL_OpenAudioDevice(nullptr, 0, &want, &have, 0);
+        if (audio_) SDL_PauseAudioDevice(audio_, 0);
+    }
+    struct CloseAudio { SDL_AudioDeviceID& d; ~CloseAudio() { if (d) SDL_CloseAudioDevice(d); } } close_audio{audio_};
     const int scale = options_.window_scale == 0 ? 2 : options_.window_scale;
     std::unique_ptr<SDL_Window, decltype(&SDL_DestroyWindow)> window(checked(SDL_CreateWindow(
         (std::string("FFTrainman v") + trainman::version).c_str(), SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
@@ -776,6 +848,7 @@ int App::run() {
     show_help_ = options_.show_help;
     if (options_.fullscreen && !cfg_.smoke) apply_window();
     load_title();
+    sound_.request_bgm(1);                                                // j.method_854 case 0: the title music
 
     if (cfg_.smoke) {
         // Replay: U D L R I B press a key (in play, a direction is held for one 7-update step),

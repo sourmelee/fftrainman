@@ -111,6 +111,13 @@ public:
     const Chara& player() const { return charas_[0]; }
     unsigned updates() const { return updates_; }
     const std::map<int, unsigned>& skipped() const { return skipped_; }
+    // class_1 calls from the scripts, drained by the shell's sound state in order: kind 0 BGM
+    // (method_39), 1 sound effect (method_37), 2 jingle (method_40), 3 fade (method_30, id =
+    // direction, frames), 4 mute (method_34), 5 fade cancel (method_29).
+    struct SoundRequest { int kind, id, frames; };
+    std::vector<SoundRequest> sound_requests;
+    // class_1.method_44 as of this frame (the shell sets it); waits 22 / 23 read it.
+    bool bgm_playing = false;
     unsigned executed() const { return executed_; }
     // Trace of executed commands "event:pc:op" (diagnostics; bounded).
     std::vector<std::string> trace;

@@ -36,7 +36,7 @@ if(TRAINMAN_WITH_SDL2)
       ${CMAKE_CURRENT_SOURCE_DIR}/../third_party/pixelmplus/LICENSE_E
       $<TARGET_FILE_DIR:fftrainman_field>)
   add_executable(fftrainman_game src/game_sdl.cpp)
-  target_link_libraries(fftrainman_game PRIVATE trainman_mobile_field trainman_mobile_battle_runtime trainman_save SDL2::SDL2)
+  target_link_libraries(fftrainman_game PRIVATE trainman_mobile_field trainman_mobile_battle_runtime trainman_save trainman_mobile_audio SDL2::SDL2)
   target_compile_definitions(fftrainman_game PRIVATE
     "TRAINMAN_SOURCE_FONT=\"${CMAKE_CURRENT_SOURCE_DIR}/../third_party/pixelmplus/PixelMplus12-Regular.ttf\"")
   add_custom_command(TARGET fftrainman_game POST_BUILD
@@ -119,7 +119,7 @@ target_compile_definitions(trainman_mobile_battle_tests PRIVATE
   "TRAINMAN_SOURCE_FONT=\"${CMAKE_CURRENT_SOURCE_DIR}/../third_party/pixelmplus/PixelMplus12-Regular.ttf\"")
 add_test(NAME trainman_mobile_battle_contracts COMMAND trainman_mobile_battle_tests)
 add_executable(trainman_battle_probe src/battle_probe.cpp)
-target_link_libraries(trainman_battle_probe PRIVATE trainman_mobile_battle_runtime)
+target_link_libraries(trainman_battle_probe PRIVATE trainman_mobile_battle_runtime trainman_mobile_audio)
 target_compile_definitions(trainman_battle_probe PRIVATE
   "TRAINMAN_SOURCE_FONT=\"${CMAKE_CURRENT_SOURCE_DIR}/../third_party/pixelmplus/PixelMplus12-Regular.ttf\"")
 add_library(trainman_mobile_field src/mobile_field.cpp src/mobile_field_draw.cpp)
@@ -147,7 +147,8 @@ target_link_libraries(fftrainman PRIVATE trainman_survey)
 add_executable(trainman_survey_tests tests/survey_tests.cpp)
 target_link_libraries(trainman_survey_tests PRIVATE trainman_survey)
 add_test(NAME trainman_survey_contracts COMMAND trainman_survey_tests)
-add_library(trainman_mobile_audio src/mobile_audio.cpp src/mfi_events.cpp src/mfi_dispatch.cpp src/mfi_preview.cpp)
+add_library(trainman_mobile_audio src/mobile_audio.cpp src/mfi_events.cpp src/mfi_dispatch.cpp src/mfi_preview.cpp
+    src/mobile_sound.cpp src/mobile_synth.cpp)
 target_link_libraries(trainman_mobile_audio PUBLIC trainman_mobile_import)
 target_link_libraries(fftrainman PRIVATE trainman_mobile_audio)
 add_executable(trainman_audio_probe src/audio_probe.cpp)
@@ -159,6 +160,9 @@ target_link_libraries(trainman_mfi_dispatch_probe PRIVATE trainman_mobile_audio)
 add_executable(trainman_note_gate_tests tests/note_gate_tests.cpp)
 target_link_libraries(trainman_note_gate_tests PRIVATE trainman_mobile_audio)
 add_test(NAME trainman_note_gate_contracts COMMAND trainman_note_gate_tests)
+add_executable(trainman_mobile_sound_tests tests/mobile_sound_tests.cpp)
+target_link_libraries(trainman_mobile_sound_tests PRIVATE trainman_mobile_audio)
+add_test(NAME trainman_mobile_sound_contracts COMMAND trainman_mobile_sound_tests)
 find_package(Python3 3.8 COMPONENTS Interpreter QUIET)
 if(Python3_Interpreter_FOUND)
   add_test(NAME trainman_mfi_preview_contracts COMMAND ${CMAKE_COMMAND} -E env

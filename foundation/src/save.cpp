@@ -7,7 +7,7 @@ namespace trainman::save {
 namespace {
 constexpr char game_magic[8] = {'F', 'T', 'S', 'A', 'V', 'E', '0', '1'};
 constexpr char options_magic[8] = {'F', 'T', 'O', 'P', 'T', '0', '0', '1'};
-constexpr std::uint16_t game_version = 3, options_version = 1;
+constexpr std::uint16_t game_version = 3, options_version = 2;   // options 1: no volume
 constexpr std::size_t max_file = 256 * 1024;
 
 struct Writer {
@@ -24,14 +24,17 @@ struct Writer {
 struct Reader {
     const Bytes& b;
     std::size_t p = 0;
-    explicit Reader(const Bytes& data, const char (&m)[8], std::uint16_t version) : b(data) {
+    std::uint16_t version_read = 0;
+    explicit Reader(const Bytes& data, const char (&m)[8], std::uint16_t version, std::uint16_t oldest = 0) : b(data) {
         if (b.size() < 8 + 2 + 4) throw std::runtime_error("save_truncated");
         for (unsigned i = 0; i < 8; ++i) if (b[i] != std::uint8_t(m[i])) throw std::runtime_error("save_bad_magic");
         const std::uint32_t stored = std::uint32_t(b[b.size() - 4]) << 24 | std::uint32_t(b[b.size() - 3]) << 16 |
                                      std::uint32_t(b[b.size() - 2]) << 8 | b[b.size() - 1];
         if (doja::crc32(Bytes(b.begin(), b.end() - 4)) != stored) throw std::runtime_error("save_bad_checksum");
         p = 8;
-        if (u16() != version) throw std::runtime_error("save_unsupported_version");
+        version_read = std::uint16_t(u16());
+        if (version_read != version && !(oldest && version_read >= oldest && version_read < version))
+            throw std::runtime_error("save_unsupported_version");
     }
     unsigned u8() { if (p + 1 > b.size() - 4) throw std::runtime_error("save_truncated"); return b[p++]; }
     unsigned u16() { const unsigned h = u8(); return h << 8 | u8(); }
@@ -170,15 +173,18 @@ Bytes encode(const Options& o) {
     Writer w;
     w.magic(options_magic, options_version);
     w.u8(unsigned(o.window_scale)); w.u8(o.fullscreen ? 1 : 0); w.u8(o.show_help ? 1 : 0); w.u8(unsigned(o.language));
+    w.u8(unsigned(o.volume));
     return w.finish();
 }
 Options decode_options(const Bytes& data) {
-    Reader r(data, options_magic, options_version);
+    Reader r(data, options_magic, options_version, 1);
     Options o;
     const unsigned scale = r.u8(), full = r.u8(), help = r.u8(), language = r.u8();
-    if (scale > 8 || full > 1 || help > 1 || language > 1) throw std::runtime_error("options_out_of_range");
+    const unsigned volume = r.version_read >= 2 ? r.u8() : 2;
+    if (scale > 8 || full > 1 || help > 1 || language > 1 || volume > 3) throw std::runtime_error("options_out_of_range");
     r.end();
     o.window_scale = int(scale); o.fullscreen = full != 0; o.show_help = help != 0; o.language = int(language);
+    o.volume = int(volume);
     return o;
 }
 

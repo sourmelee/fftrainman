@@ -1,0 +1,91 @@
+{
+  "contract": "trainman/mobile-sound-v1",
+  "edition": "Mobile (DoJa) Final_Fantasy_Legends.jar + Chapter1.sp",
+  "oracle_revision": "ead8b2c51698c78e43f06dcc869d0515239a8cd4",
+  "inputs": {
+    "Final_Fantasy_Legends.jar": "83bca60ee71ab558e5b700f1abf6971b2e2bd87675ac911bf31e40410a811eb7",
+    "Scratchpads/Chapter1.sp": "147e1b14ec10355b8162ead14d78e732742ec841fe58077503236a38afbf73e0"
+  },
+  "scope": "class_1 (jar class s) ported as msound::Sound: the latched requests (method_37 / 38 / 39 / 40), method_33's per-frame start, the same-effect-within-two-frames drop, method_41 / 42 / 43 (presenter 0 is muted to volume 1, not stopped, by method_42), volumes 1..100 (method_35 / 36), fades (method_30 / 31; the bytecode steps the counter on both branches), method_44. The battle's calls (class_16, and class_12's effect sound events → method_38) feed it.",
+  "verification": "verify_battle.py starts the native class_1 from the jar's class_1 fields and presenter resources at the battle frame, delivers completions with the oracle's policy (Host.completeAfter: BGM never, jingles 45 frames, sound effects 1 frame, at the frame boundary) and compares every AudioPresenter play / stop (port, bank, slot) per frame with the oracle's trace.",
+  "runs": {
+    "vwin": {
+      "battle": "world-map battle (formation 6), Fight, victory",
+      "frames": 132,
+      "jar_events": 21,
+      "frames_differing": 0,
+      "state_frames_differing": 0,
+      "battle_area_pixels_differing": 0
+    },
+    "v186": {
+      "battle": "formation 186, defeat",
+      "frames": 133,
+      "jar_events": 6,
+      "frames_differing": 0,
+      "state_frames_differing": 0,
+      "battle_area_pixels_differing": 0
+    },
+    "v85": {
+      "battle": "formation 85, treasure",
+      "frames": 593,
+      "jar_events": 95,
+      "frames_differing": 0,
+      "state_frames_differing": 0,
+      "battle_area_pixels_differing": 0
+    },
+    "v218": {
+      "battle": "formation 218, level-up",
+      "frames": 796,
+      "jar_events": 114,
+      "frames_differing": 0,
+      "state_frames_differing": 0,
+      "battle_area_pixels_differing": 0
+    },
+    "v155": {
+      "battle": "formation 155, monster magic",
+      "frames": 160,
+      "jar_events": 16,
+      "frames_differing": 0,
+      "state_frames_differing": 0,
+      "battle_area_pixels_differing": 0
+    },
+    "v191": {
+      "battle": "formation 191, monster magic to a wipe",
+      "frames": 181,
+      "jar_events": 9,
+      "frames_differing": 0,
+      "state_frames_differing": 0,
+      "battle_area_pixels_differing": 0
+    },
+    "vnav": {
+      "battle": "command-window navigation",
+      "frames": 140,
+      "jar_events": 39,
+      "frames_differing": 0,
+      "state_frames_differing": 0,
+      "battle_area_pixels_differing": 0
+    },
+    "vs18": {
+      "battle": "seed 18, Fight",
+      "frames": 180,
+      "jar_events": 19,
+      "frames_differing": 0,
+      "state_frames_differing": 0,
+      "battle_area_pixels_differing": 0
+    }
+  },
+  "seed": 20261221,
+  "totals": {
+    "frames": 2315,
+    "jar_events": 319,
+    "frames_differing": 0
+  },
+  "not_verified": [
+    "The field's sound opcodes (0x34..0x38, 0x75, 0x77) and the title's BGM: ported from the jar, synthetic contract only (no frame-aligned field run against the jar exists yet)",
+    "What the sound is: the synthesizer's timbre, volume curve and output are an A-FALLBACK approximation (two-operator FM per General MIDI family); the oracle's presenters make no sound",
+    "Completion timing: the oracle completes sounds by a fixed policy, not by the melody's length; the native player completes when the melody has played out"
+  ],
+  "limitations": [
+    "FFOracle JVM oracle: stub DoJa AudioPresenter (records play / stop, no audio), virtual clock"
+  ]
+}

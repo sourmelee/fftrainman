@@ -13,6 +13,11 @@ struct MfiDispatch {
     std::string stop_reason = "complete";
     std::size_t finite_rewinds = 0, infinite_rewinds = 0;
     std::uint64_t end_tick = 0;
+    // The first infinite rewind: its tick and the index of the first event dispatched after it.
+    // Past it the dispatcher's state repeats, so a player may jump from the preview's end (the
+    // next infinite rewind) back to this point.
+    std::size_t loop_event = static_cast<std::size_t>(-1);
+    std::uint64_t loop_tick = 0;
 };
 MfiDispatch dispatch_mfi(const Bytes&, const DispatchLimits& = {});
 
@@ -109,6 +114,12 @@ struct MfiNotePlan {
     std::vector<MfiLevelChange> level_changes;
     std::vector<MfiPitchChange> pitch_changes;
     std::vector<MfiPanChange> pan_changes;
+    // Set when the stream loops forever (stop reason infinite_preview_limit): playing past
+    // end_microseconds continues at loop_microseconds with the actions, level, pitch and pan
+    // changes from these indices (the state at both points is the same).
+    bool loops = false;
+    std::uint64_t loop_microseconds = 0;
+    std::size_t loop_action = 0, loop_level = 0, loop_pitch = 0, loop_pan = 0;
 };
 
 // Ordinary modes 0 and 1 only. A complete stream can drain ending gates at

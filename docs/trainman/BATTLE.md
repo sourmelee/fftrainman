@@ -1,6 +1,6 @@
 # Battle port (class_16)
 
-Audit snapshot: 2026-12-22, FFTrainman 0.0.20. Status: **in progress** (full port chosen).
+Audit snapshot: 2026-12-22, FFTrainman 0.0.21. Status: **in progress** (full port chosen).
 Battles in the game play to their end with Fight: victory (gil, EXP, level-ups, treasure) returns to the field, a defeat shows a labelled game-over notice (main-loop mode 1 is not ported). The party's magic and items stop with the labelled debug continue.
 
 Authority: the original jar. The research decompile (`class_16`, 14,335 lines; `class_17` actors)
@@ -150,6 +150,16 @@ kill (seed 20261221: 98 frames), a monster's attack then Fight and a kill (seed 
 and the screen outside text equal the jar up to the victory. Found on the way: the jar's
 `method_551` clears a formation script whose hook 4 is missing, keeps `field_559` across battles,
 and starts with `field_553` / `563` / `564` / `581` set.
+
+## Sound (0.0.21)
+
+The battle's class_1 calls (`method_37` / `38` / `39`) and the effect engine's sound events
+(class_12 event flag 1 → `method_38`) go to `Battle::sound_requests` in order; the shell feeds
+them to the class_1 port ([AUDIO.md](AUDIO.md)). The calls layers 1..3c had left as comments are
+in: the victory fanfare (37), the escape sound (11), method_570's 43 / 0, the end's
+`method_39(0)`, the key wait's and the top message's sound 1 (`method_594` closing on a key now
+ported), the pause sound (10). `verify_battle.py` compares every presenter play / stop with the
+jar's per frame: all eight records exact.
 
 ## Layer 3c (0.0.20) — `mobile_battle_end.cpp`
 

@@ -339,7 +339,7 @@ void Battle::revive(Actor& a) {                                           // met
 }
 void Battle::after_ko(Actor& a) {                                         // method_657
     if (!a.f683 || a.f687 != 0 || (a.f723 & 16384) == 0) return;
-    se_requests.push_back(17);                                            // class_1.method_38(17)
+    sound_requests.push_back({7, 17});                                            // class_1.method_38(17)
     party_sprite(a);
     a.f723 &= -16385;
 }
@@ -652,7 +652,7 @@ void Battle::act(Actor& a) {
             if (a.f800) { r[2] = 100; break; }
             for (int slot : pic.slots) if (slot >= 0) mpal::fx_set(palettes, slot, 2, -65536, 192, 0, -1, 8, false, 0);
             f611 = 3; f610 |= 2;                                          // method_644(3)
-            if (a.f723 & 262144) { se_requests.push_back(11); a.f723 &= -262145; } else se_requests.push_back(14);
+            if (a.f723 & 262144) { sound_requests.push_back({7, 11}); a.f723 &= -262145; } else sound_requests.push_back({7, 14});
             ++r[2];
             break;
         case 1: pic.tween_alpha(255, 0, 8); r[2] = 100; break;
@@ -670,10 +670,10 @@ void Battle::act(Actor& a) {
             for (int slot : pic.slots) if (slot >= 0) mpal::fx_set(palettes, slot, 2, -65536, 192, 0, -1, r[3], false, 0);
             pic.tween_alpha(255, 0, r[3]);
             pic.special = 4; pic.special_t = 0;                           // method_838(4)
-            se_requests.push_back(15);
+            sound_requests.push_back({7, 15});
             ++r[2];
         } else if (r[2] == 1) {
-            if (--r[3] <= 0) { se_requests.push_back(0); end_action(a); vanish(a); }
+            if (--r[3] <= 0) { sound_requests.push_back({7, 0}); end_action(a); vanish(a); }
         }
         break;
     }
@@ -684,7 +684,7 @@ void Battle::act(Actor& a) {
             for (int slot : pic.slots) if (slot >= 0) mpal::fx_set(palettes, slot, 1, -16777216, 160, 0, -1, 20, false, 0);
             pic.special = 1; pic.special_t = 0;
             pic.tween_alpha(255, 0, 20);
-            se_requests.push_back(45);
+            sound_requests.push_back({7, 45});
             ++r[2];
         } else if (r[2] == 1) {
             if (pic.special_t >= 20) { end_action(a); vanish(a); }
