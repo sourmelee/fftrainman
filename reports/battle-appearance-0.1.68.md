@@ -121,9 +121,9 @@ the overlapping cell clear. Reading it after clearing, as original source
 requires, fixed the native test expectation. No FFOracle fixture changed; the
 final focused/full runs use that correct alias behavior.
 
-![Original placement and ambush pose](battle-appearance-preview.png)
+*Original placement and ambush pose (capture kept locally, not in Git).*
 
-![Retained actual Map300 stage](battle-appearance-field-preview.png)
+*Retained actual Map300 stage (capture kept locally, not in Git).*
 
 Evidence: [Release/CTest/retail](battle-appearance-build.log),
 [focused contracts](battle-appearance-contract-tests.log),

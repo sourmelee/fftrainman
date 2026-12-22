@@ -1,7 +1,7 @@
 # Original JVM oracle differential design
 
 Read-only research source:
-https://github.com/sourmelee/ffl-ffd-analysis/blob/b913dbefd22cb44987d5195b772adb431a9007ab/docs/development/jvm_oracle.md
+https://github.com/sourmelee/FFOracle/blob/b913dbefd22cb44987d5195b772adb431a9007ab/docs/development/jvm_oracle.md
 
 The pinned documentation describes `ffd/mobile/jvm.py` and Java stubs under
 `tools/jvm_oracle/src/`, JDK 11+, and JSON-lines stdin/stdout operations including

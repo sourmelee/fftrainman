@@ -134,11 +134,11 @@ Evidence: [build/retail](battle-fade-build.log), [focused contracts](battle-fade
 The render corridor records4287 read-only calls; captions retain755 slot draws/
 193 mode0 and1122 opaque knight-pixel comparisons, separate observations.
 
-![Mid-fade at4278](battle-fade-mid-preview.png)
+*Mid-fade at4278 (capture kept locally, not in Git).*
 
-![Final battle art at4285](battle-fade-preview.png)
+*Final battle art at4285 (capture kept locally, not in Git).*
 
-![Original retained Map300 at4285](battle-fade-field-preview.png)
+*Original retained Map300 at4285 (capture kept locally, not in Git).*
 
 ## Reproduction and next task
 

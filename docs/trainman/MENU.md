@@ -44,8 +44,8 @@ Use the clean FFOracle checkout at the agreed pin, with Python/Pillow and a JDK
 available. From the FFTrainman root:
 
 ```powershell
-python -B tools/trainman/prepare_menu.py --oracle ../Python --mobile ../Mobile --slot 0 --map 102
-python -B tools/trainman/prepare_field.py --oracle ../Python --scratchpad ../Mobile/Scratchpads/Chapter3.sp --map 102
+python -B tools/trainman/prepare_menu.py --oracle ../FFOracle --mobile ../Mobile --slot 0 --map 102
+python -B tools/trainman/prepare_field.py --oracle ../FFOracle --scratchpad ../Mobile/Scratchpads/Chapter3.sp --map 102
 cmake --build build-field --config Release
 ctest --test-dir build-field -C Release --output-on-failure
 & '.\Run FFTrainman Field.cmd'
@@ -58,7 +58,7 @@ whose Mobile models differ only in documentation). A separate pinned local check
 when the active research checkout has edits. This build used an ignored local copy
 at `local/oracle-b913dbefd22c` for the final menu preparation, preserving concurrent
 changes in the active FFOracle and FFSeraph checkouts. Substitute that path for
-`../Python` in the preparation commands when appropriate.
+`../FFOracle` in the preparation commands when appropriate.
 
 The menu helper boots the original Mobile JAR for 40 virtual frames in the pinned
 DoJa stub harness, then loads the requested save slot into memory. It reads the

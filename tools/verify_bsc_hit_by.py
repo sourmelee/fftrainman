@@ -5,6 +5,7 @@ import hashlib
 import struct
 import sys
 from pathlib import Path
+from oracle_checkout import oracle_root
 
 ARM_SHA256 = "4c6dec4cec9cb58dddcb85a7dd70e289356d55564902949da2a21844b38ef93e"
 
@@ -78,7 +79,7 @@ def verify_actor_ids(oracle, start):
 
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
-    cli.add_argument("--oracle", type=Path, default=Path("../Python"))
+    cli.add_argument("--oracle", type=Path, default=oracle_root())
     cli.add_argument("--so", type=Path)
     cli.add_argument("--out", type=Path, required=True)
     args = cli.parse_args()

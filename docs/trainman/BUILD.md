@@ -97,6 +97,6 @@ licence beside the executable. stb_truetype is vendored and pinned in
 Optional local differentials, with a clean FFOracle checkout at the pin:
 
 ```powershell
-python -B tools/trainman/verify_native_assets.py --oracle ../Python --mobile ../Mobile --probe build-field/foundation/Release/trainman_asset_probe.exe --output local/native-assets
-python -B tools/trainman/verify_native_scene.py --oracle ../Python --mobile ../Mobile --field-app build-field/foundation/Release/fftrainman_field.exe --output local/native-scene
+python -B tools/trainman/verify_native_assets.py --oracle ../FFOracle --mobile ../Mobile --probe build-field/foundation/Release/trainman_asset_probe.exe --output local/native-assets
+python -B tools/trainman/verify_native_scene.py --oracle ../FFOracle --mobile ../Mobile --field-app build-field/foundation/Release/fftrainman_field.exe --output local/native-scene
 ```

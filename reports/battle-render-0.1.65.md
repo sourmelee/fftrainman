@@ -27,9 +27,9 @@ background and loaded Sol/enemy48 sprites. **B** switches to the captured real
 field scene. R restarts; Esc closes. The footer explains that appearance and
 combat remain pending. No live battle command menu or fake combat bars are added.
 
-![Native battle art view](battle-render-preview.png)
+*Native battle art view (capture kept locally, not in Git).*
 
-![Same retained field view](battle-render-field-preview.png)
+*Same retained field view (capture kept locally, not in Git).*
 
 UI-owned preparation decodes exact **btlbg0_0.png**,650x398, once. It does not
 install shared texture12, mutate BattleClass or call InitBtl's background load

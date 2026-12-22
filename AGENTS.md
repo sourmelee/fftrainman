@@ -6,6 +6,7 @@ Work only in FFTrainman. FFSeraph and FFOracle are read-only sources unless the 
 Preserve the agreed pinned ancestry; never mirror-push, force-push, import tags, or add source branches.
 Never commit game JAR/JAM/SP files, decompiled game source, extracted assets, saves, or retail trace dumps.
 Inherited source behavior is provisional A-FALLBACK; Android tests cannot establish Mobile verification.
+Images in Git show only FFTrainman's own interface; captures with game graphics or logos stay local (owner rule, all repositories, 2026-12-22).
 Record edition, source revision, contract, inputs, outputs, RNG consumption, timing and limitations for evidence.
 Do not mark M-VERIFIED without actual original Mobile execution and recorded harness limitations.
 Use portable C++17 and a hardware-independent renderer, SDL2 on Windows first.

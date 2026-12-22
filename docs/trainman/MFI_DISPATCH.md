@@ -203,7 +203,7 @@ After a Release build, from FFTrainman:
 
 ```powershell
 python -B tools/trainman/prepare_mfi_reference.py --scheduler
-python -B tools/trainman/verify_mfi_dispatch.py --oracle ../Python --mobile ../Mobile --probe build/foundation/Release/trainman_mfi_dispatch_probe.exe --output local/mfi-dispatch
+python -B tools/trainman/verify_mfi_dispatch.py --oracle ../FFOracle --mobile ../Mobile --probe build/foundation/Release/trainman_mfi_dispatch_probe.exe --output local/mfi-dispatch
 ```
 
 The comparison requires JDK tools and a clean pinned FFOracle checkout for asset

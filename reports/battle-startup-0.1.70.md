@@ -140,9 +140,9 @@ logs/stop reports/images and this report. Current HANDOFF/README/PROGRESS/
 CHANGELOG, conformance/reconciliation, narration and relevant battle ownership
 docs are reconciled; historical checkpoint sections remain historical.
 
-![Stationary actual battle assets](battle-startup-preview.png)
+*Stationary actual battle assets (capture kept locally, not in Git).*
 
-![Retained actual Map300 stage](battle-startup-field-preview.png)
+*Retained actual Map300 stage (capture kept locally, not in Git).*
 
 Evidence: [Release/CTest/retail](battle-startup-build.log),
 [focused contracts](battle-startup-contract-tests.log),

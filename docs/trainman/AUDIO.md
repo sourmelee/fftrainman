@@ -123,7 +123,7 @@ After building the foundation, inspect a local extracted bank without playing it
 
 ```powershell
 .\build\foundation\Release\trainman_audio_probe.exe --sound ..\Android\proper_obb\snd.dat
-python -B tools/trainman/audit_mobile_audio.py --oracle ../Python --mobile ../Mobile --obb ../Android/main.obb --probe build/foundation/Release/trainman_audio_probe.exe --output local/audio-audit
+python -B tools/trainman/audit_mobile_audio.py --oracle ../FFOracle --mobile ../Mobile --obb ../Android/main.obb --probe build/foundation/Release/trainman_audio_probe.exe --output local/audio-audit
 ```
 
 Supply additional archive paths after `--obb` to reproduce the four-archive audit.

@@ -73,7 +73,9 @@ def check_data(oracle, root, save):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     internal = Path(sys._MEIPASS) if getattr(sys, "frozen", False) else (
-        Path(os.environ.get("FFSERAPH_ORACLE_DIR", REPO.parent / "Python")))
+        Path(os.environ["FFSERAPH_ORACLE_DIR"]) if os.environ.get("FFSERAPH_ORACLE_DIR") else
+        next((REPO.parent / name for name in ("FFOracle", "Python")
+              if (REPO.parent / name / "ffd").is_dir()), REPO.parent / "FFOracle"))
     parser.add_argument("--oracle", type=Path, default=internal)
     parser.add_argument("--install", type=Path, default=installation())
     parser.add_argument("--workspace", type=Path)

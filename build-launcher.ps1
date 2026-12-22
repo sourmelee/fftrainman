@@ -9,7 +9,11 @@ Build the Windows game and package its standalone launcher.
 [CmdletBinding()]
 param(
     [string]$Python = 'python',
-    [string]$OracleRoot = (Join-Path $PSScriptRoot '../Python'),
+    # FFOracle checkout; default ../FFOracle, or ../Python (its name before 2026-12-22).
+    [string]$OracleRoot = $(if ($env:FFORACLE_ROOT) { $env:FFORACLE_ROOT }
+        elseif (Test-Path (Join-Path $PSScriptRoot '../FFOracle/ffd')) { Join-Path $PSScriptRoot '../FFOracle' }
+        elseif (Test-Path (Join-Path $PSScriptRoot '../Python/ffd')) { Join-Path $PSScriptRoot '../Python' }
+        else { Join-Path $PSScriptRoot '../FFOracle' }),
     [string]$Output = (Join-Path $PSScriptRoot 'build/portable-launcher'),
     [switch]$GameOnly
 )

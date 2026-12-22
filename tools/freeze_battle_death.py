@@ -1,5 +1,6 @@
 from pathlib import Path
 import subprocess,json,hashlib
+from oracle_checkout import oracle_root
 from import_oracle_vectors import encode,unique_object
 ROOT=Path(__file__).resolve().parents[1]
 COMMIT="35d1207868f7ef3b072d0d529b5b08a56b4bdb96"
@@ -7,7 +8,7 @@ files=["ffd/battle/death.py","ffd/battle/status.py","docs/formats/battle_resolut
 out=ROOT/"build/battle-death-0.13.0"
 rows=[]
 for name in files:
- data=subprocess.check_output(["git","-C",str(ROOT.parent/"Python"),"show",COMMIT+":"+name])
+ data=subprocess.check_output(["git","-C",str(oracle_root()),"show",COMMIT+":"+name])
  p=out/name
  if p.exists() and p.read_bytes()!=data:raise ValueError("Frozen input changed: "+name)
  p.parent.mkdir(parents=True,exist_ok=True);p.write_bytes(data)

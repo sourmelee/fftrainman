@@ -4,6 +4,7 @@ import collections
 import hashlib
 import json
 import subprocess
+from oracle_checkout import oracle_root
 from import_oracle_vectors import encode, unique_object
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -20,7 +21,7 @@ def sha(raw):
 
 
 def blob(pin, name):
-    return subprocess.check_output(['git', '-C', str(ROOT.parent / 'Python'), 'show', pin + ':' + name])
+    return subprocess.check_output(['git', '-C', str(oracle_root()), 'show', pin + ':' + name])
 
 
 def main():

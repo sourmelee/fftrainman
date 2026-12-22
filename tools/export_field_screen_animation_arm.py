@@ -5,6 +5,7 @@ import hashlib
 import struct
 import sys
 from pathlib import Path
+from oracle_checkout import oracle_root
 
 
 SOURCE_HASHES = (
@@ -36,7 +37,7 @@ def map_effect(assets, parse_index, parse_events):
 
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
-    cli.add_argument("--oracle", type=Path, default=Path("../Python"))
+    cli.add_argument("--oracle", type=Path, default=oracle_root())
     cli.add_argument("--assets", type=Path, default=Path("../Android/proper_obb"))
     cli.add_argument("--so", type=Path)
     cli.add_argument("--out", type=Path, required=True)

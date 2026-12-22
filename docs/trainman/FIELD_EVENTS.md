@@ -61,7 +61,7 @@ Reproduce from the FFTrainman root, with the supplied local JAR/scratchpad and
 decompile directory present:
 
 ```powershell
-python -B tools/trainman/verify_field_events.py --oracle ../Python --mobile ../Mobile --probe build-field/foundation/Release/trainman_field_event_probe.exe --output local/field-events
+python -B tools/trainman/verify_field_events.py --oracle ../FFOracle --mobile ../Mobile --probe build-field/foundation/Release/trainman_field_event_probe.exe --output local/field-events
 ```
 
 The runner reads the clean pinned FFOracle checkout, writes Python/JVM outputs only

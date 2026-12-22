@@ -119,9 +119,9 @@ allthree transport manifests unchanged. Both960x736 opening views inspected.
 Working/staged diff checks pass. The stop-report UI was rebuilt separately
 after adding its timing diagnostic; screenshots validate that final executable.
 
-![Stationary actual battle assets](battle-timing-preview.png)
+*Stationary actual battle assets (capture kept locally, not in Git).*
 
-![Retained real Map300 stage](battle-timing-field-preview.png)
+*Retained real Map300 stage (capture kept locally, not in Git).*
 
 Evidence: [Release/CTest/retail](battle-timing-build.log),
 [final UI build](battle-timing-preview-build.log),

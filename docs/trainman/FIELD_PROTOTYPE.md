@@ -90,7 +90,7 @@ FFTrainman root (substitute the installed Python interpreter if `python` is an a
 
 ```powershell
 python -B tools/trainman/prepare_sdl2.py
-python -B tools/trainman/prepare_field.py --oracle ../Python --scratchpad ../Mobile/Scratchpads/Chapter3.sp --map 102
+python -B tools/trainman/prepare_field.py --oracle ../FFOracle --scratchpad ../Mobile/Scratchpads/Chapter3.sp --map 102
 cmake -S . -B build-field -DTRAINMAN_WITH_SDL2=ON "-DSDL2_DIR=$((Get-Location).Path)/local/deps/SDL2-2.32.10/cmake"
 cmake --build build-field --config Release
 ctest --test-dir build-field -C Release --output-on-failure

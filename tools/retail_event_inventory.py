@@ -9,6 +9,7 @@ from collections import Counter, defaultdict
 import hashlib
 import json
 from pathlib import Path
+from oracle_checkout import oracle_root
 import re
 import subprocess
 import sys
@@ -243,7 +244,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("workspace", type=Path, help="portable launcher-data folder")
     parser.add_argument("output", type=Path, help="new local JSON output file")
-    parser.add_argument("--oracle", type=Path, default=ROOT.parent / "Python")
+    parser.add_argument("--oracle", type=Path, default=oracle_root())
     parser.add_argument("--field-trace", action="append", type=Path, default=[],
                         help="optional headless FIELD BLOCK logs for this exact asset layout")
     args = parser.parse_args()

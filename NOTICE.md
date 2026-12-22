@@ -10,7 +10,7 @@ This software is distributed in the hope that it will be useful, but WITHOUT ANY
 
 ## Credits
 
-The anonymous maintainer and contributors developed the Mobile preservation prototype. It builds on FFSeraph code and [FFOracle research](https://github.com/sourmelee/ffl-ffd-analysis/blob/main/docs/reference/credits.md), including GuyPerfect’s Mobile format research and PowerPanda’s sprite analysis. SDL, itouhiro’s PixelMplus and the stb contributors supply platform, font and decoding components. See [third-party files](third_party/).
+The anonymous maintainer and contributors developed the Mobile preservation prototype. It builds on FFSeraph code and [FFOracle research](https://github.com/sourmelee/FFOracle/blob/main/docs/reference/credits.md), including GuyPerfect’s Mobile format research and PowerPanda’s sprite analysis. SDL, itouhiro’s PixelMplus and the stb contributors supply platform, font and decoding components. See [third-party files](third_party/).
 
 [Square Enix, Matrix Software and the original development team](https://www.matrixsoft.co.jp/products/979/) created the original game. All game names, trademarks, artwork, music, scripts, binaries and other original game material belong to their respective owners.
 
@@ -19,3 +19,8 @@ The anonymous maintainer and contributors developed the Mobile preservation prot
 This is an independent fan preservation project, unaffiliated with and unendorsed by Square Enix or Matrix Software. The software license grants no rights to the original game or to third-party material. Dependencies, bundled libraries, fonts, tools and externally sourced material retain their own licenses and notices.
 
 Use your own recovered Mobile files. Prototype behavior is experimental. Inherited Android behavior is not evidence of Mobile accuracy.
+
+## Images
+
+Images in this repository show only this project's own interface. Captures with
+graphics, logos or other content of the original games stay in ignored local folders.

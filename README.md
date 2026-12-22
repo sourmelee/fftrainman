@@ -1,4 +1,4 @@
-# FFTrainman v0.0.27
+# FFTrainman v0.0.28
 
 Independent preservation engine for Final Fantasy Legends Mobile (DoJa).
 It reads your own recovered JAR and scratchpads natively and offers a walkable field
@@ -70,7 +70,7 @@ bundles and captured screens stay local and must never be committed.
 
 FFSeraph ancestry is pinned to `1bd8a167f6db156dbc6bfe638437e4542802e084`.
 FFOracle research is pinned to `ead8b2c51698c78e43f06dcc869d0515239a8cd4` in
-`sourmelee/ffl-ffd-analysis` (moved from `b913dbef` in 0.0.2; the Mobile models
+`sourmelee/FFOracle` (moved from `b913dbef` in 0.0.2; the Mobile models
 differ only in documentation). Evidence records keep the revision they ran against.
 Neither upstream repository is modified.
 

@@ -7,6 +7,17 @@ canonical version is `VERSION` (mirrored in `CMakeLists.txt` and
 
 ## [Unreleased]
 
+## [0.0.28] - 2026-12-22
+
+### Changed
+- FFOracle is read from its new repository `sourmelee/FFOracle`, in a sibling `FFOracle` folder. A
+  sibling `Python` folder still works, and `FFORACLE_ROOT` overrides both for CMake and
+  `tools/oracle_checkout.py`. The pinned revision and its commit id are unchanged.
+
+### Removed
+- 248 inherited FFSeraph captures under `reports/` that showed game graphics. The text reports, logs and
+  test inputs stay. Repository images show only FFTrainman's own interface ([NOTICE.md](NOTICE.md)).
+
 ## [0.0.27] - 2026-12-22
 
 ### Added

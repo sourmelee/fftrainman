@@ -23,7 +23,8 @@ def main():
         local=args.source/name
         if not local.exists():
             # Reconstruct a missing ignored snapshot only from the recorded commit.
-            upstream=Path(__file__).resolve().parents[2]/'Python'
+            from oracle_checkout import oracle_root
+            upstream=oracle_root()
             data=subprocess.check_output(['git','show',pin['commit']+':'+source],cwd=upstream)
         else: data=local.read_bytes()
         digest=hashlib.sha256(data).hexdigest()

@@ -51,7 +51,7 @@ the inherited Android engine.
 Build the foundation, then from the FFTrainman repository:
 
 ```powershell
-python -B tools/trainman/verify_mobile_rng.py --oracle ../Python --mobile ../Mobile --probe build/foundation/Release/trainman_rng_probe.exe --output local/rng-differential
+python -B tools/trainman/verify_mobile_rng.py --oracle ../FFOracle --mobile ../Mobile --probe build/foundation/Release/trainman_rng_probe.exe --output local/rng-differential
 ```
 
 The runner enforces the pinned clean external FFOracle checkout, redirects Java

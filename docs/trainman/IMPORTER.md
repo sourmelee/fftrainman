@@ -25,7 +25,7 @@ partial-recovery report for an explicit list:
 
 ```powershell
 .\build\foundation\Release\trainman_import_probe.exe --sp ..\Mobile\Scratchpads\Chapter3.sp
-python -B tools/trainman/verify_mobile_import.py --oracle ../Python --mobile ../Mobile --probe build/foundation/Release/trainman_import_probe.exe --output local/import-differential
+python -B tools/trainman/verify_mobile_import.py --oracle ../FFOracle --mobile ../Mobile --probe build/foundation/Release/trainman_import_probe.exe --output local/import-differential
 ```
 
 Probe exit zero means the container structure could be inspected; it can still

@@ -58,7 +58,7 @@ From the FFTrainman repository, using an installed Python and JDK:
 
 ```powershell
 python -B tools/trainman/inventory_mobile.py ../Mobile local/mobile-inventory.json
-python -B tools/trainman/mobile_oracle_smoke.py --oracle ../Python --mobile ../Mobile --output local/mobile-oracle
+python -B tools/trainman/mobile_oracle_smoke.py --oracle ../FFOracle --mobile ../Mobile --output local/mobile-oracle
 ```
 
 The second command enforces the pinned clean FFOracle checkout and redirects generated

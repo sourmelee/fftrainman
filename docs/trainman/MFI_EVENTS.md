@@ -58,7 +58,7 @@ Build the foundation, then from FFTrainman:
 
 ```powershell
 python -B tools/trainman/prepare_mfi_reference.py
-python -B tools/trainman/verify_mfi_events.py --oracle ../Python --mobile ../Mobile --probe build/foundation/Release/trainman_mfi_event_probe.exe --output local/mfi-events
+python -B tools/trainman/verify_mfi_events.py --oracle ../FFOracle --mobile ../Mobile --probe build/foundation/Release/trainman_mfi_event_probe.exe --output local/mfi-events
 ```
 
 The first command requires network access only when a pinned source is absent.

@@ -136,9 +136,9 @@ Working/staged diff checks are green. Both960x736 preview views are inspected.
 The first full run's only failure was the new fixture adapter; all existing50
 targets passed. Corrected final full Release/retail validation is the green run.
 
-![Battle art after initiative setup](battle-initiative-preview.png)
+*Battle art after initiative setup (capture kept locally, not in Git).*
 
-![Same retained Map300 stage](battle-initiative-field-preview.png)
+*Same retained Map300 stage (capture kept locally, not in Git).*
 
 Saved evidence: [build/CTest/retail log](battle-initiative-build.log),
 [focused checks](battle-initiative-contract-tests.log),

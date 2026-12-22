@@ -145,9 +145,9 @@ exposed a test lambda's premature reference to its owner variable; an explicit
 pointer assigned after construction fixed it before the green focused/full runs.
 Working and staged diff checks pass.
 
-![Native battle background and retained actors](battle-background-preview.png)
+*Native battle background and retained actors (capture kept locally, not in Git).*
 
-![Retained real opening stage](battle-background-field-preview.png)
+*Retained real opening stage (capture kept locally, not in Git).*
 
 Saved evidence: [build/CTest/retail](battle-background-build.log),
 [focused checks](battle-background-contract-tests.log),

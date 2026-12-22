@@ -68,7 +68,7 @@ dumps, not original-runtime execution. It promotes no game behavior to M-VERIFIE
 After a build, from the FFTrainman root, with a clean FFOracle checkout at the pin:
 
 ```powershell
-python -B tools/trainman/verify_native_assets.py --oracle ../Python --mobile ../Mobile --probe build-field/foundation/Release/trainman_asset_probe.exe --output local/native-assets
+python -B tools/trainman/verify_native_assets.py --oracle ../FFOracle --mobile ../Mobile --probe build-field/foundation/Release/trainman_asset_probe.exe --output local/native-assets
 ```
 
 `trainman_native_asset_contracts` (CTest) covers the same readers with synthetic

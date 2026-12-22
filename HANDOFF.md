@@ -1,7 +1,7 @@
 # FFTrainman handoff
 
 Entry point for anyone continuing FFTrainman, human or agent. Updated 2026-12-22
-for **0.0.27**. Original code is now GPL-3.0-or-later. See [NOTICE.md](NOTICE.md). Rules for changes are in [AGENTS.md](AGENTS.md).
+for **0.0.28**. Original code is now GPL-3.0-or-later. See [NOTICE.md](NOTICE.md). Rules for changes are in [AGENTS.md](AGENTS.md).
 
 ## Reviewed field reference contract
 
@@ -33,7 +33,7 @@ and in-game visual quality still require human review.
 A native C++17 reference engine for the original DoJa (feature phone) Final Fantasy
 Legends, running the user's own recovered JAR and scratchpads. It shares history with
 FFSeraph (the Android engine) but is versioned and verified independently. FFOracle
-(`sourmelee/ffl-ffd-analysis`) is the read-only research source; its Mobile models are
+(`sourmelee/FFOracle`) is the read-only research source; its Mobile models are
 jar-verified through its JVM oracle. Nothing in FFSeraph or FFOracle is edited from here.
 
 ## Where it stands
@@ -82,8 +82,8 @@ Inputs live outside the repository: `..\Mobile\Final_Fantasy_Legends.jar` and
 | What | Command (from the repository root) | Needs |
 | --- | --- | --- |
 | Synthetic contracts | `ctest --test-dir build-field -C Release` | nothing |
-| Native decoding vs FFOracle | `python -B tools/trainman/verify_native_assets.py --oracle ../Python --mobile ../Mobile --probe <build>/trainman_asset_probe --output local/native-assets` | Python, clean FFOracle at the pin |
-| Native scene vs offline preparer | `python -B tools/trainman/verify_native_scene.py --oracle ../Python --mobile ../Mobile --field-app <build>/fftrainman_field --output local/native-scene` | + Pillow, SDL2 build |
+| Native decoding vs FFOracle | `python -B tools/trainman/verify_native_assets.py --oracle ../FFOracle --mobile ../Mobile --probe <build>/trainman_asset_probe --output local/native-assets` | Python, clean FFOracle at the pin |
+| Native scene vs offline preparer | `python -B tools/trainman/verify_native_scene.py --oracle ../FFOracle --mobile ../Mobile --field-app <build>/fftrainman_field --output local/native-scene` | + Pillow, SDL2 build |
 | New Game party vs the original jar | `python -B tools/trainman/verify_party.py --oracle <clean FFOracle at the pin> --mobile ../Mobile --probe <build>/trainman_party_probe --output local/party` | + JDK 11+, the research decompile folder (for the jar index) |
 | Mobile field run on a real dump | `<build>/trainman_mobile_field_probe ../Mobile/Scratchpads/Chapter1.sp ../Mobile/Final_Fantasy_Legends.jar <font.ttf> 0 4000` (env `TRAINMAN_SKIP_BATTLES=1`, `TRAINMAN_FIELD_TRACE=1`; optional `key_every frames_dir frame_every` for BMP frames) | retail inputs |
 | RNG, field events, import, audio | see RNG_VERIFICATION, FIELD_EVENTS, IMPORTER, AUDIO, MFI_* in `docs/trainman/` | + JDK for JVM comparisons |
@@ -104,6 +104,13 @@ dirty checkout; use a separate clean clone if the active one has edits.
   and asset mapping (two-way conversion) for FFTrainman, FFSeraph and the preservation effort.
 - Order: visible bugs, then battles, then audio as a native MFi/MLD synthesizer (snd.dat).
 - Tags cannot be pushed from Claude's environment: releases need a tag pushed by Jack.
+
+## Repository changes (0.0.28)
+
+- FFOracle moved to `sourmelee/FFOracle` with the same commit ids; clone it to `../FFOracle`. Pass
+  `--oracle ../FFOracle` to the verification tools. Evidence records keep the repository name they ran
+  against. Inherited FFSeraph evidence scripts still name `../Python`, the frozen old checkout.
+- Inherited captures with game graphics left the tree (earlier commits still contain them).
 
 ## Latest results (0.0.27)
 
