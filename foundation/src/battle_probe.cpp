@@ -68,6 +68,7 @@ int main(int argc, char** argv) {
         const auto tables = mdata::read_tables(ch);
         mparty::GameState g;
         int return_mode = 2;
+        std::uint32_t held = 0;
         std::int64_t seed = 0;
         std::array<int, 6> start{};
         std::map<int, std::uint32_t> keys;                                     // key <frame> <pressed mask>
@@ -114,6 +115,11 @@ int main(int argc, char** argv) {
             else if (tag == "opts") ls >> g.f974 >> g.f977;
             else if (tag == "gil") ls >> g.gil[0] >> g.gil[1] >> g.f986 >> g.item_side;
             else if (tag == "mode") ls >> return_mode;
+            else if (tag == "held") ls >> held;                                // the keypad mask held through the battle
+            else if (tag == "order") {
+                int s; ls >> s; std::string kv;
+                while (ls >> kv) { const auto eq = kv.find('='); g.item_order.at(std::size_t(s)).at(std::size_t(std::stoi(kv.substr(0, eq)))) = std::stoi(kv.substr(eq + 1)); }
+            }
             else if (tag == "bag") {
                 int s; ls >> s; std::string kv;
                 while (ls >> kv) { const auto eq = kv.find('='); g.items.at(std::size_t(s)).at(std::size_t(std::stoi(kv.substr(0, eq)))) = std::stoi(kv.substr(eq + 1)); }
@@ -160,7 +166,7 @@ int main(int argc, char** argv) {
         for (int f = 0; f < frames; ++f) {
             for (int k = 0; k < 3; ++k)                                       // Host.deliverAudio
                 if (rec.remaining[std::size_t(k)] > 0 && --rec.remaining[std::size_t(k)] == 0) { rec.remaining[std::size_t(k)] = -1; sound.media_event(k, 2); }
-            battle.update(keys.count(f) ? keys[f] : 0u, 0);
+            battle.update(keys.count(f) ? keys[f] : 0u, held);
             for (const auto& r : battle.sound_requests) {                     // class_1 calls, then method_33
                 switch (r.first) {
                 case 0: sound.request_bgm(r.second); break;
@@ -194,7 +200,7 @@ int main(int argc, char** argv) {
                   << " 550=" << battle.f550 << " 551=" << battle.f551 << " 552=" << battle.f552 << " 614=" << battle.f614
                   << " 615=" << battle.f615 << " 616=" << battle.f616 << " 624=" << battle.f624 << " 531=" << battle.f531
                   << " 533=" << battle.f533 << " 679=" << battle.f679 << " 898=" << (battle.finished() ? battle.next_mode() : 4);
-                if (battle.phase() >= 3) {
+                if (battle.phase() >= 3 || (battle.f557 >= 4 && battle.f557 <= 6)) {
                     v << " g999=" << g.gil[0] << ',' << g.gil[1];
                     for (int s = 0; s < 5; ++s) {
                         const int mid = g.member_at(s);
@@ -202,7 +208,13 @@ int main(int argc, char** argv) {
                         const auto& m = g.members[std::size_t(mid)];
                         v << " m" << s << '=' << m.exp << ',' << m.level << ',' << m.hp << ',' << m.mp << ',' << m.condition << ','
                           << m.job_level[std::size_t(m.job)] << ',' << m.job_points[std::size_t(m.job)];
+                        for (int e : m.equip) v << ',' << e;
                     }
+                    v << " bag=";
+                    bool first = true;
+                    for (int i = 0; i < 640; ++i)
+                        if (const int n = g.items[std::size_t(g.item_side)][std::size_t(i)]) { v << (first ? "" : ",") << i << ',' << n; first = false; }
+                    if (first) v << -1;
                 }
                 v << '\n';
                 v << "649"; for (int x : battle.f649) v << ' ' << x; v << '\n';

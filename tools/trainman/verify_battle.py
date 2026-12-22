@@ -45,6 +45,7 @@ def main():
     parser.add_argument("--output", required=True)
     parser.add_argument("--frames", type=int, default=60)
     parser.add_argument("--formation", type=int, default=None, help="replace the world-map battle's formation (method_810)")
+    parser.add_argument("--bag", default="", help="put items into the jar's bag at the battle frame: id:count,...")
     parser.add_argument("--keys", default="", help="key presses during the battle: frame:key[+key],... (DoJa key names)")
     parser.add_argument("--trace", action="store_true", help="also write the jar's per-frame battle state (jar_trace.json)")
     parser.add_argument("--seed", type=int, default=20261221, help="java.util.Random seed at the battle frame")
@@ -109,10 +110,23 @@ def main():
                 m781 = index["methods"]["class_16.method_781"]
                 if not jvm.call(m781[0], m781[1], m781[2], 4, f681).get("ret"):
                     jvm.set(F("class_16.field_681"), 0)
+        if args.bag:                                          # items into the bag of field_1006's side (method_888's effect)
+            side = jvm.get(F("class_20.field_1006"))
+            order = list(jvm.get(F("class_20.field_1008"), depth=3)[side])
+            for entry in args.bag.split(","):
+                item, count = (int(x) for x in entry.split(":"))
+                jvm.set(F("class_20.field_1007") + [side, item], count)
+                if item not in order:
+                    slot = order.index(0)
+                    order[slot] = item
+                    jvm.set(F("class_20.field_1008") + [side, slot], item)
         jvm.rng(seed=SEED, log=True, reset_count=True)
-        dump = {"seed": SEED, "walked": walked,
+        # The oracle's keypad mask is sticky: the walk's last direction stays held into the battle
+        # (a press of the same key then repeats after three frames, as on the phone).
+        held_mask = 1 << dirs[((walked - 1) // 24) % 4] if walked else 0
+        dump = {"seed": SEED, "walked": walked, "held": held_mask,
                 "members": [to_decomp(m, fm7) for m in jvm.get(F("class_20.field_993"), depth=3)],
-                "j": {k: jvm.get(F(f"class_20.field_{k}"), depth=3) for k in (975, 976, 997, 998, 984, 985, 974, 977, 999, 986, 1006, 900, 1007)},
+                "j": {k: jvm.get(F(f"class_20.field_{k}"), depth=3) for k in (975, 976, 997, 998, 984, 985, 974, 977, 999, 986, 1006, 900, 1007, 1008)},
                 "c": {k: jvm.get(F(f"class_16.field_{k}"), depth=3) for k in (600, 601, 602, 603, 604, 607)},
                 # class_1 (sound) at the battle frame, and its three AudioPresenter stubs.
                 "snd": {k: jvm.get(F(f"class_1.field_{k}"), depth=2) for k in range(9, 22)},
@@ -163,7 +177,7 @@ def main():
             c568 = jvm.get(F("class_16.field_568"))
             vm["t"]["568"] = list(c568[:3]) if c568 else None
             vm["t"]["898"] = jvm.get(F("class_20.field_898"))   # the main-loop mode requested (4 = battle; method_641 hands over)
-            if (vm["t"].get(549) or 0) >= 3:                  # the end phases: gil and the party's progress
+            if (vm["t"].get(549) or 0) >= 3 or 4 <= (vm["t"].get(557) or 0) <= 6:   # the end phases and the item / hand lists
                 vm["t"]["g999"] = list(jvm.get(F("class_20.field_999")))
                 mem = [to_decomp(m, fm7) for m in jvm.get(F("class_20.field_993"), depth=3)]
                 side = jvm.get(F("class_20.field_997"))
@@ -173,7 +187,9 @@ def main():
                     m = mem[mid]
                     job = m["field_176"]
                     vm["t"][f"m{s}"] = [m["field_177"], m["field_200"], m["field_201"], m["field_202"], m["field_203"],
-                                        m["field_197"][job], m["field_199"][job]]
+                                        m["field_197"][job], m["field_199"][job]] + list(m["field_181"])
+                bag = [x for i, n in enumerate(jvm.get(F("class_20.field_1009"))) if n for x in (i, n)]
+                vm["t"]["bag"] = bag if bag else -1                 # id, count pairs (-1: empty)
             vm_states.append(vm)
     finally:
         timer.cancel()
@@ -185,9 +201,12 @@ def main():
     (output / "inject.json").write_text(json.dumps(dump, ensure_ascii=False), encoding="utf-8")
     lines = [f"seed {SEED}", f"speed {dump['j'][975]} {dump['j'][976]}", f"side {dump['j'][997]}",
              f"caps {dump['j'][984]} {dump['j'][985]}", f"opts {dump['j'][974]} {dump['j'][977]}",
-             f"gil {dump['j'][999][0]} {dump['j'][999][1]} {dump['j'][986]} {dump['j'][1006]}", f"mode {dump['j'][900]}"]
+             f"gil {dump['j'][999][0]} {dump['j'][999][1]} {dump['j'][986]} {dump['j'][1006]}", f"mode {dump['j'][900]}",
+             f"held {dump['held']}"]
     for s, bag in enumerate(dump["j"][1007]):
         lines.append(f"bag {s} " + " ".join(f"{i}={n}" for i, n in enumerate(bag) if n))
+    for s, order in enumerate(dump["j"][1008]):                # field_1008: the bag's display order
+        lines.append(f"order {s} " + " ".join(f"{i}={n}" for i, n in enumerate(order) if n))
     for f, names in sorted(keys.items()):
         mask = 0
         for name in names:
@@ -396,6 +415,15 @@ def main():
             if call[1] == "drawString" and str(call[0]).startswith("img:") and call[4] < 120:
                 text, x, y = str(call[2]), call[3], call[4]
                 y = y if y < 24 + 10 else y + 24
+                boxes.append((x - 2, y - 13, x + 12 * len(text) + 4, y + 4))
+    # The list windows and the party target window (method_577..580) draw into buffer 1's rows
+    # 160..296, which method_555 copies 24 lower while field_608 bit 16 is set.
+    for f, calls in enumerate(frames):
+        if native_stop is not None and f >= native_stop:
+            continue
+        for call in calls:
+            if call[1] == "drawString" and str(call[0]).startswith("img:") and 160 <= call[4] - 10 < 296:
+                text, x, y = str(call[2]), call[3], call[4] + 24
                 boxes.append((x - 2, y - 13, x + 12 * len(text) + 4, y + 4))
     native_top = (output / "native_top.txt").read_text(encoding="utf-8").splitlines() if (output / "native_top.txt").exists() else []
     area_bad = hud_bad = 0

@@ -107,7 +107,13 @@ public:
     std::pair<bool, std::vector<std::pair<int, int>>> add_ap(int slot, int ap);
     // method_860 + method_932: reset and build the chapter's members from chara_set.dat.
     void new_game(const doja::Bytes& chara_set, const mdata::ChapterRecord& chapter, int chapter_id);
-    void add_item(int id, int count);                            // method_888 (the bag of field_1006's side)
+    int add_item(int id, int count);                             // method_888 (the bag of field_1006's side): what did not fit
+    // class_5 (equipment): slot 0 / 1 hands, 2 head, 3 body, 4 accessory; member = field_993 index.
+    bool slot_free(int slot, int member) const;                  // class_5.method_159
+    bool can_equip(int item, int slot, int member, bool strict) const;   // class_5.method_160
+    bool unequip(int slot, int member);                          // class_5.method_157 (back to the bag)
+    bool equip(int item, int slot, int member);                  // class_5.method_156 (from the bag)
+    int equip_refused = 0;                                       // class_5.field_105 (set when a swap does not fit)
 private:
     void add_ability(MemberStatus&, int id);                     // method_917
     void modifier(MemberStatus&, int kind, int value);

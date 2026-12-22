@@ -230,9 +230,9 @@ void Battle::kind_cast(Actor& a) {                                        // met
             }
             if (!cannot_act(a)) {
                 if (!scripting() && a.f687 == 0) {
-                    int& count = g_.items.at(std::size_t(g_.side)).at(std::size_t(a.f780));
+                    const int count = g_.items.at(std::size_t(g_.item_side)).at(std::size_t(a.f780));   // field_1009
                     if (count <= 0 && a.f685->equip[0] != a.f780 && a.f685->equip[1] != a.f780) { r[2] = 500; return; }
-                    if (it->f266 & 16) unported("use item");                  // class_20.method_888(item, -1)
+                    if (it->f266 & 16) mparty::Progression(t_, g_).add_item(a.f780, -1);   // class_20.method_888(item, -1)
                 }
                 if (a.f804) { gfx[std::size_t(a.f684)].obj->pic.play(8); f611 = 10; f610 |= 2; }
                 out = NEXT;

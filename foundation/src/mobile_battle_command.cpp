@@ -191,7 +191,7 @@ bool Battle::target_mode(int mode) {                                      // met
     return true;
 }
 void Battle::party_target_window() {                                      // method_580 (into buffer 1)
-    buffer1_party_ = true;
+    list_paints_.push_back({4, {}});
     f608 |= 524288;
 }
 void Battle::choose_target(int flags) {                                   // method_587
@@ -234,7 +234,7 @@ void Battle::choose_target(int flags) {                                   // met
 void Battle::after_command() {                                            // method_584
     const mdata::Command& c = t_.commands.at(std::size_t(f559));
     if (c.f511 & 1024) { f558->f724 |= 1073741824; f558->f724 &= -536870913; open_command(*f558); }
-    else if (c.f509 & 1) { unported("command list"); stop_ = Stop::action; ready_ = f558->f684; }   // method_577(true)
+    else if (c.f509 & 1) open_list(true);                                 // method_577(true)
     else if (c.f508 != 0) choose_target(c.f508);
     else close_command(true);
 }
@@ -359,7 +359,7 @@ void Battle::command_menu() {
                 else close_command(true);
             }
         } else if (!f573 && (f557 == 3 || f557 == 4)) {
-            unported("command list");                                     // method_577(false)
+            open_list(false);                                             // method_577(false)
         }
         return;
     }
@@ -434,9 +434,7 @@ void Battle::command_menu() {
         return;
     }
     default:
-        unported("command list");                                         // states 3..6 (magic, items, hands)
-        stop_ = Stop::action;
-        ready_ = cur->f684;
+        list_menu(cur);                                                   // states 3..6 (mobile_battle_list.cpp)
         return;
     }
 }
@@ -491,13 +489,15 @@ void Battle::kind_party(Actor& a) {                                       // met
     switch (r[2]) {
     case 0:
         a.f749 = 0; a.f748 = 0;
+        if (wears(a, 32768)) f609 |= 65536;                               // the jar build (not in the research decompile)
         overlap();                                                        // method_698
         ++r[2];
         if (cannot_act(a)) break;                                         // method_741: nothing more this frame
         if (a.f687 == 0 && (a.f721 & 7920) == 0) {
             if (a.f774 > 0) { a.f779 = a.f775[std::size_t(a.f773)]; a.f780 = a.f775[std::size_t(a.f773)]; }
             int spell = combo_spell(a, 1, a.f772);
-            if (spell <= 0 && a.f779 > 0) spell = combo_spell(a, 2, a.f779);
+            // The jar build skips the spell combination for item-list commands (field_510 bit 0).
+            if (spell <= 0 && a.f779 > 0 && (need_c().f510 & 1) == 0) spell = combo_spell(a, 2, a.f779);
             if (spell > 0) {                                              // a combination fires: learn and cast it
                 a.f724 |= 134217728;
                 const mdata::Magic& m = t_.magic.at(std::size_t(spell));

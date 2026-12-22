@@ -7,6 +7,26 @@ canonical version is `VERSION` (mirrored in `CMakeLists.txt` and
 
 ## [Unreleased]
 
+## [0.0.22] - 2026-12-22
+
+### Added
+- Battle layer 3b-2b (`mobile_battle_list.cpp`): the command menu's spell and item lists and the
+  hand lists (change what a hand holds mid-battle), with item use. Verified against the original
+  jar: an item, a spell and a hand swap, every frame exact (contract
+  `trainman/mobile-battle-layer3b2b-v1`).
+- The jar's equipment checks (class_5: can equip, equip, unequip, free slot) in `Progression`.
+- `verify_battle.py --bag id:count,...`; the battle comparison includes the party's equipment and
+  the bag while an item or hand list is open.
+
+### Fixed
+- Kind 10 follows the jar build (not the research decompile): item-list commands skip the spell
+  combination roll; `method_680` sets `field_609` bit 16.
+- The battle reads and changes the item side's bag (`field_1006`), not the party side's.
+- The battle probe holds the keypad mask the oracle holds (key repeat now matches the jar).
+
+### Changed
+- `Progression::add_item` returns what did not fit (as `method_888`).
+
 ## [0.0.21] - 2026-12-22
 
 ### Added

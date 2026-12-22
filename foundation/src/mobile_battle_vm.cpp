@@ -336,7 +336,7 @@ int Battle::value(int bank, int key) {                                    // met
         if (item == 4096) { Actor* a = selected(); if (!a) throw JavaException("null_actor"); item = a->f780; }
         const mdata::Item* it = math_.item(item);
         if (!it) return 0;
-        if ((key & 65535) == 0) return g_.items.at(std::size_t(g_.side)).at(std::size_t(item));   // field_1009 = the side's bag
+        if ((key & 65535) == 0) return g_.items.at(std::size_t(g_.item_side)).at(std::size_t(item));   // field_1009 = field_1007[field_1006]
         if ((key & 65535) == 1) return it->f275[0];
         return 0;
     }

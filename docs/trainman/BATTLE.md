@@ -1,7 +1,7 @@
 # Battle port (class_16)
 
-Audit snapshot: 2026-12-22, FFTrainman 0.0.21. Status: **in progress** (full port chosen).
-Battles in the game play to their end with Fight: victory (gil, EXP, level-ups, treasure) returns to the field, a defeat shows a labelled game-over notice (main-loop mode 1 is not ported). The party's magic and items stop with the labelled debug continue.
+Audit snapshot: 2026-12-22, FFTrainman 0.0.22. Status: **in progress** (full port chosen).
+Battles in the game play to their end: Fight, spells, items and changing what a hand holds; victory (gil, EXP, level-ups, treasure) returns to the field, a defeat shows a labelled game-over notice (main-loop mode 1 is not ported).
 
 Authority: the original jar. The research decompile (`class_16`, 14,335 lines; `class_17` actors)
 is an older build, so every routine FFOracle has verified against the jar is ported from FFOracle's
@@ -20,7 +20,8 @@ FFOracle's JVM oracle (as `verify_party.py` does for New Game).
 | **Layer 3a** (0.0.17): action dispatch, a monster's turn (`method_770`), Fight (`method_765`), damage display / commit (case 1's `field_592` / `field_595` blocks: hit effects, numbers, HP, statuses, KO, revival), the damage and return steps (`method_762` / `761`), escape keys, palettes ([PALETTE.md](PALETTE.md)) | done | **M-VERIFIED** with the JVM oracle ([record](contracts/trainman-mobile-battle-layer3a-v1.json)): a monster's attack, 123 frames with the whole VM and actor state every frame (16 728 fields) and the screen pixel-exact |
 | **Layer 3b-1** (0.0.18): the command window (`method_571` / `572` / `575`, `method_582` states 0..2, target selection `method_584` / `587`..`589`), queuing commands (`method_684`), the party's turn (kind 10, `method_766`; combinations `method_724`), weapon swings, monster defeat (kinds 24 / 25 / 27), keys, the priority-queued screen | done | **M-VERIFIED** with key input through the JVM oracle ([record](contracts/trainman-mobile-battle-layer3b1-v1.json)): three battles to victory, every frame's state and the screen exact |
 | **Layer 3b-2a** (0.0.19): magic — cast (kind 2, `method_767`), spell (11, `method_763`: targets, reflectors, Reflect, hit checks, damage), animation (12, `method_764` / `755` / `754`, flashes, palette shimmer), scan (14, `method_768`), shakes (`method_605`..`607`), the spell-icon message (`method_593`) | done | **M-VERIFIED** ([record](contracts/trainman-mobile-battle-layer3b2a-v1.json)): three spell-casting formations, every frame exact (to a party wipe in two) |
-| **Layer 3b-2b**: the list screens (party magic, items, hands: `method_582` states 3..6, `method_577` / `581` / `585`), items (`class_20.method_888`), kinds 32 / 33, the status side effects still marked unported | next | — |
+| **Layer 3b-2b** (0.0.22): the list screens — spells, items, hands (`method_582` states 3..6, `method_577`..`581` / `583` / `585`, `class_20.method_872` / `869`, `class_5.method_156`..`160`), item use (`method_888`) | done | **M-VERIFIED** ([record](contracts/trainman-mobile-battle-layer3b2b-v1.json)): an item, a spell and a hand swap, every frame exact |
+| **Layer 3b-3**: the status side effects still marked unported (sleep / stop, poison, confuse / berserk, petrify, toad / mini), the automatic command, kinds 32 / 33, the battle-script palette / effect ops | next | — |
 | **Layer 3c** (0.0.20): victory (`method_566`: gil, EXP, level-ups, AP / job levels, the treasure window `method_556`), defeat / escape / fades (`567`..`570`), the hand-over `method_641`, fades `field_535` / `536`, key waits, the pause | done | **M-VERIFIED** ([record](contracts/trainman-mobile-battle-layer3c-v1.json)): victory, defeat, treasure and level-up battles exact to the hand-over; AP / job levels not reached |
 | **Layer 3d**: the bottom message (`method_595`..`597`, battle-script dialogue) | planned | — |
 | Effects (`class_12`), sprite objects (`class_4`), animation clocks (`class_18`) | ported in 0.0.14 ([EFFECTS.md](EFFECTS.md)); swing-layer weapon pictures pending | FFOracle `effects.py`, `anim.py` |
@@ -150,6 +151,31 @@ kill (seed 20261221: 98 frames), a monster's attack then Fight and a kill (seed 
 and the screen outside text equal the jar up to the victory. Found on the way: the jar's
 `method_551` clears a formation script whose hook 4 is missing, keeps `field_559` across battles,
 and starts with `field_553` / `563` / `564` / `581` set.
+
+## Layer 3b-2b (0.0.22) — `mobile_battle_list.cpp`
+
+A command with `field_509` bit 0 opens a list (`method_577`): `class_20.method_872` collects the
+entries — the bag in its order (`field_1010`) filtered by `method_869` for item commands, or each
+school's spells (`field_150`) for spell commands: learned spells, an empty slot for an unlearned
+one unless `field_516` bit 3, padded to whole rows, trailing unlearned entries dropped — and the
+list skips rows that are empty. The windows go to buffer 1 (`method_578` / `579`; the party
+target window `method_580` shares the same ordered paint list now) and replace the HUD while
+`field_608` bit 16 is set. `method_581` marks what can be chosen (castable, allowed, enough MP; an
+item still in the bag; a hand item `class_5.method_160` accepts). State 3 picks a spell, state 4 an
+item (or a hand: mark one, swap the two, or open state 5 / 6 to change what it holds through
+`class_5.method_156` / `157`, then `method_918` / `651` / `650`). The bag is `field_1009` =
+`field_1007[field_1006]` (the item side), not the party side; `method_888` returns what did not fit.
+
+The jar build differs from the research decompile in kind 10 (`method_766` case 0): it sets
+`field_609` bit 16 when the actor wears an item with `field_266` bit 15 (`method_680`), and an
+item-list command (`field_510` bit 0) never tries the spell combination with the item's id
+(`method_724`'s 49 random draws).
+
+Verification: the oracle keeps the keypad mask sticky, so the world-map walk's last direction is
+still held in the battle; the probe now holds it too. Items are put in the jar's bag at the battle
+frame (`--bag`). An item (ハイポーション, 260 frames), a spell (ケアル, 300 frames) and a hand swap
+(ダガー, 200 frames, equipment and bag compared every frame) equal the jar; the eight earlier
+records stay exact. A native sweep of 260 formations wandering through the lists raises nothing.
 
 ## Sound (0.0.21)
 

@@ -375,18 +375,98 @@ void Progression::equip_status(MemberStatus& m) {                   // progressi
     }
 }
 
-void Progression::add_item(int id, int count) {                     // method_888
-    if (id < 0 || id >= 640 || std::size_t(id) >= t_.items.size()) return;
+int Progression::add_item(int id, int count) {                      // method_888
+    if (id < 0 || id >= 640 || std::size_t(id) >= t_.items.size()) return count;
     auto& have = g_.items[std::size_t(g_.item_side)];
     auto& order = g_.item_order[std::size_t(g_.item_side)];
     const int before = have[std::size_t(id)];
-    if (t_.items[std::size_t(id)].f258 == 25) return;
+    if (t_.items[std::size_t(id)].f258 == 25) return count;
     have[std::size_t(id)] = std::max(std::min(have[std::size_t(id)] + count, 99), 0);
     if (have[std::size_t(id)] == 0) {
         for (auto& o : order) if (o == id) { o = 0; break; }
     } else if (before == 0) {
         for (auto& o : order) if (o == 0) { o = id; break; }
     }
+    return count - (have[std::size_t(id)] - before);
+}
+
+bool Progression::slot_free(int slot, int member) const {          // class_5.method_159
+    const MemberStatus& m = g_.members.at(std::size_t(member));
+    if (m.equip_lock & (1 << slot)) return false;
+    if (slot == 0 || slot == 1) {
+        const int other = m.equip[slot == 0 ? 1 : 0];
+        if (other != 0) {
+            const auto& it = t_.items.at(std::size_t(other));
+            if (it.f269 & 1) return false;                                 // two-handed
+            if ((m.f206 & 2) && (it.f269 & 2)) return false;
+        }
+    }
+    return true;
+}
+bool Progression::can_equip(int item, int slot, int member, bool strict) const {   // class_5.method_160
+    if (item <= 0 || item >= 640 || slot < 0 || slot >= 5 || member < 0 || member >= 20) return false;
+    if (!slot_free(slot, member)) return false;
+    const MemberStatus& m = g_.members[std::size_t(member)];
+    const auto& it = t_.items.at(std::size_t(item));
+    const int job_bit = 1 << (t_.jobs.at(std::size_t(m.job)).f247 + 1);
+    if (it.f276 != 0 && (it.f276 & job_bit) == 0) return false;
+    const auto kind_of = [&](int id) { return t_.items.at(std::size_t(id)).f258; };
+    switch (it.f258) {
+    case 1: case 2: case 3: case 4: case 5: case 6: case 7: case 8: case 9: case 10: case 11: case 12: case 13: case 14: {
+        if (slot != 0 && slot != 1) return false;
+        const int other = m.equip[slot == 0 ? 1 : 0];
+        if (it.f269 & 1) {
+            if (!strict) { if (other != 0 && (m.f206 & 4) == 0 && kind_of(other) != 16) return false; }
+            else if (other != 0) return false;
+        }
+        if ((m.f206 & 4) == 0) {
+            if (other != 0 && kind_of(other) > 0 && kind_of(other) <= 15) return false;
+        } else if (other != 0 && strict && kind_of(other) > 0 && kind_of(other) <= 15 && it.f258 > 0 && it.f258 <= 15 && (it.f269 & 4) == 0) {
+            return false;
+        }
+        break;
+    }
+    case 16: {
+        if (slot != 0 && slot != 1) return false;
+        const int other = m.equip[slot == 0 ? 1 : 0];
+        if (other != 0 && kind_of(other) == 16) return false;
+        break;
+    }
+    case 17: case 18: case 19: if (slot != 2) return false; break;
+    case 20: case 21: case 22: if (slot != 3) return false; break;
+    case 23: if (slot != 4) return false; break;
+    default: return false;
+    }
+    if (it.f276 != 0 && (it.f276 & job_bit) != 0) return true;
+    return (m.f205 & (1 << (it.f258 - 1))) != 0;
+}
+bool Progression::unequip(int slot, int member) {                      // class_5.method_157
+    if (slot < 0 || slot >= 5) return false;
+    MemberStatus& m = g_.members.at(std::size_t(member));
+    if (m.equip[std::size_t(slot)] == 0) return false;
+    if (add_item(m.equip[std::size_t(slot)], 1) != 0) return false;
+    m.equip[std::size_t(slot)] = 0;
+    return true;
+}
+bool Progression::equip(int item, int slot, int member) {              // class_5.method_156
+    if (!can_equip(item, slot, member, false)) return false;
+    if (g_.items[std::size_t(g_.item_side)][std::size_t(item)] == 0) return false;
+    MemberStatus& m = g_.members[std::size_t(member)];
+    if (slot == 0 || slot == 1) {
+        const auto& it = t_.items.at(std::size_t(item));
+        if ((it.f269 & 1) || ((m.f206 & 2) && (it.f269 & 2))) {
+            const int other = slot == 0 ? 1 : 0;
+            if (m.equip[std::size_t(other)] != 0 && !unequip(other, member)) { equip_refused = 1; return false; }
+        }
+    }
+    add_item(item, -1);
+    if (m.equip[std::size_t(slot)] != 0 && !unequip(slot, member)) {
+        equip_refused = 1;
+        add_item(item, 1);
+        return false;
+    }
+    m.equip[std::size_t(slot)] = std::int16_t(item);
+    return true;
 }
 
 void Progression::change_job(MemberStatus& m, int job, bool unequip) {   // method_903

@@ -13,6 +13,7 @@
 #include "trainman/mobile_effects.hpp"
 #include "trainman/mobile_palette.hpp"
 #include "trainman/mobile_ui.hpp"
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
@@ -177,6 +178,20 @@ private:
     void choose_target(int flags);          // method_587
     void after_command();                   // method_584
     void command_menu();                    // method_582
+    // Layer 3b-2b (mobile_battle_list.cpp): the list screens, method_582 states 3..6.
+    std::vector<int> list_for(const mparty::MemberStatus&, int command, bool all) const;   // class_20.method_872
+    bool item_fits(const mdata::Command&, const mdata::Item&, bool battle) const;          // class_20.method_869
+    void open_list(bool fresh);             // method_577
+    void list_usable();                     // method_581
+    int list_step();                        // method_583
+    bool choose_item();                     // method_585
+    void list_menu(Actor* cur);             // method_582 states 3..6
+    using DrawQueue = std::function<void(int, std::function<void()>)>;
+    void draw_list(const DrawQueue& add, mui::Painter& p);   // method_555 for states 3..6
+    // Buffer 1 paints the list code makes (drawn by draw()): 1 = black over 0,160,240,136,
+    // 2 = method_578's windows, 3 = method_579's windows with the caster's name.
+    struct ListPaint { int op; std::string name; };
+    std::vector<ListPaint> list_paints_;
     bool cannot_act(Actor&);                // method_741
     bool step_forward(Actor&, int frames);  // method_746
     bool spell_allowed(const Actor&, int spell) const;   // method_752
@@ -219,7 +234,7 @@ private:
     static constexpr std::array<int, 2> row_commands{{3, 4}};   // field_523
     std::uint32_t k885_ = 0, k886_ = 0, k888_ = 0, k889_ = 0;
     int k890_ = 0;
-    bool buffer1_party_ = false, buffer1_ready_ = false, unported_draw_ = false;
+    bool buffer1_ready_ = false, unported_draw_ = false;
     void drop_action(Actor&);               // method_738
     std::array<int, 8>& action_row(Actor&); // field_796[field_797], throwing like the jar
     void end_action(Actor&);                // method_739

@@ -1,0 +1,82 @@
+{
+  "contract": "trainman/mobile-battle-layer3b2b-v1",
+  "edition": "Mobile (DoJa) Final_Fantasy_Legends.jar + Chapter1.sp",
+  "oracle_revision": "ead8b2c51698c78e43f06dcc869d0515239a8cd4",
+  "inputs": {
+    "Final_Fantasy_Legends.jar": "83bca60ee71ab558e5b700f1abf6971b2e2bd87675ac911bf31e40410a811eb7",
+    "Scratchpads/Chapter1.sp": "147e1b14ec10355b8162ead14d78e732742ec841fe58077503236a38afbf73e0"
+  },
+  "seed": 20261221,
+  "scope": "The command menu's list screens: method_582 states 3 (spells), 4 (items, with the two hands), 5 / 6 (what a hand holds); method_577 (the list from class_20.method_872), 578 / 579 / 580 (buffer 1's windows), 581 (usable entries), 583 (cursor steps), 585 (choosing an item); class_20.method_869 and class_5.method_156..160 (equipment); the drawing of states 3..6 in method_555. Also the jar build's kind 10 differences (method_680 → field_609 bit 16, no spell combination for item-list commands).",
+  "runs": {
+    "item_hi_potion": {
+      "formation": "6 (world-map battle)",
+      "bag": "420:3,421:1,426:2",
+      "keys": "55:down,60:select,64:right,68:select,72:select,80:select,120:select,126:select,180:select,186:select",
+      "what": "ソール opens the item list, picks ハイポーション and a target; it is used (method_888 takes it from the bag)",
+      "result": {
+        "frames_compared": 260,
+        "fields_compared": 42380,
+        "frames_differing": 0,
+        "battle_area_pixels_differing": 0,
+        "hud_pixels_differing_outside_text": 0,
+        "sound_frames_differing": 0,
+        "sound_events": 32,
+        "top_messages": [
+          "ハイポーション"
+        ],
+        "same_text": true,
+        "rng_agrees": true,
+        "inputs_unchanged": true
+      }
+    },
+    "magic_cure": {
+      "formation": "6",
+      "bag": "",
+      "keys": "55:right,58:select,66:down,68:left,72:select,78:select,84:select,90:select",
+      "what": "the second member opens the spell list (state 3) and casts ケアル",
+      "result": {
+        "frames_compared": 300,
+        "fields_compared": 48900,
+        "frames_differing": 0,
+        "battle_area_pixels_differing": 0,
+        "hud_pixels_differing_outside_text": 0,
+        "sound_frames_differing": 0,
+        "sound_events": 31,
+        "top_messages": [
+          "まえば",
+          "ケアル"
+        ],
+        "same_text": true,
+        "rng_agrees": true,
+        "inputs_unchanged": true
+      }
+    },
+    "hands_swap": {
+      "formation": "6",
+      "bag": "2:1,420:2",
+      "keys": "55:down,57:left,60:select,64:up,68:select,72:down,74:soft1,78:select,84:soft2,90:soft2,96:select,100:select",
+      "what": "the item list's right-hand row, then the hand list (state 5): ダガー replaces the held weapon, which returns to the bag; member equipment and the bag compared every frame",
+      "result": {
+        "frames_compared": 200,
+        "fields_compared": 33240,
+        "frames_differing": 0,
+        "battle_area_pixels_differing": 0,
+        "hud_pixels_differing_outside_text": 0,
+        "sound_frames_differing": 0,
+        "sound_events": 25,
+        "top_messages": [],
+        "same_text": true,
+        "rng_agrees": true,
+        "inputs_unchanged": true
+      }
+    }
+  },
+  "harness": "The oracle's keypad mask is sticky: the world-map walk leaves its last direction held, and the probe now holds the same mask (a press of that key repeats after three frames, as in the jar). --bag writes field_1007 / 1008 of field_1006's side at the battle frame; the probe reads the bag and its order from the jar.",
+  "regression": "The eight earlier battle records (layers 1..3c and sound) stay exact with the held mask.",
+  "limitations": [
+    "FFOracle JVM oracle: stub DoJa graphics (AWT text masked, including buffer 1's list and party-window strings at their copied rows), virtual clock, seeded java.util.Random",
+    "The bag is injected; the save itself carries none",
+    "State 6 (the left hand) shares state 5's code and is not run separately; the two-handed swap path (method_918 after field_181 swap) is not run"
+  ]
+}

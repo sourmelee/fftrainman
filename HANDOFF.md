@@ -1,7 +1,7 @@
 # FFTrainman handoff
 
 Entry point for anyone continuing FFTrainman, human or agent. Updated 2026-12-22
-for **0.0.21**. Original code is now GPL-3.0-or-later. See [NOTICE.md](NOTICE.md). Rules for changes are in [AGENTS.md](AGENTS.md).
+for **0.0.22**. Original code is now GPL-3.0-or-later. See [NOTICE.md](NOTICE.md). Rules for changes are in [AGENTS.md](AGENTS.md).
 
 ## Reviewed field reference contract
 
@@ -41,7 +41,7 @@ jar-verified through its JVM oracle. Nothing in FFSeraph or FFOracle is edited f
 | Area | State | Confidence |
 | --- | --- | --- |
 | Asset decoding | Native: maps, chips, tilesets, `ic`, GIF and BMP pictures (monsters, jar UI bitmaps), field animations, character sets, text, tags, boot_data record tables | M-ASSET, zero mismatches on six dumps |
-| Battle | In progress: battles play to their end with Fight (victory, treasure, level-ups, defeat, escape) — layers 1, 2, 3a, 3b-1, 3b-2a, 3c done; the party's magic / items (3b-2b) and the bottom message (3d) next. [BATTLE.md](docs/trainman/BATTLE.md) | Layers 1-3c **M-VERIFIED** (JVM oracle) |
+| Battle | In progress: battles play to their end with Fight, spells, items and hand changes (victory, treasure, level-ups, defeat, escape) — layers 1, 2, 3a, 3b-1, 3b-2a, 3b-2b, 3c done; status side effects (3b-3) and the bottom message (3d) next. [BATTLE.md](docs/trainman/BATTLE.md) | Layers 1-3c **M-VERIFIED** (JVM oracle) |
 | Party state and progression | `mparty::GameState` / `MemberStatus` (class_7), SetJobStatus/equipment/abilities/AddAp, New Game members from chara_set | New Game **M-VERIFIED** against the jar (7,000 member fields, 0 mismatches, 5 chapters); progression HIGH (FFOracle jar-verified model); [PARTY_STATE.md](docs/trainman/PARTY_STATE.md) |
 | Field | Scene built at startup from any 2D map; provisional collision (layer-0 pass bits); 15 Hz walk; camera | Scene M-ASSET; movement/collision HYPOTHESIS |
 | Mobile field runtime (`mobile_field.cpp`) | Native port of `class_10`: event scheduler with call stacks and waits, ~45 opcodes, map loads and changes, charas (player, wander, command lists, collision), message window, fades, shake, far backdrops, 3D view (op 0x42), party add/remove, name input and battle hand-offs | HIGH/MEDIUM per [MOBILE_FIELD_RUNTIME.md](docs/trainman/MOBILE_FIELD_RUNTIME.md); not M-VERIFIED |
@@ -105,14 +105,22 @@ dirty checkout; use a separate clean clone if the active one has edits.
 - Order: visible bugs, then battles, then audio as a native MFi/MLD synthesizer (snd.dat).
 - Tags cannot be pushed from Claude's environment: releases need a tag pushed by Jack.
 
-## Latest results (0.0.21)
+## Latest results (0.0.22)
+
+- The list screens (`mobile_battle_list.cpp`): spells, items, hands; an item, a spell and a hand
+  swap exact against the jar (`verify_battle.py --bag`). Kind 10 now follows the jar build.
+- Next: 3b-3 (status side effects: sleep / stop, poison, confuse / berserk, petrify, toad / mini;
+  the automatic command; the battle-script palette / effect ops), 3d (the bottom message).
+- Tags `v0.0.16`..`v0.0.22` need pushing by Jack.
+
+## Results (0.0.21)
 
 - Audio (`mobile_sound`, `mobile_synth`, [AUDIO.md](docs/trainman/AUDIO.md)): the chapter's own
   snd.dat plays in the game — title, field scripts and battles. The class_1 port is M-VERIFIED for
   the battle's calls (eight battles, 319 jar events); the field opcodes are synthetic-only; the
   timbre is an approximation (two-operator FM per GM family), not the handset's.
 - Next: 3b-2b (party magic / items, statuses), the bottom message (3d), the field palette ops.
-- Tags `v0.0.16`..`v0.0.21` need pushing by Jack.
+- Tags `v0.0.16`..`v0.0.21` needed pushing by Jack.
 
 ## Results (0.0.20)
 

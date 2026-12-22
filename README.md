@@ -1,8 +1,8 @@
-# FFTrainman v0.0.21
+# FFTrainman v0.0.22
 
 Independent preservation engine for Final Fantasy Legends Mobile (DoJa).
 It reads your own recovered JAR and scratchpads natively and offers a walkable field
-prototype with a title screen, native saves and a native port of the Mobile field engine. New Game runs Chapter 1's own scripts to free play on the 3D world map; battles play to their end with Fight, including victory, treasure and level-ups (the party's magic and items next); the chapter's own music and sound effects play; menus are not implemented yet. Verification is scoped per contract.
+prototype with a title screen, native saves and a native port of the Mobile field engine. New Game runs Chapter 1's own scripts to free play on the 3D world map; battles play to their end with Fight, spells and items, including victory, treasure and level-ups; the chapter's own music and sound effects play; menus are not implemented yet. Verification is scoped per contract.
 
 **Continuing development? Start with [HANDOFF.md](HANDOFF.md).** Changes: [CHANGELOG.md](CHANGELOG.md).
 
@@ -54,7 +54,7 @@ F10 closes. Details and limits: [field prototype](docs/trainman/FIELD_PROTOTYPE.
 | Party state | Members, jobs, equipment, abilities and New Game from the chapter's own data | New Game M-VERIFIED against the original jar, [PARTY_STATE.md](docs/trainman/PARTY_STATE.md) |
 | Mobile field runtime | Event scheduler, ~45 opcodes, map changes, charas and collision, messages, fades, shake, far backdrops, 3D view, party | HIGH/MEDIUM per [MOBILE_FIELD_RUNTIME.md](docs/trainman/MOBILE_FIELD_RUNTIME.md) |
 | Title, New Game, saves, options | The jar's title, Chapter 1 to the world map, native save slots (v3), name entry, options | Title picture M-VERIFIED; save format and options ENHANCEMENT, [TITLE_AND_SAVES.md](docs/trainman/TITLE_AND_SAVES.md) |
-| Battles (layers 1-3c) | Start, setup and screen; battle-script VM and ATB; monsters' attacks and magic, damage, palettes; the command window, targets and party Fight; victory, treasure, level-ups, defeat and escape; party magic and items next | M-VERIFIED, [BATTLE.md](docs/trainman/BATTLE.md) |
+| Battles (layers 1-3c) | Start, setup and screen; battle-script VM and ATB; monsters' attacks and magic, damage, palettes; the command window, targets, party Fight, spells, items and hand changes; victory, treasure, level-ups, defeat and escape; status side effects next | M-VERIFIED, [BATTLE.md](docs/trainman/BATTLE.md) |
 | Palettes | class_2 fades, blends and transforms | 400/400 jar vectors, [PALETTE.md](docs/trainman/PALETTE.md) |
 | Effect engine | Battle effects and the title logo (`btlefc.dat`, `btlanm.dat`) | Title M-VERIFIED, effect frames M-ASSET, [EFFECTS.md](docs/trainman/EFFECTS.md) |
 | Battle | In progress: damage/hit/status routines match the original jar's vectors; playable with Fight; magic, items and the victory stop with a debug continue | [BATTLE.md](docs/trainman/BATTLE.md) |

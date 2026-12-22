@@ -111,7 +111,7 @@ void Battle::begin(int formation, int bg, int palette, int bgm, int flags604, in
     f539.fill(0);
     f640 = 0;
     f679 = return_mode;                                                   // class_20.field_900
-    finished_ = false; learned_.clear(); result_rows_.clear(); result_paint_ = false; frame_fills_.clear();
+    finished_ = false; learned_.clear(); result_rows_.clear(); result_paint_ = false; frame_fills_.clear(); list_paints_.clear();
     f535.fill(0); f536.fill(0); f531 = false; f532 = f533 = 0;
     f554 = f573 = f578 = f580 = f592 = f594 = f595 = f596 = false;
     f553 = f563 = f564 = f581 = true;
@@ -942,20 +942,32 @@ void Battle::draw(Image& screen, const field::PanelFont& font) {           // me
         buffer1_ready_ = true;
         top_dirty_ = true;
     }
-    if (buffer1_party_) {                                                 // method_580: the party target window
+    for (const ListPaint& lp : list_paints_) {                            // buffer 1, in the order the update painted it
         mui::Painter b(buffer1_, font, jar_, &section15_);
-        b.fill(0, 160, 240, 136, 0xFF000000u);
-        b.window(0, 160, 160, 136); b.window(160, 160, 80, 136);
-        b.record(433, 0, 160); b.record(434, 0, 160);
-        for (int k = 0; k < 5; ++k) {
-            const int y = 170 + k * 25 + 1;
-            b.colour(0xFF808080u);
-            b.line(2, y - 2, 156, y - 2); b.line(162, y - 2, 236, y - 2);
-            const Actor& m = actors[std::size_t(k)];
-            if (m.f683 && m.f685) b.text(m.f685->name, 6, y, 9, 0xFFFFFFFFu);
+        switch (lp.op) {
+        case 1: b.fill(0, 160, 240, 136, 0xFF000000u); break;            // method_577
+        case 2: b.window(0, 160, 240, 96); b.window(0, 256, 240, 40); break;   // method_578
+        case 3:                                                           // method_579
+            b.window(0, 160, 240, 26); b.window(0, 186, 240, 70); b.window(0, 256, 240, 40);
+            if (!lp.name.empty()) b.text(lp.name, 8, 167, 9, 0xFFFFFFFFu);
+            break;
+        case 4:                                                           // method_580: the party target window
+            b.fill(0, 160, 240, 136, 0xFF000000u);
+            b.window(0, 160, 160, 136); b.window(160, 160, 80, 136);
+            b.record(433, 0, 160); b.record(434, 0, 160);
+            for (int k = 0; k < 5; ++k) {
+                const int y = 170 + k * 25 + 1;
+                b.colour(0xFF808080u);
+                b.line(2, y - 2, 156, y - 2); b.line(162, y - 2, 236, y - 2);
+                const Actor& m = actors[std::size_t(k)];
+                if (m.f683 && m.f685) b.text(m.f685->name, 6, y, 9, 0xFFFFFFFFu);
+            }
+            break;
+        default: break;
         }
-        buffer1_party_ = false;
+        top_dirty_ = true;
     }
+    list_paints_.clear();
     {                                                                     // buffer 0's battle area at field_537's shake offset
         const int ox = (f537[0] & 1) ? f537[1] : 0, oy = (f537[0] & 1) ? f537[2] : 0;
         for (int y = 0; y < 184; ++y) {
@@ -1040,9 +1052,9 @@ void Battle::draw(Image& screen, const field::PanelFont& font) {           // me
         }
         if (f553 && f554 && f549 == 2) {
             bool party_window = false;
+            if (f608 & 65536) add(9, [&] { copy1(0, 160, 0, 184, 240, 136); });   // buffer 1's list area over the HUD
             if ((f608 & 65536) && (f608 & 524288)) {
                 party_window = true;
-                add(9, [&] { copy1(0, 160, 0, 184, 240, 136); });
                 for (int k = 0; k < 5; ++k) {
                     const Actor& a = actors[std::size_t(k)];
                     if (!a.f683) continue;
@@ -1094,8 +1106,8 @@ void Battle::draw(Image& screen, const field::PanelFont& font) {           // me
                         add(9, [&p, blink] { p.icon(90, 222, 152 + blink * 12, 0, 6, 8); });
                     }
                 }
-            } else if (!party_window && f557 >= 3) {
-                unported_draw_ = true;                                    // the list screens (states 3..6)
+            } else if (!party_window && f557 >= 3 && f557 <= 6 && f558) {
+                draw_list(add, p);                                        // the list screens (states 3..6)
             }
             if (f573 && f577 <= 0 && (f574 & 32) == 0) {                  // method_591: the target cursor
                 auto cursor = [&](int k, int alpha) {                     // method_590
