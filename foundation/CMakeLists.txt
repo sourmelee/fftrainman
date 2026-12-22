@@ -71,7 +71,7 @@ target_link_libraries(trainman_mobile_party PUBLIC trainman_mobile_data)
 add_executable(trainman_party_probe src/party_probe.cpp)
 target_link_libraries(trainman_party_probe PRIVATE trainman_mobile_party)
 add_library(trainman_mobile_palette src/mobile_palette.cpp)
-target_include_directories(trainman_mobile_palette PUBLIC include)
+target_link_libraries(trainman_mobile_palette PUBLIC trainman_foundation)
 add_executable(trainman_mobile_palette_tests tests/mobile_palette_tests.cpp)
 target_link_libraries(trainman_mobile_palette_tests PRIVATE trainman_mobile_palette)
 target_compile_definitions(trainman_mobile_palette_tests PRIVATE
