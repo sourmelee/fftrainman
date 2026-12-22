@@ -30,7 +30,7 @@ ACTOR_FIELDS = (683, 686, 687, 688, 689, 690, 691, 692, 693, 694, 695, 696, 697,
 VM_ACTOR_FIELDS = (721, 722, 723, 724, 748, 756, 768, 771, 772, 773, 778, 779, 782, 797)
 TRACE_ACTOR_FIELDS = (694, 696, 725, 726, 744, 745, 749, 750, 793, 794, 795, 800, 802)
 TRACE_FIELDS = (541, 578, 580, 592, 593, 609, 610, 611, 634, 636, 549, 554, 555, 557, 559, 562, 573, 574, 575, 577,
-                545, 546, 547, 548, 550, 551, 552, 614, 615, 616, 624, 531, 533, 679)
+                545, 546, 547, 548, 550, 551, 552, 614, 615, 616, 624, 531, 533, 679, 595, 596)
 STATE_FIELDS = (545, 546, 549, 605, 606, 607, 610, 611, 612, 613, 627, 628, 630, 631)
 TITLE_KEYS = ["select", None, "select", None, None, "select", None, "select", None, None, "select", None, None,
               "select", None, None, "select", None, None, None]
@@ -48,6 +48,8 @@ def main():
     parser.add_argument("--bag", default="", help="put items into the jar's bag at the battle frame: id:count,...")
     parser.add_argument("--keys", default="", help="key presses during the battle: frame:key[+key],... (DoJa key names)")
     parser.add_argument("--trace", action="store_true", help="also write the jar's per-frame battle state (jar_trace.json)")
+    parser.add_argument("--member", default="", help="set party member fields in the jar before the dump: member:field[.index]=value,...")
+    parser.add_argument("--poke", default="", help="set battle actor fields before a frame, in both: frame:actor:field=value,...")
     parser.add_argument("--seed", type=int, default=20261221, help="java.util.Random seed at the battle frame")
     args = parser.parse_args()
     keys = {}
@@ -55,6 +57,11 @@ def main():
         f, names = item.split(":")
         keys[int(f)] = names.split("+")
     SEED = args.seed
+    pokes = {}
+    for item in filter(None, args.poke.split(",")):
+        f, k, fv = item.split(":")
+        n, v = fv.split("=")
+        pokes.setdefault(int(f), []).append((int(k), int(n), int(v)))
     oracle, mobile, probe, output = (Path(p).resolve() for p in (args.oracle, args.mobile, args.probe, args.output))
     if output == oracle or oracle in output.parents or output == mobile or mobile in output.parents:
         parser.error("output must be outside read-only source directories")
@@ -110,6 +117,12 @@ def main():
                 m781 = index["methods"]["class_16.method_781"]
                 if not jvm.call(m781[0], m781[1], m781[2], 4, f681).get("ret"):
                     jvm.set(F("class_16.field_681"), 0)
+        for item in filter(None, args.member.split(",")):    # member fields (class_7), read back by the dump
+            m, fv = item.split(":")
+            fld, v = fv.split("=")
+            n, _, idx = fld.partition(".")
+            c, name, d = index["fields"][f"class_7.field_{n}"]
+            jvm.set(F("class_20.field_993") + [int(m), f"{name}:{d}"] + ([int(idx)] if idx else []), int(v))
         if args.bag:                                          # items into the bag of field_1006's side (method_888's effect)
             side = jvm.get(F("class_20.field_1006"))
             order = list(jvm.get(F("class_20.field_1008"), depth=3)[side])
@@ -137,6 +150,9 @@ def main():
         jar_sounds = []
         phase2 = None
         for f in range(args.frames):
+            for k, n, v in pokes.get(f, []):
+                c, name, d = index["fields"][f"class_17.field_{n}"]
+                jvm.set(F("class_16.field_540") + [k, f"{name}:{d}"], v)
             jvm.glog(on=True)
             jvm.step(1, input=[[0, None, keys[f]]] if f in keys else None)
             frames.append(jvm.glog(on=False))
@@ -212,6 +228,9 @@ def main():
         for name in names:
             mask |= 1 << J.key_code(name)
         lines.append(f"key {f} {mask}")
+    for f, items in sorted(pokes.items()):
+        for k, n, v in items:
+            lines.append(f"poke {f} {k} {n} {v}")
     for s, row in enumerate(dump["j"][998]):
         lines.append(f"slots {s} " + " ".join(map(str, row)))
     for i, m in enumerate(dump["members"]):
@@ -415,6 +434,16 @@ def main():
             if call[1] == "drawString" and str(call[0]).startswith("img:") and call[4] < 120:
                 text, x, y = str(call[2]), call[3], call[4]
                 y = y if y < 24 + 10 else y + 24
+                boxes.append((x - 2, y - 13, x + 12 * len(text) + 4, y + 4))
+    # The party and enemy windows (method_699 / 701) are redrawn into buffer 0's rows 184..320 when
+    # field_608 bits 13 / 15 ask for it; buffer 0 is copied in place. (Buffer 1 strings at those
+    # rows get an unshifted box too: extra masking only.)
+    for f, calls in enumerate(frames):
+        if native_stop is not None and f >= native_stop:
+            continue
+        for call in calls:
+            if call[1] == "drawString" and str(call[0]).startswith("img:") and call[4] - 10 >= 184:
+                text, x, y = str(call[2]), call[3], call[4]
                 boxes.append((x - 2, y - 13, x + 12 * len(text) + 4, y + 4))
     # The list windows and the party target window (method_577..580) draw into buffer 1's rows
     # 160..296, which method_555 copies 24 lower while field_608 bit 16 is set.

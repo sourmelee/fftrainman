@@ -113,6 +113,7 @@ void Battle::begin(int formation, int bg, int palette, int bgm, int flags604, in
     f679 = return_mode;                                                   // class_20.field_900
     finished_ = false; learned_.clear(); result_rows_.clear(); result_paint_ = false; frame_fills_.clear(); list_paints_.clear();
     f535.fill(0); f536.fill(0); f531 = false; f532 = f533 = 0;
+    f529 = false; f530 = {};
     f554 = f573 = f578 = f580 = f592 = f594 = f595 = f596 = false;
     f553 = f563 = f564 = f581 = true;
     f597 = 0; f665 = false;
@@ -611,21 +612,7 @@ void Battle::setup() {                                                    // met
     if (f607 & 6) f628 = f613;
     // method_608: the background picture (bganm.dat entry, bg.dat images in slots 3..)
     bg_.reset();
-    if (const doja::Bytes* bganm = chapter_.find("bganm.dat"))
-        if (const doja::Bytes* bg = chapter_.find("bg.dat"))
-            if (f601 >= 0 && f601 < int(u32(*bganm, 0) / 4) - 1) {
-                bg_.load(*bganm, int(u32(*bganm, f601 << 2)));
-                for (int k = 0; k < bg_.n_images && k < 2; ++k) {
-                    bg_.bind(k, -1);
-                    const int id = bg_.ids[std::size_t(k)];
-                    if (id >= 0 && has_entry(*bg, id)) {
-                        std::optional<doja::assets::PalettedImage> img;
-                        try { img = doja::assets::pack_entry_paletted(*bg, id, f602); } catch (const std::exception&) {}
-                        set_slot(k + 3, std::move(img));
-                        bg_.bind(k, k + 3);
-                    }
-                }
-            }
+    load_background(f601, f602);
     buffer_dirty_ = true;                                                 // method_609 / 701 / 699 into buffer 0
     if (f681 > 0 && script_hook(0, f681))                                // the formation script's init hook, once per actor
         for (Actor& a : actors) if (a.f683 && script_start(0, &a, 0, f681)) script_run();
@@ -692,7 +679,7 @@ bool Battle::waits() {                                                    // met
     if (f610 & 32) { if (f536[0] & 17) waiting = true; else f610 &= ~32; }   // field_536
     if (f610 & 256) { if (f578) waiting = true; else f610 &= ~256; }      // the top message
     if (f610 & 512) { if (f580 && !f581) waiting = true; else f610 &= ~512; }   // the bottom message
-    if (f610 & 1024) f610 &= ~1024;                                       // field_529 (background fade)
+    if (f610 & 1024) { if (f529) waiting = true; else f610 &= ~1024; }    // field_529 (background fade)
     return waiting;
 }
 void Battle::escape_keys(bool& skip) {                                    // case 1's held-key block
@@ -796,7 +783,7 @@ void Battle::frame() {                                                    // met
             }
         }
     }
-    if (f580) unported("bottom message");                                 // method_597
+    if (f580) bottom_step();                                              // method_597
     else if (f553 && f549 == 2 && stop_ == Stop::none) {
         if (f554) command_menu();                                         // method_582
         else {
@@ -823,6 +810,7 @@ void Battle::frame() {                                                    // met
     fx_->sounds.clear();
     shake_step(f538);                                                     // method_607 (538, then 537)
     shake_step(f537);
+    background_step();                                                    // field_529: method_609
     mfx::fade_tick(f535);                                                 // method_598(field_535), (field_536)
     mfx::fade_tick(f536);
     mpal::step_fx(palettes);                                              // class_2.method_75
@@ -915,6 +903,27 @@ void Battle::party_window(mui::Painter& p) {                              // met
         p.system(187, y + 12 + 1, 0, 64, 48, 7);
     }
 }
+bool Battle::load_background(int bg, int palette) {                       // method_608
+    const doja::Bytes* bganm = chapter_.find("bganm.dat");
+    const doja::Bytes* bgd = chapter_.find("bg.dat");
+    if (!bganm) return false;
+    if (bg < 0 || bg >= int(u32(*bganm, 0) / 4) - 1) return false;
+    if (!bgd) return false;
+    bg_.reset();
+    bg_.load(*bganm, int(u32(*bganm, bg << 2)));
+    for (int k = 0; k < bg_.n_images && k < 2; ++k) {
+        bg_.bind(k, -1);
+        const int id = bg_.ids[std::size_t(k)];
+        if (id >= 0 && has_entry(*bgd, id)) {
+            std::optional<doja::assets::PalettedImage> img;
+            try { img = doja::assets::pack_entry_paletted(*bgd, id, palette); } catch (const std::exception&) {}
+            set_slot(k + 3, std::move(img));
+            bg_.bind(k, k + 3);
+        }
+    }
+    f539[14] = f539[15] = f539[16] = 0;
+    return true;
+}
 void Battle::draw_background(Image& target) {                             // method_609
     mfx::Canvas cv{target};
     cv.fill(0, 0, 240, 184, 0, 0, 0, 255);
@@ -979,6 +988,13 @@ void Battle::draw(Image& screen, const field::PanelFont& font) {           // me
                 if (m.f683 && m.f685) b.text(m.f685->name, 6, y, 9, 0xFFFFFFFFu);
             }
             break;
+        case 5: b.window(0, 160, 240, 136); bottom_pen_ = 16; break;      // method_595
+        case 6:                                                           // method_597: one character
+            b.text(lp.name, bottom_pen_, lp.y, 9, lp.colour);
+            bottom_pen_ += b.width(lp.name);
+            break;
+        case 7: bottom_pen_ = 16; break;
+        case 8: b.window(0, 160, 240, 136); break;
         default: break;
         }
         top_dirty_ = true;
@@ -990,8 +1006,8 @@ void Battle::draw(Image& screen, const field::PanelFont& font) {           // me
             const int sy = y - oy;
             for (int x = 0; x < 240; ++x) {
                 const int sx = x - ox;
-                screen.pixels[std::size_t(y) * 240 + std::size_t(x)] =
-                    (sx >= 0 && sx < 256 && sy >= 0 && sy < 336) ? buffer0_.pixels[std::size_t(sy) * 256 + std::size_t(sx)] : 0xFF000000u;
+                // Uncovered by the shake: the display keeps the previous frame's pixels (no clear).
+                if (sx >= 0 && sx < 240 && sy >= 0 && sy < 184) screen.pixels[std::size_t(y) * 240 + std::size_t(x)] = buffer0_.pixels[std::size_t(sy) * 256 + std::size_t(sx)];
             }
         }
     }
@@ -1024,8 +1040,17 @@ void Battle::draw(Image& screen, const field::PanelFont& font) {           // me
     for (const mfx::Picture* ov : overlays) add(ov->prio, [&cv, ov, &images] { mfx::draw_picture(cv, *ov, images); });
     fade(f535, 184, 11);
     if (f580) {
-        unported("bottom message");
+        add(9, [&] { copy1(0, 160, 0, 184, 240, 136); });                 // method_16(1, 0, 184, 0, 160, 240, 136, 9)
+        if (!f581 && (f590 || (f582_set && f583 >= int(f582.size())))) {
+            const int y = 311 + f587 / 4 % 2;
+            add(9, [&p, y] { p.colour(0xFFFFFFFFu); p.icon(226, y, 26, 49, 12, 7); });   // class_0.method_19(0 (icon_all), 226, y, 26, 49, 12, 7, 9)
+        }
     } else {
+        if (f608 & (8192 | 32768)) {                                      // method_699 / 701 into buffer 0
+            mui::Painter b0(buffer0_, font, jar_, &section15_);
+            if (f608 & 8192) { party_window(b0); f608 &= -8193; }
+            if (f608 & 32768) { enemy_window(b0); f608 &= -32769; }
+        }
         if ((f608 & 65536) == 0) {
             add(9, [&] {
                 for (unsigned y = 184; y < 320; ++y)                      // method_16(0, 0, 184, 0, 184, 240, 136, 9)

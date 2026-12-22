@@ -29,6 +29,10 @@ struct ActorGfx {
     mfx::Picture second;                    // f817
     std::array<mfx::Picture*, 2> body{};    // f818
     mfx::Picture overlay;                   // f819
+    // The jar's field_86 points at one of two picture objects (field_818); here the current
+    // one always lives in obj->pic, the other in `second`. swapped: obj->pic holds the jar's
+    // field_817 object (class_16.method_771 exchanges them).
+    bool swapped = false;
     mfx::Effect* attack = nullptr;          // f751 (the swing / cast effect)
     mfx::Effect* stand = nullptr;           // f752 (the standing effect, field_753..755)
 };
@@ -111,6 +115,9 @@ public:
     std::array<int, 13> f649{};             // actors with queued actions
     std::array<int, 17> f539{};             // battle-wide regen / degen (method_816)
     bool f553 = false, f554 = false, f564 = false, f573 = false;
+    std::u32string f582;                    // the bottom message (null: f582_set false)
+    bool f582_set = false, f590 = false;
+    int f583 = 0, f585 = 0, f586 = 0, f587 = 0, f588 = 0, f589 = 0, f591 = -1;
     bool f578 = false, f580 = false, f581 = false, f592 = false, f594 = false, f595 = false, f596 = false;
     int f579 = 0, f614 = 0, f615 = 0, f616 = 0, f617 = 0, f618 = 0;
     bool f593 = false, f665 = false;
@@ -136,6 +143,8 @@ public:
     std::array<int, 10> f625{}, f626{};     // dropped items, counts
     mpal::Bank palettes;                    // class_2's palettes of the image slots
 
+    std::array<int, 256> ops_run{};         // coverage: battle-script ops executed (tools only)
+    std::array<int, 64> kinds_run{};        // coverage: action kinds stepped (tools only)
 private:
     // setup and actors
     void setup();                           // method_553 case 0
@@ -190,7 +199,43 @@ private:
     void draw_list(const DrawQueue& add, mui::Painter& p);   // method_555 for states 3..6
     // Buffer 1 paints the list code makes (drawn by draw()): 1 = black over 0,160,240,136,
     // 2 = method_578's windows, 3 = method_579's windows with the caster's name.
-    struct ListPaint { int op; std::string name; };
+    // ops 5..8: the bottom message (method_595 / 597): 5 = window over 0,160,240,136 and the pen
+    // back to x 16; 6 = one character at the pen (y, colour), the pen advancing by its width;
+    // 7 = the pen back to x 16 (a new line); 8 = the window alone (the message closed).
+    struct ListPaint { int op; std::string name; int y = 0; std::uint32_t colour = 0xFFFFFFFFu; };
+    int bottom_pen_ = 16;                   // field_584 (kept on the drawing side: it needs the font)
+    void bottom_open(const std::string&);   // method_595
+    void bottom_close();                    // method_596
+    void bottom_step();                     // method_597
+    // Layer 3b-4 (mobile_battle_script.cpp)
+    bool f529 = false;                      // the background's palettes are fading
+    std::array<mfx::Effect*, 2> f530{};     // background effects (method_611)
+    const mdata::Magic* magic_or_null(int id) const;   // class_20.method_939
+    void swap_picture(Actor&);              // field_86 = the other of field_818
+    bool is_second(const Actor&, const mfx::Picture*) const;   // picture == field_817
+    void palette_fade_group(int which, int colour, int s, int frames, bool reverse);   // method_802
+    void tint_group(int which);             // method_803
+    void show_group(int which, bool show);  // method_805
+    void event_group(int which, bool on, bool revive);   // method_807
+    void palette_flash(Actor*, int colour);  // method_756
+    void palette_flash_targets(int colour); // method_757
+    void palette_tint_targets(int colour);  // method_759
+    void palette_fade(Actor*, int colour, int s, int frames, bool reverse);   // method_801
+    void show_actor(Actor*, bool show);     // method_804
+    void event_mark(Actor*, bool on, bool revive);   // method_806
+    void background_tint(int colour, int s, int frames, bool reverse);   // method_610
+    bool load_background(int bg, int palette);   // method_608
+    bool background_effect(int layer, int bank, int entry, int variant);   // method_611
+    void background_effect_stop(int layer); // method_612
+    mfx::Effect* script_effect(int kind, int entry, Actor* a, Actor* t, int variant);   // method_800
+    void background_step();                 // case 1's field_529 block (method_609 when a fade runs)
+    void kind_cover(Actor&);                // method_769 (13)
+    void kind_transform(Actor&);            // method_771 (21)
+    void kind_appear(Actor&);               // method_772 (22)
+    void kind_revive_all(Actor&);           // method_776 (29)
+    void kind_self_destruct(Actor&);        // method_777 (32)
+    void kind_pass_on(Actor&);              // method_778 (33)
+    void monster_show(Actor&);              // method_671
     std::vector<ListPaint> list_paints_;
     bool cannot_act(Actor&);                // method_741
     bool step_forward(Actor&, int frames);  // method_746
@@ -218,6 +263,7 @@ private:
     static void fade_to(std::array<int, 11>&, int colour, int a0, int a1, int frames, bool reverse);   // method_602
     void key_wait(int frames);              // method_643
     std::string sys_text(int index) const;  // class_20.method_950 with the battle's tags
+    std::string expand(std::string) const;   // class_20.method_1052: the tags of field_879
     void victory();                         // method_566 (phase 3)
     void defeat();                          // method_567 (4)
     void escape();                          // method_568 (5)

@@ -24,13 +24,7 @@ std::string Battle::sys(int index) const {
 }
 std::string Battle::bem(int index) const {
     if (index < 0 || std::size_t(index) >= bem_.size()) throw JavaException("bem_index");
-    std::string s = bem_[std::size_t(index)];
-    auto resolve = [](const std::string& tag, long n, const void* ctx) -> std::string {
-        const auto& g = *static_cast<const mparty::GameState*>(ctx);
-        return tag == "cha" && n >= 0 && std::size_t(n) < g.members.size() ? g.members[std::size_t(n)].name : std::string();
-    };
-    try { if (doja::assets::has_tags(s)) s = doja::assets::expand_tags(s, resolve, &g_); } catch (const std::exception&) {}
-    return s;
+    return expand(bem_[std::size_t(index)]);                             // class_20.method_1052
 }
 void Battle::top_message(const std::string& text, int time) {             // method_592
     top_icon_ = 0;
@@ -505,6 +499,7 @@ bool Battle::script_run() {
     while (pc != 0) {
         const int op = u8(b, pc);
         fr->v[6] = op;
+        ++ops_run[std::size_t(op)];
         ++pc;
         switch (op) {
         case 1: pc += s16(b, pc); break;                                 // JMP (relative to the rel word)
@@ -620,8 +615,8 @@ bool Battle::script_run() {
         }
         case 13: f578 = false; break;
         case 14: f610 |= 256; yield = true; go = false; break;
-        case 15: unported("bottom message"); pc += 2; break;              // method_595 (story dialogue)
-        case 16: f580 = false; f581 = true; break;                        // method_596
+        case 15: bottom_open(bem(s16(b, pc))); pc += 2; break;            // method_595 (story dialogue)
+        case 16: bottom_close(); break;                                   // method_596
         case 17: f610 |= 512; yield = true; go = false; break;
         case 21: {                                                        // ANIM
             const int id = u8(b, pc);
@@ -668,6 +663,24 @@ bool Battle::script_run() {
             const int axis = u8(b, pc), amp = u8(b, pc + 1), n = u8(b, pc + 2);
             pc += 3;
             if (Actor* a = selected()) gfx[std::size_t(a->f684)].obj->wobble(axis, amp, n);
+            break;
+        }
+        case 80: {                                                        // MOVE
+            const int mode = u8(b, pc), x = s16(b, pc + 1), y = s16(b, pc + 3), frames = u8(b, pc + 5);
+            pc += 6;
+            if (Actor* a = selected()) {
+                mfx::Obj& o = *gfx[std::size_t(a->f684)].obj;
+                switch (mode) {
+                case 0: case 3:
+                    if (mode == 0) o.anchor(o.ax + x, o.ay + y); else o.anchor(x, y);
+                    walk_to(*a, o.ax, o.ay, -1, -1);                      // method_744
+                    if (a->f687 == 1) { a->f813 = o.ax; a->f814 = o.ay; }
+                    break;
+                case 1: home(*a, frames, true); break;                    // method_745
+                case 2: step_forward(*a, frames); break;                  // method_746
+                default: break;
+                }
+            }
             break;
         }
         case 82: f610 |= 4; yield = true; go = false; break;            // MOVE_WAIT
@@ -736,7 +749,13 @@ bool Battle::script_run() {
         case 241: f546 = 3; go = false; break;
         case 242: set_phase(5); go = false; break;
         case 247: f594 = true; break;
-        case 253: unported("open menu"); go = false; break;               // method_677 + field_723 bit 19 (layer 3)
+        case 253: {                                                       // OPEN_MENU
+            Actor& a = actors.at(std::size_t(fr->v[3]));
+            command_queue(a);                                             // method_677
+            a.f723 |= 524288;
+            go = false;
+            break;
+        }
         case 254: actors.at(std::size_t(fr->v[3])).f756 = 0; [[fallthrough]];
         case 255: {
             if (fr->v[1] != 100) {
@@ -746,35 +765,240 @@ bool Battle::script_run() {
             }
             return end_frame();
         }
-        // Presentation and action ops of later layers: their operands are skipped and the op is
-        // named in unported(); the script continues.
-        case 22: pc += 3; unported("palette"); break;
-        case 23: pc += 1; unported("palette"); break;
-        case 24: pc += 6; unported("fade"); break;
-        case 25: pc += 1; unported("fade"); break;
-        case 26: pc += 1; unported("fade"); break;
-        case 27: pc += 6; unported("effect"); break;
-        case 50: pc += 3; unported("shake"); break;
-        case 51: unported("shake"); break;
-        case 52: pc += 2; unported("background"); break;
-        case 53: pc += 4; unported("transform"); break;
-        case 54: pc += 6; unported("background effect"); break;
-        case 56: pc += 4; unported("player model"); break;
-        case 60: unported("action 29"); yield = true; go = false; break;
+        case 22: {                                                        // PALETTE
+            const int who = u8(b, pc), mode = u8(b, pc + 1), c = int(mfx::jar_colour(u8(b, pc + 2)));
+            if (u8(b, pc + 2) >= 27) throw JavaException("field_872");
+            pc += 3;
+            if (mode == 0) {
+                if (who == 0) { if (Actor* a = selected()) palette_flash(a, c); }   // method_756
+                else if (who == 1) palette_flash_targets(c);                  // method_757
+            } else if (mode == 1) {
+                if (who == 0) { if (Actor* a = selected()) target_tint(*a, c, 0); }   // method_758
+                else if (who == 1) palette_tint_targets(c);                   // method_759
+            }
+            break;
+        }
+        case 23: tint_group(u8(b, pc++)); break;                         // PALETTE_RESET (method_803)
+        case 210: {                                                       // PALETTE_FADE (method_802)
+            const int which = u8(b, pc), ci = u8(b, pc + 1), s = u8(b, pc + 2), n = u8(b, pc + 3);
+            const bool rev = u8(b, pc + 4) != 0;
+            pc += 5;
+            if (ci >= 27) throw JavaException("field_872");
+            palette_fade_group(which, int(mfx::jar_colour(ci)), s, n, rev);
+            break;
+        }
+        case 24: {                                                        // FADE
+            const int which = u8(b, pc), ci = u8(b, pc + 1), a0 = u8(b, pc + 2), a1 = u8(b, pc + 3), n = u8(b, pc + 4);
+            const bool rev = u8(b, pc + 5) != 0;
+            pc += 6;
+            if (ci >= 27) throw JavaException("field_872");
+            const int c = int(mfx::jar_colour(ci));
+            if (which == 0) fade_to(fx_->flash, c, a0, a1, n, rev);       // method_602(field_534)
+            else if (which == 1) fade_to(f536, c, a0, a1, n, rev);        // method_602(field_536)
+            else if (which == 2) background_tint(c, a1, n, false);        // method_610
+            break;
+        }
+        case 25: {                                                        // FADE_OFF
+            const int which = u8(b, pc++);
+            if (which == 0) fx_->flash[0] &= -64;                         // method_604
+            else if (which == 1) f536[0] &= -64;
+            else if (which == 2) background_tint(-1, 0, 1, true);
+            break;
+        }
+        case 26: {                                                        // FADE_WAIT
+            const int which = u8(b, pc++);
+            if (which == 0) f610 |= 16; else if (which == 1) f610 |= 32; else if (which == 2) f610 |= 1024;
+            yield = true; go = false;
+            break;
+        }
+        case 27: {                                                        // EFFECT
+            const int spread = u8(b, pc), hit_only = u8(b, pc + 1), kind = u8(b, pc + 2), entry = s16(b, pc + 3), variant = u8(b, pc + 5);
+            pc += 6;
+            Actor& a = actors.at(std::size_t(fr->v[7]));
+            math_.select_hand(&a, a.f748);                                // method_749
+            if (spread == 0) {
+                Actor* t = &actors.at(std::size_t(fr->v[8]));
+                if (hit_only == 0 || (t->f723 & 1008) != 0) script_effect(kind, entry, &a, t, variant);
+            } else if (spread == 1) {
+                for (int k = 0; k < f634; ++k)
+                    if (hit_only == 0 || (f635[std::size_t(k)]->f723 & 1008) != 0) script_effect(kind, entry, &a, f635[std::size_t(k)], variant);
+            }
+            break;
+        }
+        case 50: {                                                        // SHAKE
+            const int x = u8(b, pc), y = u8(b, pc + 1), n = u8(b, pc + 2);
+            pc += 3;
+            shake_start(f537, x, y, n);
+            break;
+        }
+        case 51: shake_stop(f537); break;
+        case 52: {                                                        // BACKGROUND
+            const int bg = u8(b, pc), pal = u8(b, pc + 1);
+            pc += 2;
+            load_background(bg, pal);
+            draw_background(buffer0_);                                    // method_609(method_1062(0))
+            break;
+        }
+        case 53: {                                                        // TRANSFORM
+            const int model = s16(b, pc), pal = u8(b, pc + 2);
+            const bool restart = u8(b, pc + 3) != 0;
+            pc += 4;
+            Actor* a = selected();
+            if (a && a->f687 == 1) { a->f723 |= 16384; reshape(*a, model, pal, restart); yield = true; go = false; }
+            break;
+        }
+        case 54: {                                                        // BACKGROUND_EFFECT
+            const int on = u8(b, pc), layer = u8(b, pc + 1), bank = u8(b, pc + 2), entry = s16(b, pc + 3), variant = u8(b, pc + 5);
+            pc += 6;
+            static constexpr int banks[6] = {1, 2, 3, 4, 5, 6};          // field_526
+            if (on == 0) { if (bank >= 6) throw JavaException("field_526"); background_effect(layer, banks[bank], entry, variant); }
+            else background_effect_stop(layer);
+            break;
+        }
+        case 56: {                                                        // PLAYER_MODEL
+            const int sheet = s16(b, pc), pal = u8(b, pc + 2), anim = u8(b, pc + 3);
+            pc += 4;
+            Actor* a = selected();
+            if (a && a->f687 == 0) {
+                mparty::MemberStatus& m = *a->f685;                       // field_192..195
+                m.custom_gfx = sheet != 0; m.f193 = sheet; m.f194 = pal; m.f195 = anim;
+                party_sprite(*a);                                         // method_647
+                pose(*a);                                                 // method_742
+            }
+            break;
+        }
+        case 60:                                                          // REVIVE_ALL: action 29
+            if (Actor* a = selected()) queue_action(*a, 29, false);
+            yield = true; go = false;
+            break;
         case 61: pc += 1; unported("guest"); break;
-        case 80: pc += 6; unported("move"); break;
-        case 104: unported("command"); return end_frame();
-        case 105: unported("turn reset"); break;
-        case 110: unported("attack"); return end_frame();
-        case 210: pc += 5; unported("palette fade"); break;
-        case 220: case 221: pc += 1; unported("show / hide"); break;
+        case 104: {                                                       // COMMAND
+            const int command = u8(b, pc++);
+            if (Actor* a = selected()) {
+                f578 = false;
+                while (a->f793) end_action(*a);
+                queue_command(*a, command);                               // method_684
+                a->f723 &= -2097153;
+                a->f723 |= 1048576;
+                script_pop();
+                return false;
+            }
+            break;
+        }
+        case 105:                                                         // TURN_RESET
+            if (Actor* a = selected()) {
+                reset_turn(*a); cancel_charge(*a);
+                end_timer663(*a); end_timer664(*a); end_timer665(*a);
+                start_turn(*a);
+            }
+            break;
+        case 110: {                                                       // ATTACK
+            const int sub = u8(b, pc), heal_flag = u8(b, pc + 1), self_frame = u8(b, pc + 2), ind = u8(b, pc + 3);
+            int power = s16(b, pc + 4);
+            const bool heal = heal_flag != 0;
+            pc += 6;
+            if (ind == 1) power = value(3, power);
+            Actor* a = selected();
+            switch (sub) {
+            case 0: {
+                const int el = u8(b, pc), race = u8(b, pc + 1), st = s16(b, pc + 2);
+                pc += 4;
+                if (a) {
+                    math_.select_hand(a, a->f748);                        // method_749
+                    a->f718 = power; a->f719 = el; a->f720 = race;
+                    attack_bits(a, st);
+                    sync_math(); math_.normal_attack(*a, heal); unsync_math();   // method_711
+                    a->f718 = 100; a->f719 = 0; a->f720 = 0;
+                    clear_attack_bits(a);
+                }
+                break;
+            }
+            case 1: case 2: {
+                const int ind2 = u8(b, pc);
+                int pw = s16(b, pc + 1);
+                const int el = u8(b, pc + 3), race = u8(b, pc + 4), st = s16(b, pc + 5);
+                pc += 7;
+                if (ind2 == 1) pw = value(3, pw);
+                if (a) {
+                    a->f718 = power; a->f719 = el; a->f720 = race;
+                    attack_bits(a, st);
+                    sync_math(); math_.spell_attack(*a, sub == 1, heal, pw); unsync_math();   // method_712
+                    a->f718 = 100; a->f719 = 0; a->f720 = 0;
+                    clear_attack_bits(a);
+                }
+                break;
+            }
+            case 3: {
+                const int spell = s16(b, pc);
+                pc += 2;
+                if (a && spell > 0) {
+                    a->f718 = power; a->f779 = spell;
+                    sync_math(); math_.magic_attack(*a); unsync_math();    // method_721
+                    a->f718 = 100;
+                }
+                break;
+            }
+            case 4: {
+                const int which = u8(b, pc);
+                const int lo = static_cast<std::int8_t>(b.at(std::size_t(pc + 1)));
+                const int span = static_cast<std::int8_t>(b.at(std::size_t(pc + 2))) - lo;
+                const int vbank = u8(b, pc + 3), vkey = s32(b, pc + 4);
+                pc += 8;
+                if (!a) throw JavaException("NullPointerException");
+                for (int k = 0; k < f634; ++k) {
+                    Actor& t = *f635[std::size_t(k)];
+                    if (((a->f724 & 8192) == 0 || t.f717 == 0) && (t.f722 & 3072) == 0 && (t.f721 & 192) == 0) {
+                        const int saved = fr->v[4];
+                        fr->v[4] = self_frame == 0 ? saved : t.f684;
+                        int v = value(vbank, vkey) * power / 100;
+                        fr->v[4] = saved;
+                        v += v * (math_.rand(span * 100) + lo * 100) / 10000;
+                        if (which == 0) {
+                            t.f726 -= heal ? -v : v;
+                            t.f723 |= 25;
+                            sync_math(); math_.clamp_hp_delta(t); unsync_math();   // method_708
+                        } else if (which == 1) {
+                            t.f728 -= heal ? -v : v;
+                            t.f723 |= 41;
+                            t.f728 = std::min(std::max(t.f728, -999), 999);
+                        }
+                    } else t.f723 |= 2;
+                }
+                break;
+            }
+            case 5: {
+                const int what = s16(b, pc);
+                pc += 2;
+                if (a && what > 0)
+                    for (int k = 0; k < f634; ++k) {
+                        Actor& t = *f635[std::size_t(k)];
+                        const mdata::Monster* m = t.f686 >= 0 && std::size_t(t.f686) < t_.monsters.size() && t_.monsters[std::size_t(t.f686)] ? &*t_.monsters[std::size_t(t.f686)] : nullptr;
+                        if (!m) continue;                                 // class_20.method_937: null
+                        if (what == 1) {                                  // method_722: gil
+                            f617 = std::max(1, m->f484 / 4);
+                            g_.gil[std::size_t(g_.item_side)] = std::min(std::max(g_.gil[std::size_t(g_.item_side)] + f617, 0), g_.f986);   // method_893
+                        } else if (what == 2) {                           // method_723: an item
+                            f618 = m->f494[2];
+                            mparty::Progression(t_, g_).add_item(f618, 1);   // method_888
+                        }
+                    }
+                break;
+            }
+            default: break;
+            }
+            break;
+        }
+        case 220: show_group(u8(b, pc++), true); break;                  // SHOW (method_805)
+        case 221: show_group(u8(b, pc++), false); break;                 // HIDE
         case 245:                                                         // method_725(false): show the damage
             sync_math(); math_.build_targets(nullptr); unsync_math();
             f592 = true; f593 = false;
             yield = true; go = false;
             break;
         case 246: f595 = true; f596 = false; yield = true; go = false; break;   // method_728(false): commit it
-        case 250: case 251: case 252: pc += 1; unported("event start"); break;
+        case 250: event_group(u8(b, pc++), true, false); break;          // method_807
+        case 251: event_group(u8(b, pc++), true, true); break;
+        case 252: event_group(u8(b, pc++), false, false); break;
         default: return end_frame();                                      // every op without a handler ends the script
         }
         if (!go) break;
@@ -987,7 +1211,13 @@ void Battle::atb() {                                                      // met
 void Battle::status_ticks(bool& blocked) {                                // method_565, label565
     if (f539[16] > 0) {
         f539[16] -= 16;
-        if (f539[16] <= 0) { f539[16] = 0; unported("field magic"); f611 = 8; f610 |= 2; blocked = true; return; }
+        if (f539[16] <= 0) {                                              // the field magic ends: method_610 back
+            f539[16] = 0;
+            static constexpr int colours[8] = {2, 4, 5, 1, 0, 3, 25, 7};  // field_521
+            for (int k = 0; k < 8; ++k) if (f539[14] & (1 << k)) background_tint(int(mfx::jar_colour(colours[k])), 128, 8, true);
+            f611 = 8; f610 |= 2; blocked = true;
+            return;
+        }
     }
     bool hp = false, mp = false;
     if (f539[12] > 0) { f539[12] -= 16; if (f539[12] <= 0) { f539[12] = (f605 << 4) / 4; hp = true; } }

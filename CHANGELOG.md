@@ -7,6 +7,23 @@ canonical version is `VERSION` (mirrored in `CMakeLists.txt` and
 
 ## [Unreleased]
 
+## [0.0.25] - 2026-12-22
+
+### Added
+- Battle layer 3b-4: every remaining battle-script op but 61 (palettes, fades, background tint,
+  effects, shakes, background, transform, party model, move, command, turn reset, attack,
+  show / hide, event marks) and action kinds 13, 21, 22, 23, 29, 32, 33.
+- Battle layer 3d: the bottom message (`method_595`..`597`) with its key icon.
+- `verify_battle.py --poke` and `--member`; field_595 / 596 in the per-frame comparison;
+  `trainman_battle_probe` writes the ops and action kinds it ran (`_coverage.txt`).
+- Contract `trainman/mobile-battle-layer3b4-3d-v1`: nine battles M-VERIFIED every frame.
+
+### Fixed
+- The field_595 block clears absent or unflagged actors' results too (jar build).
+- Battle text tags: `abc` names the command and `abp` the ability; `bsv` / `blv` resolved.
+- A shake leaves the uncovered screen pixels as they were; the enemy / party windows are
+  redrawn when field_608 asks.
+
 ## [0.0.24] - 2026-12-22
 
 ### Added

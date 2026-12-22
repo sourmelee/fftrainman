@@ -383,7 +383,8 @@ void Battle::field_magic_end(bool wait) {                                 // met
     f539[14] = m.f161;
     f539[15] = m.f159[4];
     f539[16] = m.f159[5] * f605 << 4;
-    for (int k = 0; k < 8; ++k) if (f539[14] & (1 << k)) unported("field magic");   // method_610 (background tint)
+    static constexpr int colours[8] = {2, 4, 5, 1, 0, 3, 25, 7};       // field_521
+    for (int k = 0; k < 8; ++k) if (f539[14] & (1 << k)) background_tint(int(mfx::jar_colour(colours[k])), 128, 10, false);   // method_610
     if (wait) { f611 = 10; f610 |= 2; }
     f597 = 0;
 }
@@ -456,165 +457,168 @@ bool Battle::apply_damage() {                                             // fie
     bool any = false;
     for (int k = 0; k < 13; ++k) {
         Actor& a = actors[std::size_t(k)];
-        if (!a.f683 || (a.f723 & 1024) == 0) continue;
-        a.f801 = false;
-        pose(a);
-        const int before = a.f721;
-        bool acted = false;
-        a.f727 += a.f726; a.f729 += a.f728; a.f731 |= a.f730; a.f733 |= a.f732;
-        a.f726 = a.f728 = a.f730 = a.f732 = 0;
-        bool result;
-        if (a.f723 & 65536) {
-            kill(a, true);
+        // The jar build sends an absent actor or one without bit 10 straight to the clearing
+        // tail below (the research decompile's structure skips it).
+        if (a.f683 && (a.f723 & 1024) != 0) {
+            a.f801 = false;
             pose(a);
-            result = true;
-        } else {
-            result = false;
-            bool done = false;
-            if (a.f727 != 0) {
-                a.f694 += a.f727;
-                if (a.f810) { a.f694 = a.f811; a.f811 = 0; }
-                a.f810 = false;
-                if (a.f727 < 0) { a.f758 |= 512; ++a.f760; if (a.f694 <= 0) a.f694 = 0; }
-                else if (a.f694 > a.f693) a.f694 = a.f693;
-            }
-            if (a.f729 != 0) {
-                a.f696 += a.f729;
-                if (a.f696 < 0) a.f696 = 0; else if (a.f696 > a.f695) a.f696 = a.f695;
-            }
-            if (a.f731 != 0) {
-                const int cure = a.f721 & a.f731;
-                if ((cure & 128) == 0) {
-                    int b;
-                    if ((b = cure & 64)) a.f721 &= ~(b | 256);
-                    if ((b = cure & 320)) a.f721 &= ~b;
-                    if ((b = cure & 24588)) a.f721 &= ~b;
-                    if ((b = cure & 1536)) { a.f721 &= ~b; reset_turn(a); }
-                    if (cure & 3) a.f721 &= -4;
-                    if ((b = cure & 4096)) { a.f721 &= ~b; a.f761[5] = 0; a.f761[31] = 0; reset_turn(a); }
-                    if ((b = cure & 2048)) { a.f721 &= ~b; a.f761[32] = 0; a.f761[33] = 0; reset_turn(a); }
-                    if ((b = cure & 48)) { a.f721 &= ~b; a.f723 |= 16384; }
-                } else {
-                    if ((a.f723 & INT_MIN) == 0 && a.f687 != 1)
-                        a.f694 += std::max(a.f693 / 16 + math_.rand(std::max(0, a.f693 / 16)), 1);
-                    else a.f694 = a.f693;
-                    if (a.f694 > a.f693) a.f694 = a.f693;
+            const int before = a.f721;
+            bool acted = false;
+            a.f727 += a.f726; a.f729 += a.f728; a.f731 |= a.f730; a.f733 |= a.f732;
+            a.f726 = a.f728 = a.f730 = a.f732 = 0;
+            bool result;
+            if (a.f723 & 65536) {
+                kill(a, true);
+                pose(a);
+                result = true;
+            } else {
+                result = false;
+                bool done = false;
+                if (a.f727 != 0) {
+                    a.f694 += a.f727;
+                    if (a.f810) { a.f694 = a.f811; a.f811 = 0; }
+                    a.f810 = false;
+                    if (a.f727 < 0) { a.f758 |= 512; ++a.f760; if (a.f694 <= 0) a.f694 = 0; }
+                    else if (a.f694 > a.f693) a.f694 = a.f693;
                 }
-            }
-            if (a.f733 != 0 && (a.f721 & 192) == 0 && a.f694 > 0) {
-                bool stop = false;
-                if (a.f733 & 128) a.f694 = 0;
-                else if (a.f733 & 64) {
-                    if (a.f687 == 1) a.f694 = 0;
-                    else { clear_status(a); reset_turn(a); a.f721 |= 64; }
-                } else if ((a.f733 & 256) && [&] {                       // method_729
-                               if ((a.f721 & 256) == 0) { a.f761[18] = 0; a.f721 |= 256; }
-                               else {
-                                   a.f761[18] += 5;
-                                   if (a.f761[18] >= 20) {
-                                       a.f721 &= -257;
-                                       if (a.f687 == 1) kill(a, true);
-                                       else { clear_status(a); reset_turn(a); a.f721 |= 64; }
-                                       return true;
+                if (a.f729 != 0) {
+                    a.f696 += a.f729;
+                    if (a.f696 < 0) a.f696 = 0; else if (a.f696 > a.f695) a.f696 = a.f695;
+                }
+                if (a.f731 != 0) {
+                    const int cure = a.f721 & a.f731;
+                    if ((cure & 128) == 0) {
+                        int b;
+                        if ((b = cure & 64)) a.f721 &= ~(b | 256);
+                        if ((b = cure & 320)) a.f721 &= ~b;
+                        if ((b = cure & 24588)) a.f721 &= ~b;
+                        if ((b = cure & 1536)) { a.f721 &= ~b; reset_turn(a); }
+                        if (cure & 3) a.f721 &= -4;
+                        if ((b = cure & 4096)) { a.f721 &= ~b; a.f761[5] = 0; a.f761[31] = 0; reset_turn(a); }
+                        if ((b = cure & 2048)) { a.f721 &= ~b; a.f761[32] = 0; a.f761[33] = 0; reset_turn(a); }
+                        if ((b = cure & 48)) { a.f721 &= ~b; a.f723 |= 16384; }
+                    } else {
+                        if ((a.f723 & INT_MIN) == 0 && a.f687 != 1)
+                            a.f694 += std::max(a.f693 / 16 + math_.rand(std::max(0, a.f693 / 16)), 1);
+                        else a.f694 = a.f693;
+                        if (a.f694 > a.f693) a.f694 = a.f693;
+                    }
+                }
+                if (a.f733 != 0 && (a.f721 & 192) == 0 && a.f694 > 0) {
+                    bool stop = false;
+                    if (a.f733 & 128) a.f694 = 0;
+                    else if (a.f733 & 64) {
+                        if (a.f687 == 1) a.f694 = 0;
+                        else { clear_status(a); reset_turn(a); a.f721 |= 64; }
+                    } else if ((a.f733 & 256) && [&] {                       // method_729
+                                   if ((a.f721 & 256) == 0) { a.f761[18] = 0; a.f721 |= 256; }
+                                   else {
+                                       a.f761[18] += 5;
+                                       if (a.f761[18] >= 20) {
+                                           a.f721 &= -257;
+                                           if (a.f687 == 1) kill(a, true);
+                                           else { clear_status(a); reset_turn(a); a.f721 |= 64; }
+                                           return true;
+                                       }
                                    }
-                               }
-                               a.f761[17] = atb_length(a) * 5 / 4;      // method_732(a, 17)
-                               return false;
-                           }()) {
-                    if (a.f687 == 1) { a.f694 = 0; stop = true; }
-                } else {
-                    int b;
-                    if ((b = a.f733 & 24588)) {
-                        a.f721 |= b;
-                        if (b & 8) { if (a.f722 & 2097152) { a.f812 = 0; a.f792 = 0; a.f722 &= -2097153; release_stand(a); a.f753 = a.f754 = a.f755 = 0; }
-                                     a.f722 &= -268435457; a.f724 &= -1048577; }   // 812, 815
-                    }
-                    if ((b = a.f733 & 1536)) {
-                        a.f721 |= b;
-                        cancel_charge(a);                                 // method_811
-                        int self = a.f789 == &a ? 1 : 0;
-                        if (b & 1024) a.f761[34] = self + 8 + math_.rand(3) - 1;
-                        else if (b & 512) a.f761[35] = self + 8;
-                        reset_turn(a);
-                        if (a.f723 & 3670016) auto_command(a);
-                    }
-                    if (a.f733 & 3) {
-                        a.f721 |= a.f733 & 3;
-                        if (a.f721 & 2) a.f721 &= -2;
-                        a.f761[10] = atb_length(a) * 5 / 4;               // method_732(a, 10)
-                    }
-                    if ((b = a.f733 & 6144)) {
-                        cancel_charge(a);                                 // method_811
-                        if (b & 4096) { a.f761[5] = atb_length(a) / 4; a.f761[31] = -25600; }
-                        if (b & 2048) { a.f761[32] = atb_length(a) / 4; a.f761[33] = -25600; }
-                        a.f721 |= b;
-                        reset_turn(a);
-                    }
-                    if ((b = a.f733 & 48)) {
-                        a.f721 ^= b;
-                        a.f723 |= 16384;
-                        if (a.f721 & 32) { if (a.f722 & 2097152) { a.f812 = 0; a.f792 = 0; a.f722 &= -2097153; release_stand(a); a.f753 = a.f754 = a.f755 = 0; }
-                                           a.f722 &= -268435457; a.f724 &= -1048577; }
-                    }
-                }
-                if (stop) { result = true; done = true; }
-            }
-            if (!done) {
-                if (before & 128) {
-                    if (a.f694 > 0) { revive(a); result = true; }
-                } else if (before & 64) {
-                    if ((a.f721 & 64) == 0) {
-                        a.f812 = 0;
-                        start_turn(a);
-                        low_hp(a);
-                        queue_action(a, 16, false);
-                        if ((a.f723 & 16384) && a.f687 == 0) after_ko(a);
-                        result = true;
-                    }
-                } else {
-                    low_hp(a);
-                    if (a.f694 <= 0) { kill(a, true); acted = true; }
-                    else if (a.f723 & 16384) {
-                        if (a.f687 == 0) {
-                            after_ko(a);
-                            if (a.f721 & 48) cancel_charge(a);            // method_811
-                            acted = true;
-                        } else if (a.f687 == 1) {
-                            int model = 0, palette = 0;
-                            const int shape = a.f721 & 48;
-                            if (a.f722 & 65536) model = 66;
-                            else if (shape & 32) model = 82;
-                            else if (shape & 16) model = 83;
-                            else { const auto& slot = t_.monsters.at(std::size_t(a.f686)); if (!slot) throw JavaException("null_monster"); const mdata::Monster& m = *slot; model = m.f495; palette = m.f496; }
-                            reshape(a, model, palette, true);
-                            if (a.f793 && !a.f795) { a.f795 = true; ++f541; }   // method_737
-                            acted = true;
+                                   a.f761[17] = atb_length(a) * 5 / 4;      // method_732(a, 17)
+                                   return false;
+                               }()) {
+                        if (a.f687 == 1) { a.f694 = 0; stop = true; }
+                    } else {
+                        int b;
+                        if ((b = a.f733 & 24588)) {
+                            a.f721 |= b;
+                            if (b & 8) { if (a.f722 & 2097152) { a.f812 = 0; a.f792 = 0; a.f722 &= -2097153; release_stand(a); a.f753 = a.f754 = a.f755 = 0; }
+                                         a.f722 &= -268435457; a.f724 &= -1048577; }   // 812, 815
+                        }
+                        if ((b = a.f733 & 1536)) {
+                            a.f721 |= b;
+                            cancel_charge(a);                                 // method_811
+                            int self = a.f789 == &a ? 1 : 0;
+                            if (b & 1024) a.f761[34] = self + 8 + math_.rand(3) - 1;
+                            else if (b & 512) a.f761[35] = self + 8;
+                            reset_turn(a);
+                            if (a.f723 & 3670016) auto_command(a);
+                        }
+                        if (a.f733 & 3) {
+                            a.f721 |= a.f733 & 3;
+                            if (a.f721 & 2) a.f721 &= -2;
+                            a.f761[10] = atb_length(a) * 5 / 4;               // method_732(a, 10)
+                        }
+                        if ((b = a.f733 & 6144)) {
+                            cancel_charge(a);                                 // method_811
+                            if (b & 4096) { a.f761[5] = atb_length(a) / 4; a.f761[31] = -25600; }
+                            if (b & 2048) { a.f761[32] = atb_length(a) / 4; a.f761[33] = -25600; }
+                            a.f721 |= b;
+                            reset_turn(a);
+                        }
+                        if ((b = a.f733 & 48)) {
+                            a.f721 ^= b;
+                            a.f723 |= 16384;
+                            if (a.f721 & 32) { if (a.f722 & 2097152) { a.f812 = 0; a.f792 = 0; a.f722 &= -2097153; release_stand(a); a.f753 = a.f754 = a.f755 = 0; }
+                                               a.f722 &= -268435457; a.f724 &= -1048577; }
                         }
                     }
-                    for (int s = 0; s < 18; ++s)
-                        if (a.f734 & (1 << s)) apply_timed(a, s, a.f735[std::size_t(s)]);
-                    auto_status(a);                                       // method_819
-                    if (a.f723 & 4096) {
-                        if (--a.f761[30] <= 0) a.f761[28] = 0;
-                        a.f723 &= -4097;
+                    if (stop) { result = true; done = true; }
+                }
+                if (!done) {
+                    if (before & 128) {
+                        if (a.f694 > 0) { revive(a); result = true; }
+                    } else if (before & 64) {
+                        if ((a.f721 & 64) == 0) {
+                            a.f812 = 0;
+                            start_turn(a);
+                            low_hp(a);
+                            queue_action(a, 16, false);
+                            if ((a.f723 & 16384) && a.f687 == 0) after_ko(a);
+                            result = true;
+                        }
+                    } else {
+                        low_hp(a);
+                        if (a.f694 <= 0) { kill(a, true); acted = true; }
+                        else if (a.f723 & 16384) {
+                            if (a.f687 == 0) {
+                                after_ko(a);
+                                if (a.f721 & 48) cancel_charge(a);            // method_811
+                                acted = true;
+                            } else if (a.f687 == 1) {
+                                int model = 0, palette = 0;
+                                const int shape = a.f721 & 48;
+                                if (a.f722 & 65536) model = 66;
+                                else if (shape & 32) model = 82;
+                                else if (shape & 16) model = 83;
+                                else { const auto& slot = t_.monsters.at(std::size_t(a.f686)); if (!slot) throw JavaException("null_monster"); const mdata::Monster& m = *slot; model = m.f495; palette = m.f496; }
+                                reshape(a, model, palette, true);
+                                if (a.f793 && !a.f795) { a.f795 = true; ++f541; }   // method_737
+                                acted = true;
+                            }
+                        }
+                        for (int s = 0; s < 18; ++s)
+                            if (a.f734 & (1 << s)) apply_timed(a, s, a.f735[std::size_t(s)]);
+                        auto_status(a);                                       // method_819
+                        if (a.f723 & 4096) {
+                            if (--a.f761[30] <= 0) a.f761[28] = 0;
+                            a.f723 &= -4097;
+                        }
+                        if (a.f736 > 0) {
+                            const mdata::Magic& m = t_.magic.at(std::size_t(a.f736));
+                            if (m.f159[1] >= 5 && m.f159[1] <= 8) a.f761[28] = 1 + (m.f159[1] - 5);
+                            a.f761[29] = m.f161;
+                            a.f761[30] = m.f159[4];
+                            a.f722 |= 4194304;
+                        }
+                        if (!a.f793) {
+                            if ((a.f721 & 192) == 0) queue_action(a, 16, true);
+                            else pose(a);
+                            acted = true;
+                        }
+                        result = acted;
                     }
-                    if (a.f736 > 0) {
-                        const mdata::Magic& m = t_.magic.at(std::size_t(a.f736));
-                        if (m.f159[1] >= 5 && m.f159[1] <= 8) a.f761[28] = 1 + (m.f159[1] - 5);
-                        a.f761[29] = m.f161;
-                        a.f761[30] = m.f159[4];
-                        a.f722 |= 4194304;
-                    }
-                    if (!a.f793) {
-                        if ((a.f721 & 192) == 0) queue_action(a, 16, true);
-                        else pose(a);
-                        acted = true;
-                    }
-                    result = acted;
                 }
             }
+            if (result) any = true;
         }
-        if (result) any = true;
         a.f725 = a.f726 = a.f727 = a.f728 = a.f729 = a.f730 = a.f731 = a.f732 = a.f733 = a.f734 = 0;
         if (k < 18) a.f735[std::size_t(k)] = 0;                           // the jar clears field_735[actor index]
         a.f736 = 0;
@@ -631,6 +635,7 @@ bool Battle::apply_damage() {                                             // fie
 // ---------------------------------------------------------------------------- the actions
 void Battle::act(Actor& a) {
     auto& row = action_row(a);
+    if (row[0] >= 0 && row[0] < 64) ++kinds_run[std::size_t(row[0])];
     switch (row[0]) {
     case 0:
         end_action(a);
@@ -643,6 +648,17 @@ void Battle::act(Actor& a) {
     case 11: kind_spell(a); break;
     case 12: kind_spell_show(a); break;
     case 14: kind_scan(a); break;
+    case 13: kind_cover(a); break;
+    case 21: kind_transform(a); break;
+    case 22: kind_appear(a); break;
+    case 23:
+        top_message(sys(270), 24);
+        f610 |= 256;
+        queue_action(a, (a.f717 & 4) ? 25 : 24, false);                  // method_735
+        break;
+    case 29: kind_revive_all(a); break;
+    case 32: kind_self_destruct(a); break;
+    case 33: kind_pass_on(a); break;
     case 3:
         gfx[std::size_t(a.f684)].obj->pic.play(1);
         f611 = 2; f610 |= 2;                                              // method_644(2)

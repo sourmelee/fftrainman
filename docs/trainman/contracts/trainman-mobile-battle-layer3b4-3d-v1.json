@@ -1,0 +1,205 @@
+{
+  "contract": "trainman/mobile-battle-layer3b4-3d-v1",
+  "edition": "Mobile (DoJa) Final_Fantasy_Legends.jar + Chapter1.sp",
+  "oracle_revision": "ead8b2c51698c78e43f06dcc869d0515239a8cd4",
+  "inputs": {
+    "Final_Fantasy_Legends.jar": "83bca60ee71ab558e5b700f1abf6971b2e2bd87675ac911bf31e40410a811eb7",
+    "Scratchpads/Chapter1.sp": "147e1b14ec10355b8162ead14d78e732742ec841fe58077503236a38afbf73e0"
+  },
+  "seed": 20261221,
+  "harness_additions": [
+    "verify_battle.py --poke frame:actor:field=value sets class_17 fields in both runs before that frame",
+    "verify_battle.py --member member:field[.index]=value sets class_7 fields in the jar before the dump (the native run reads them from the dump)",
+    "strings redrawn into buffer 0's rows 184..320 (method_699 / 701) are masked like the setup's strings",
+    "class_16.field_595 / 596 added to the per-frame comparison"
+  ],
+  "scope": "Battle-script ops 15 / 16 (bottom message), 22 / 23 / 210 (palettes), 24 / 25 / 26 (fades, the background tint method_610 / field_529), 27 (effects, method_800 / 749), 50 / 51 (shake), 52 / 54 (background, background effects), 53 (transform), 56 (party model), 60 (kind 29), 80 (move), 104 (command), 105 (turn reset), 110 (attack subs 0..5), 220 / 221 (show / hide), 250..253; action kinds 13, 21, 22, 23, 29, 32, 33; method_597's drawing; the enemy / party window redraws; the shake leaving uncovered pixels as they were; jar-build fixes to the field_595 block (absent or unflagged actors still cleared) and to tags abc / abp (abc = command, abp = ability) plus bsv / blv.",
+  "runs": {
+    "v156": {
+      "formation": 156,
+      "keys": "select every 4 frames from frame 20",
+      "what": "bottom message (ops 15 / 16 / 17, method_595..597 with the key icon), MOVE modes 1 / 2 and MOVE_WAIT",
+      "result": {
+        "frames_compared": 500,
+        "fields_compared": 110500,
+        "frames_differing": 0,
+        "battle_area_pixels_differing": 0,
+        "hud_pixels_differing_outside_text": 0,
+        "sound_frames_differing": 0,
+        "rng_agrees": true,
+        "inputs_unchanged": true,
+        "native_coverage": {
+          "ops": "8:1 9:6 10:6 11:2 15:6 16:1 17:6 21:3 80:2 82:2 101:6 255:8",
+          "kinds": "1:26 10:24 16:8 17:17 18:12"
+        }
+      }
+    },
+    "v106s14": {
+      "formation": 106,
+      "seed": 14,
+      "keys": "select every 4 frames from frame 20",
+      "what": "a bomb's じばく: action kind 32 (method_777)",
+      "result": {
+        "frames_compared": 500,
+        "fields_compared": 124500,
+        "frames_differing": 0,
+        "battle_area_pixels_differing": 0,
+        "hud_pixels_differing_outside_text": 0,
+        "sound_frames_differing": 0,
+        "rng_agrees": true,
+        "inputs_unchanged": true,
+        "native_coverage": {
+          "ops": "9:7 10:7 100:7 255:6",
+          "kinds": "1:24 2:4 10:24 11:5 12:4 16:9 17:17 18:13 32:2"
+        }
+      }
+    },
+    "v155b": {
+      "formation": 155,
+      "keys": "select every 4 frames from frame 20",
+      "poke": "frame 1: party max HP and HP 9999",
+      "what": "the boss's fifth turn: SHAKE / SHAKE_STOP, TRANSFORM (op 53, kind 21, method_771), bottom messages, MOVE mode 3, EFFECT kind 3, ATTACK sub 4, BATTLE_END",
+      "result": {
+        "frames_compared": 956,
+        "fields_compared": 157840,
+        "frames_differing": 0,
+        "battle_area_pixels_differing": 0,
+        "hud_pixels_differing_outside_text": 0,
+        "sound_frames_differing": 0,
+        "rng_agrees": true,
+        "inputs_unchanged": true,
+        "native_coverage": {
+          "ops": "1:6 2:5 5:1 7:6 8:1 9:15 10:7 11:5 12:1 13:1 15:4 17:4 21:1 27:1 28:1 50:1 51:1 53:1 55:2 80:1 82:1 100:7 110:1 240:1 245:1 246:1 255:5",
+          "kinds": "1:20 2:20 10:42 11:20 12:20 16:19 17:21 18:14 21:25"
+        }
+      }
+    },
+    "v159": {
+      "formation": 159,
+      "keys": "select every 4 frames from frame 20",
+      "poke": "frame 1: party max HP and HP 9999, monsters' HP 40",
+      "what": "two-boss script: messages, impacts, power ops, APPEAR (kind 22, method_772), the enemy window redrawn (method_701)",
+      "result": {
+        "frames_compared": 1200,
+        "fields_compared": 231600,
+        "frames_differing": 0,
+        "battle_area_pixels_differing": 0,
+        "hud_pixels_differing_outside_text": 0,
+        "sound_frames_differing": 0,
+        "rng_agrees": true,
+        "inputs_unchanged": true,
+        "native_coverage": {
+          "ops": "1:16 2:6 7:1 8:24 9:39 10:11 11:11 12:10 13:6 100:11 102:8 103:4 111:6 112:2 255:11",
+          "kinds": "1:46 2:12 10:66 11:12 12:12 16:29 17:33 18:22 22:3"
+        }
+      }
+    },
+    "v9charge": {
+      "formation": 9,
+      "keys": "206 down, 207 select, then select every 6 frames",
+      "what": "ためる (command 32, bank-1 script 832): PALETTE_RESET (23), EFFECT, PALETTE_FADE (210)",
+      "result": {
+        "frames_compared": 700,
+        "fields_compared": 154700,
+        "frames_differing": 0,
+        "battle_area_pixels_differing": 0,
+        "hud_pixels_differing_outside_text": 0,
+        "sound_frames_differing": 0,
+        "rng_agrees": true,
+        "inputs_unchanged": true,
+        "native_coverage": {
+          "ops": "1:1 2:3 7:1 8:8 9:12 10:8 21:1 23:1 27:1 28:1 101:8 210:2 255:9",
+          "kinds": "1:36 10:42 16:12 17:24 18:16 24:6"
+        }
+      }
+    },
+    "v9a12": {
+      "formation": 9,
+      "member": "members 0 / 6 / 7: field_232[0] = ability 12",
+      "keys": "as v9charge",
+      "what": "とんずら: FADE (24), FADE_WAIT (26), ATTACK sub 4, EFFECT, escape (phase 5) to the hand-over",
+      "result": {
+        "frames_compared": 280,
+        "fields_compared": 61980,
+        "frames_differing": 0,
+        "battle_area_pixels_differing": 0,
+        "hud_pixels_differing_outside_text": 0,
+        "sound_frames_differing": 0,
+        "rng_agrees": true,
+        "inputs_unchanged": true,
+        "native_coverage": {
+          "ops": "7:4 9:5 10:5 12:1 21:1 24:1 26:1 27:1 28:1 101:4 110:1 242:1 255:5",
+          "kinds": "1:12 10:6 16:4 17:12 18:8"
+        }
+      }
+    },
+    "v9a62": {
+      "formation": 9,
+      "member": "field_232[0] = ability 62",
+      "keys": "as v9charge",
+      "what": "ジャンプ: COMMAND (104), EFFECT, ATTACK",
+      "result": {
+        "frames_compared": 700,
+        "fields_compared": 154700,
+        "frames_differing": 0,
+        "battle_area_pixels_differing": 0,
+        "hud_pixels_differing_outside_text": 0,
+        "sound_frames_differing": 0,
+        "rng_agrees": true,
+        "inputs_unchanged": true,
+        "native_coverage": {
+          "ops": "7:2 9:10 10:11 27:2 28:2 101:10 104:1 110:1 245:1 255:11",
+          "kinds": "1:36 10:26 16:12 17:30 18:20 24:3"
+        }
+      }
+    },
+    "v9a70": {
+      "formation": 9,
+      "member": "field_232[0] = ability 70",
+      "keys": "as v9charge",
+      "what": "祝福: PALETTE (22), PALETTE_RESET (23), EFFECT, ATTACK",
+      "result": {
+        "frames_compared": 700,
+        "fields_compared": 154700,
+        "frames_differing": 0,
+        "battle_area_pixels_differing": 0,
+        "hud_pixels_differing_outside_text": 0,
+        "sound_frames_differing": 0,
+        "rng_agrees": true,
+        "inputs_unchanged": true,
+        "native_coverage": {
+          "ops": "2:1 8:6 9:10 10:10 21:1 22:1 23:1 27:1 28:1 101:9 110:1 245:1 255:10",
+          "kinds": "1:37 10:36 16:14 17:27 18:18 24:3"
+        }
+      }
+    },
+    "v9a11": {
+      "formation": 9,
+      "member": "field_232[0] = ability 11",
+      "keys": "as v9charge",
+      "what": "かすめる: ATTACK sub 5 (gil, method_722) and the <bsv5> tag in its message",
+      "result": {
+        "frames_compared": 700,
+        "fields_compared": 154700,
+        "frames_differing": 0,
+        "battle_area_pixels_differing": 0,
+        "hud_pixels_differing_outside_text": 0,
+        "sound_frames_differing": 0,
+        "rng_agrees": true,
+        "inputs_unchanged": true,
+        "native_coverage": {
+          "ops": "7:1 8:5 9:13 10:10 11:3 12:1 14:1 21:1 27:1 28:1 101:9 110:1 255:9",
+          "kinds": "1:37 10:36 16:12 17:26 18:18 24:3"
+        }
+      }
+    }
+  },
+  "regression": "The 16 earlier battle records (layers 1..3c, 3b-3) stay exact.",
+  "not_reached": [
+    "ops 25, 52, 54, 56, 60, 61 (guest, still unported), 105, 220, 221, 250..253 and kinds 13, 23, 29, 33 are ported from the jar but no record runs them; 52 / 54 appear only in debug formations 0 / 1025, 220 / 221 in summon scripts, 61 in Chapter 5"
+  ],
+  "limitations": [
+    "FFOracle JVM oracle: stub DoJa graphics (text masked), virtual clock, seeded java.util.Random",
+    "pokes and member edits make situations reachable that the default save's party cannot reach; the edits are applied to both runs"
+  ]
+}

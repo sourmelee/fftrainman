@@ -102,6 +102,7 @@ int main(int argc, char** argv) {
             default: break;
             }
         };
+        std::map<int, std::vector<std::array<int, 3>>> pokes;   // frame -> (actor, field, value)
         std::ifstream in(argv[2]);
         std::string line;
         while (std::getline(in, line)) {
@@ -125,6 +126,7 @@ int main(int argc, char** argv) {
                 while (ls >> kv) { const auto eq = kv.find('='); g.items.at(std::size_t(s)).at(std::size_t(std::stoi(kv.substr(0, eq)))) = std::stoi(kv.substr(eq + 1)); }
             }
             else if (tag == "key") { int f; std::uint32_t m; ls >> f >> m; keys[f] = m; }
+            else if (tag == "poke") { int f, k, n, v; ls >> f >> k >> n >> v; pokes[f].push_back({k, n, v}); }
             else if (tag == "name") { int m; std::string h; ls >> m >> h; g.members.at(std::size_t(m)).name = unhex(h); }
             else if (tag == "mf") {
                 int m, f; ls >> m >> f;
@@ -166,6 +168,8 @@ int main(int argc, char** argv) {
         for (int f = 0; f < frames; ++f) {
             for (int k = 0; k < 3; ++k)                                       // Host.deliverAudio
                 if (rec.remaining[std::size_t(k)] > 0 && --rec.remaining[std::size_t(k)] == 0) { rec.remaining[std::size_t(k)] = -1; sound.media_event(k, 2); }
+            for (const auto& pk : pokes[f])
+                if (int* q = mbattle::actor_int(battle.actors.at(std::size_t(pk[0])), pk[1])) *q = pk[2];
             battle.update(keys.count(f) ? keys[f] : 0u, held);
             for (const auto& r : battle.sound_requests) {                     // class_1 calls, then method_33
                 switch (r.first) {
@@ -190,7 +194,7 @@ int main(int argc, char** argv) {
             auto dump_vm = [&](std::ostream& v, int frame_no) {
                 v << "frame " << frame_no << "\nrng " << rng.draws() << "\nc 641=" << battle.f641 << " 643=" << battle.f643 << " 644=" << battle.f644
                   << " 647=" << battle.f647 << " 648=" << battle.f648 << " 670=" << battle.f670 << " 671=" << battle.f671 << " 672=" << battle.f672 << '\n';
-                v << "t 541=" << battle.f541 << " 578=" << battle.f578 << " 580=" << battle.f580 << " 592=" << battle.f592 << " 593=" << battle.f593
+                v << "t 541=" << battle.f541 << " 578=" << battle.f578 << " 580=" << battle.f580 << " 592=" << battle.f592 << " 593=" << battle.f593 << " 595=" << battle.f595 << " 596=" << battle.f596
                   << " 609=" << battle.f609 << " 610=" << battle.f610 << " 611=" << battle.f611 << " 634=" << battle.f634 << " 636=" << battle.f636
                   << " 549=" << battle.phase() << " 554=" << battle.f554 << " 555=" << battle.f555 << " 557=" << battle.f557
                   << " 559=" << battle.f559 << " 562=" << battle.f562 << " 573=" << battle.f573 << " 574=" << battle.f574
@@ -265,6 +269,21 @@ int main(int argc, char** argv) {
                   << " 606=" << battle.f606 << " 607=" << battle.f607 << " 610=" << battle.f610 << " 611=" << battle.f611 << " 612=" << battle.f612
                   << " 613=" << battle.f613 << " 627=" << battle.f627 << " 628=" << battle.f628 << " 630=" << battle.f630 << " 631=" << battle.f631
                   << " rng=" << rng.draws() << '\n';
+            }
+        }
+        {                                                                 // coverage: script ops and action kinds run
+            std::ofstream cov(std::string(argv[4]) + "_coverage.txt");
+            cov << "ops";
+            for (int k = 0; k < 256; ++k) if (battle.ops_run[std::size_t(k)]) cov << ' ' << k << ':' << battle.ops_run[std::size_t(k)];
+            cov << "\nkinds";
+            for (int k = 0; k < 64; ++k) if (battle.kinds_run[std::size_t(k)]) cov << ' ' << k << ':' << battle.kinds_run[std::size_t(k)];
+            cov << '\n';
+            for (int k = 0; k < 5; ++k) {
+                const auto& ac = battle.actors[std::size_t(k)];
+                if (!ac.f683) continue;
+                cov << "commands a" << k;
+                for (int c : ac.f764) if (c >= 0) cov << ' ' << c;
+                cov << '\n';
             }
         }
         if (!battle.error().empty()) { std::cerr << "battle error: " << battle.error() << '\n'; return 1; }

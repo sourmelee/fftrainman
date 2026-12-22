@@ -25,8 +25,7 @@ void Battle::key_wait(int frames) {                                       // met
 // class_20.method_950 → method_1052 / 1047: the system message with its tags filled in. The
 // battle's own tags are blv (method_789 bank 3 = field_675) and bsv (bank 6); the field's
 // variable bank (tmp) and the two user tables (usv / usm) are not reachable from a battle here.
-std::string Battle::sys_text(int index) const {
-    std::string s = sys(index);
+std::string Battle::expand(std::string s) const {                        // class_20.method_1052 / 1047
     if (!doja::assets::has_tags(s)) return s;
     struct Ctx { const Battle* b; };
     Ctx ctx{this};
@@ -37,15 +36,17 @@ std::string Battle::sys_text(int index) const {
         if (tag == "par") { const int m = b.g_.member_at(int(n)); return m >= 0 && m < 20 ? b.g_.members[std::size_t(m)].name : std::string(); }
         if (tag == "ite") return in(b.t_.items.size()) ? b.t_.items[std::size_t(n)].name : std::string();
         if (tag == "job") return in(b.t_.jobs.size()) ? b.t_.jobs[std::size_t(n)].name : std::string();
-        if (tag == "abp") return in(b.t_.commands.size()) ? b.t_.commands[std::size_t(n)].name : std::string();
-        if (tag == "abc") return in(b.t_.abilities.size()) ? b.t_.abilities[std::size_t(n)].name : std::string();
+        if (tag == "abc") return in(b.t_.commands.size()) ? b.t_.commands[std::size_t(n)].name : std::string();    // field_1018[n].field_500
+        if (tag == "abp") return in(b.t_.abilities.size()) ? b.t_.abilities[std::size_t(n)].name : std::string();  // field_1020[n].field_34
         if (tag == "mag") return in(b.t_.magic.size()) ? b.t_.magic[std::size_t(n)].name : std::string();
-        if (tag == "blv") return in(b.f675.size()) ? std::to_string(b.f675[std::size_t(n)]) : std::string();
-        return std::string();
+        if (tag == "blv") return std::to_string(const_cast<Battle&>(b).value(3, int(n)));   // class_16.method_789(3, n)
+        if (tag == "bsv") return std::to_string(const_cast<Battle&>(b).value(6, int(n)));   // method_789(6, n)
+        return std::string();                                             // tmp / usv / usm: not met in battle texts
     };
     try { s = doja::assets::expand_tags(s, resolve, &ctx); } catch (const std::exception&) {}
     return s;
 }
+std::string Battle::sys_text(int index) const { return expand(sys(index)); }
 
 namespace {
 bool alive(const Actor& a) { return a.f683 && (a.f721 & 192) == 0; }

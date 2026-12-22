@@ -1,6 +1,6 @@
 # Battle port (class_16)
 
-Audit snapshot: 2026-12-22, FFTrainman 0.0.24. Status: **in progress** (full port chosen).
+Audit snapshot: 2026-12-22, FFTrainman 0.0.25. Status: **in progress** (full port chosen).
 Battles in the game play to their end: Fight, spells, items and changing what a hand holds; victory (gil, EXP, level-ups, treasure) returns to the field, a defeat shows a labelled game-over notice (main-loop mode 1 is not ported).
 
 Authority: the original jar. The research decompile (`class_16`, 14,335 lines; `class_17` actors)
@@ -22,9 +22,9 @@ FFOracle's JVM oracle (as `verify_party.py` does for New Game).
 | **Layer 3b-2a** (0.0.19): magic — cast (kind 2, `method_767`), spell (11, `method_763`: targets, reflectors, Reflect, hit checks, damage), animation (12, `method_764` / `755` / `754`, flashes, palette shimmer), scan (14, `method_768`), shakes (`method_605`..`607`), the spell-icon message (`method_593`) | done | **M-VERIFIED** ([record](contracts/trainman-mobile-battle-layer3b2a-v1.json)): three spell-casting formations, every frame exact (to a party wipe in two) |
 | **Layer 3b-2b** (0.0.22): the list screens — spells, items, hands (`method_582` states 3..6, `method_577`..`581` / `583` / `585`, `class_20.method_872` / `869`, `class_5.method_156`..`160`), item use (`method_888`) | done | **M-VERIFIED** ([record](contracts/trainman-mobile-battle-layer3b2b-v1.json)): an item, a spell and a hand swap, every frame exact |
 | **Layer 3b-3** (0.0.24): status side effects — `method_811` at status changes, the automatic command (`method_564`), `method_565`'s timed effects (regen, poisons, doom, petrification `method_729`), `method_674`'s timers (`method_663`..`665`), `method_730` cases 3 / 16 | done | **M-VERIFIED** ([record](contracts/trainman-mobile-battle-layer3b3-v1.json)): petrification, poison and its tick, confusion, sleep, paralysis, every frame exact |
-| **Layer 3b-4**: kinds 32 / 33, the battle-script palette / effect / show-hide / move ops still marked unported | next | — |
+| **Layer 3b-4** (0.0.25): the remaining battle-script ops — palettes (22 / 23 / 210), fades and the background tint (24..26, `method_610`), effects (27, `method_800`), shakes (50 / 51), background (52 / 54), transform (53), party model (56), move (80), command (104), turn reset (105), attack (110), show / hide (220 / 221), event marks (250..253) — and action kinds 13 / 21 / 22 / 23 / 29 / 32 / 33 | done (op 61, a guest joining, still unported) | **M-VERIFIED** ([record](contracts/trainman-mobile-battle-layer3b4-3d-v1.json)): nine battles, among them two bosses' scripts, じばく and four party abilities, every frame exact; several ops ported but not reached (listed in the record) |
 | **Layer 3c** (0.0.20): victory (`method_566`: gil, EXP, level-ups, AP / job levels, the treasure window `method_556`), defeat / escape / fades (`567`..`570`), the hand-over `method_641`, fades `field_535` / `536`, key waits, the pause | done | **M-VERIFIED** ([record](contracts/trainman-mobile-battle-layer3c-v1.json)): victory, defeat, treasure and level-up battles exact to the hand-over; AP / job levels not reached |
-| **Layer 3d**: the bottom message (`method_595`..`597`, battle-script dialogue) | planned | — |
+| **Layer 3d** (0.0.25): the bottom message (`method_595`..`597`: tags C / S / K / W / E, the key icon) | done | **M-VERIFIED** (same record): formations 156 and 155, every frame exact |
 | Effects (`class_12`), sprite objects (`class_4`), animation clocks (`class_18`) | ported in 0.0.14 ([EFFECTS.md](EFFECTS.md)); swing-layer weapon pictures pending | FFOracle `effects.py`, `anim.py` |
 | Field hand-off (load mode 3) | done (0.0.13), with a debug win until the result layer exists | contract `mobile_field_tests` |
 
@@ -152,6 +152,41 @@ kill (seed 20261221: 98 frames), a monster's attack then Fight and a kill (seed 
 and the screen outside text equal the jar up to the victory. Found on the way: the jar's
 `method_551` clears a formation script whose hook 4 is missing, keeps `field_559` across battles,
 and starts with `field_553` / `563` / `564` / `581` set.
+
+## Layer 3b-4 and 3d (0.0.25) — `mobile_battle_script.cpp`
+
+Every battle-script op except 61 (a guest joins: Chapter 5 only) now runs. The presentation ops
+work through the existing pieces: `method_756`..`759` / `801` blend or fade an actor's palette
+slots, `method_802`..`807` pick the selected actor, the party (0..4; `method_803` takes 0..5),
+the monsters, the targets or everyone. Ops 24..26 drive `field_534` (the flash), `field_536`
+(the whole screen) or the background's palette slots (`method_610`); while `field_529` is set
+the frame redraws the background into buffer 0 (`method_609`), and `method_817`'s field magic
+now tints it too. `method_800` starts an effect from banks 1..6 (entry 4096: the weapon's own
+two-part hit). Op 110 runs the damage routines of `Math` (`method_711` / `712` / `721`), a
+flat or table-driven value (sub 4) or a steal (sub 5, `method_722` / `723`).
+
+Action kinds: cover (13, `method_769`), transform (21, `method_771` — the jar swaps the object's
+picture between its two pictures: `ActorGfx::swapped` records which one holds the jar's
+`field_817`), appear (22, `method_772`), flee (23), revive-or-vanish all (29, `method_776`),
+self-destruct (32, `method_777`), passing a spell on (33, `method_778`).
+
+The bottom message (`method_595`..`597`): the text is laid out one character per step at
+`field_588`'s speed into buffer 1's rows 160..296, shown at y 184; `<Cn>` colours, `<Sn>`
+speed, `<K>` waits for a key, `<Wn>` waits n steps, `<E>` ends; the key icon (icon_all
+26,49 12x7) blinks while it waits. The pen's x (`field_584`) needs the font, so it is kept on
+the drawing side.
+
+Jar-build differences found on the way: the `field_595` block clears every absent or unflagged
+actor's results too (the research decompile skips them — とんずら left bits behind); tags
+`abc` / `abp` are the command and the ability (they were swapped) and `bsv` / `blv` read
+`method_789`; a shake leaves the uncovered pixels as they were (the jar does not clear the
+display); the enemy and party windows are redrawn when `field_608` bits 13 / 15 ask.
+
+Verification adds `--poke` (actor fields in both runs) and `--member` (party member fields in
+the jar before the dump) to `verify_battle.py`, so the formations reach their scripted turns.
+Nine battles (bottom message and moves; じばく; two bosses' turn scripts with a transform,
+shakes, effects and an appearing monster; ためる, とんずら, ジャンプ, 祝福, かすめる) equal the
+jar every frame; the 16 earlier records stay exact.
 
 ## Layer 3b-3 (0.0.24) — status side effects
 
