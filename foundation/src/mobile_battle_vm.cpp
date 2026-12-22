@@ -788,10 +788,11 @@ int Battle::battle_end() const {                                          // met
 }
 bool Battle::end_check() {                                                // method_561
     const int end = battle_end();
-    if (end == 512) { f573 = false; f553 = false; f608 |= 512; set_phase(4); return true; }   // method_572(false): command UI (layer 3)
+    if (end == 0) return false;
+    if (end == 512) { f573 = false; close_command(false); f553 = false; f608 |= 512; set_phase(4); return true; }
     if (end != 256) return false;
-    f573 = false; f553 = false; f608 |= 256; set_phase(3);
-    for (int k = 0; k < 5; ++k) { gfx[std::size_t(k)].overlay.set_flag(32); actors[std::size_t(k)].f794 = false; }   // method_660
+    f573 = false; close_command(false); f553 = false; f608 |= 256; set_phase(3);
+    for (int k = 0; k < 5; ++k) hide_overlay(actors[std::size_t(k)]);    // method_660
     return true;
 }
 bool Battle::party_can_act() const {                                      // method_563
@@ -910,9 +911,17 @@ void Battle::atb() {                                                      // met
     Actor* a = ready_pop();
     if (a && can_act(*a) && (a->f723 & 2097152)) {
         f609 &= -2;
-        if (a->f687 == 0) {
-            unported("party action");                                     // method_686 and the chosen command (layer 3)
-            stop_ = Stop::action; ready_ = a->f684;
+        if (a->f687 == 0) {                                               // the chosen command becomes the action (kind 10)
+            clear_action(*a);                                             // method_686
+            a->f772 = a->f781;
+            for (int k = 0; k < 4; ++k) { a->f775[std::size_t(k)] = a->f783[std::size_t(k)]; a->f776[std::size_t(k)] = a->f784[std::size_t(k)]; a->f777[std::size_t(k)] = a->f785[std::size_t(k)]; }
+            a->f773 = 0;
+            a->f774 = a->f782;
+            a->f778 = a->f786;
+            queue_action(*a, 10, false);
+            ++a->f756;
+            a->f723 |= 33554432;
+            overlap();
             return;
         }
         bool automatic;
@@ -943,11 +952,14 @@ void Battle::atb() {                                                      // met
             b.f768 += math_.stat(b, 5, 5);
             if (b.f768 >= b.f769) {
                 if (b.f687 == 0) {
-                    if (b.f722 & 2097152) unported("field magic end");      // method_812 (layer 3)
-                    if (!auto_command(b)) {
+                    if (b.f722 & 2097152) {                               // method_812, then method_742
+                        b.f812 = 0; b.f792 = 0; b.f722 &= -2097153;
+                        release_stand(b); b.f753 = b.f754 = b.f755 = 0;
+                        pose(b);
+                    }
+                    if (!auto_command(b)) {                                // the command window opens from the queue
                         command_queue(b);
                         b.f723 |= 524288;
-                        if (stop_ == Stop::none) { stop_ = Stop::command; ready_ = b.f684; }
                     }
                 } else {
                     b.f771 = f605 / 8;

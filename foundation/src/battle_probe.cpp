@@ -6,6 +6,7 @@
 #include "trainman/mobile_battle.hpp"
 #include <cstdio>
 #include <fstream>
+#include <map>
 #include <iostream>
 #include <sstream>
 #include <type_traits>
@@ -64,6 +65,7 @@ int main(int argc, char** argv) {
         mparty::GameState g;
         std::int64_t seed = 0;
         std::array<int, 6> start{};
+        std::map<int, std::uint32_t> keys;                                     // key <frame> <pressed mask>
         std::ifstream in(argv[2]);
         std::string line;
         while (std::getline(in, line)) {
@@ -74,6 +76,8 @@ int main(int argc, char** argv) {
             else if (tag == "side") ls >> g.side;
             else if (tag == "slots") { int s; ls >> s; for (auto& v : g.slots[std::size_t(s)]) ls >> v; }
             else if (tag == "caps") ls >> g.max_level >> g.max_job_level;
+            else if (tag == "opts") ls >> g.f974 >> g.f977;
+            else if (tag == "key") { int f; std::uint32_t m; ls >> f >> m; keys[f] = m; }
             else if (tag == "name") { int m; std::string h; ls >> m >> h; g.members.at(std::size_t(m)).name = unhex(h); }
             else if (tag == "mf") {
                 int m, f; ls >> m >> f;
@@ -83,6 +87,7 @@ int main(int argc, char** argv) {
             } else if (tag == "start") for (auto& v : start) ls >> v;
         }
         doja::MobileRandom rng(seed);
+        (void)0;
         std::optional<doja::assets::Image> icon_all, btl_system;
         std::vector<std::string> sysmes;
         if (argc > 5)
@@ -102,7 +107,7 @@ int main(int argc, char** argv) {
         bool stop_dumped = false;
         std::ofstream vmtrace(std::string(argv[4]) + "_vmtrace.txt");
         for (int f = 0; f < frames; ++f) {
-            battle.update(0, 0);
+            battle.update(keys.count(f) ? keys[f] : 0u, 0);
             battle.draw(screen, font);
             trace << f << " phase=" << battle.phase() << " stop=" << int(battle.stop()) << " ready=" << battle.ready_member()
                   << " rng=" << rng.draws() << " f670=" << battle.f670 << " f647=" << battle.f647;
@@ -116,7 +121,10 @@ int main(int argc, char** argv) {
                   << " 647=" << battle.f647 << " 648=" << battle.f648 << " 670=" << battle.f670 << " 671=" << battle.f671 << " 672=" << battle.f672 << '\n';
                 v << "t 541=" << battle.f541 << " 578=" << battle.f578 << " 580=" << battle.f580 << " 592=" << battle.f592 << " 593=" << battle.f593
                   << " 609=" << battle.f609 << " 610=" << battle.f610 << " 611=" << battle.f611 << " 634=" << battle.f634 << " 636=" << battle.f636
-                  << " 549=" << battle.phase() << '\n';
+                  << " 549=" << battle.phase() << " 554=" << battle.f554 << " 555=" << battle.f555 << " 557=" << battle.f557
+                  << " 559=" << battle.f559 << " 562=" << battle.f562 << " 573=" << battle.f573 << " 574=" << battle.f574
+                  << " 575=" << battle.f575 << " 577=" << battle.f577 << " 558i=" << (battle.f558 ? battle.f558->f684 : -1)
+                  << " 576i=" << (battle.f576 ? battle.f576->f684 : -1) << " 568=" << battle.f568[0] << ',' << battle.f568[1] << ',' << battle.f568[2] << '\n';
                 v << "649"; for (int x : battle.f649) v << ' ' << x; v << '\n';
                 for (int k = 0; k <= battle.f670; ++k) { v << "673." << k; for (int x : battle.f673[std::size_t(k)].v) v << ' ' << x; v << '\n'; }
                 v << "674"; for (int k = 0; k < 128; ++k) if (battle.f674[std::size_t(k)]) v << ' ' << k; v << '\n';
@@ -144,7 +152,7 @@ int main(int argc, char** argv) {
                 std::ofstream v(std::string(argv[4]) + "_vm.txt");
                 // A command stop happens inside the frame's ATB work; an action stop happens before the frame
                 // does anything (the jar would start method_739 there), so its state is the previous frame's.
-                dump_vm(v, battle.stop() == mbattle::Battle::Stop::action ? f - 1 : f);
+                dump_vm(v, battle.stop() == mbattle::Battle::Stop::command ? f : f - 1);   // action / end: the jar works on the stop frame
             }
             trace << '\n';
             char name[32]; std::snprintf(name, sizeof name, "_%02d.ppm", f);

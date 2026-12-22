@@ -7,6 +7,28 @@ canonical version is `VERSION` (mirrored in `CMakeLists.txt` and
 
 ## [Unreleased]
 
+## [0.0.18] - 2026-12-22
+
+### Added
+- Battle layer 3b-1 (`mobile_battle_command.cpp`): the command window (command list, row commands,
+  target selection, member switch), queuing commands, the party's turn (kind 10 with the
+  combination roll) and Fight with the weapon swing, monster defeat animations. Battles are
+  playable with Fight. Verified against the original jar with key input on three battles to the
+  victory: every frame's state and the screen match (contract `trainman/mobile-battle-layer3b1-v1`).
+- The battle keeps the jar's key state (pressed, held, repeat) and draws through class_0's priority
+  queue (menus, cursors, flash).
+- Weapon pictures in swing effects (boot §13 and the item's `bip.dat` picture).
+- `verify_battle.py --keys` drives the jar and the probe with the same key presses.
+
+### Changed
+- In the game, keys reach the battle; the `K` smoke replay key plays the battle with Fight.
+
+### Fixed
+- The battle's init follows `method_551` (commands allowed, `field_581`, the formation script's hook
+  4 check, `field_559` kept).
+- `method_711`'s equipment check reads the party's members (was an exception).
+- The end check closes the command window and hides the party's overlays like the jar.
+
 ## [0.0.17] - 2026-12-22
 
 ### Added

@@ -628,6 +628,7 @@ void Battle::act(Actor& a) {
         break;
     case 5: case 6: case 7: case 8: case 9: case 19: case 20: case 28: case 30: case 31:
         break;
+    case 10: kind_party(a); break;
     case 15:
         top_message(sys(268), 24);
         f610 |= 256;
@@ -636,6 +637,53 @@ void Battle::act(Actor& a) {
     case 16: kind_return(a); break;
     case 17: kind_damage(a); break;
     case 18: kind_monster(a); break;
+    case 24: {                                                            // method_773: defeated (red fade out)
+        auto& r = action_row(a);
+        mfx::Picture& pic = gfx[std::size_t(a.f684)].obj->pic;
+        switch (r[2]) {
+        case 0:
+            if (a.f800) { r[2] = 100; break; }
+            for (int slot : pic.slots) if (slot >= 0) mpal::fx_set(palettes, slot, 2, -65536, 192, 0, -1, 8, false, 0);
+            f611 = 3; f610 |= 2;                                          // method_644(3)
+            if (a.f723 & 262144) { se_requests.push_back(11); a.f723 &= -262145; } else se_requests.push_back(14);
+            ++r[2];
+            break;
+        case 1: pic.tween_alpha(255, 0, 8); r[2] = 100; break;
+        case 2: if (pic.flags & 128) { r[2] = 100; break; } [[fallthrough]];
+        case 100: end_action(a); vanish(a); break;
+        default: break;
+        }
+        break;
+    }
+    case 25: {                                                            // method_774: defeated (sinking)
+        auto& r = action_row(a);
+        mfx::Picture& pic = gfx[std::size_t(a.f684)].obj->pic;
+        if (r[2] == 0) {
+            r[3] = pic.rh / 2;
+            for (int slot : pic.slots) if (slot >= 0) mpal::fx_set(palettes, slot, 2, -65536, 192, 0, -1, r[3], false, 0);
+            pic.tween_alpha(255, 0, r[3]);
+            pic.special = 4; pic.special_t = 0;                           // method_838(4)
+            se_requests.push_back(15);
+            ++r[2];
+        } else if (r[2] == 1) {
+            if (--r[3] <= 0) { se_requests.push_back(0); end_action(a); vanish(a); }
+        }
+        break;
+    }
+    case 27: {                                                            // method_775: defeated (darkening)
+        auto& r = action_row(a);
+        mfx::Picture& pic = gfx[std::size_t(a.f684)].obj->pic;
+        if (r[2] == 0) {
+            for (int slot : pic.slots) if (slot >= 0) mpal::fx_set(palettes, slot, 1, -16777216, 160, 0, -1, 20, false, 0);
+            pic.special = 1; pic.special_t = 0;
+            pic.tween_alpha(255, 0, 20);
+            se_requests.push_back(45);
+            ++r[2];
+        } else if (r[2] == 1) {
+            if (pic.special_t >= 20) { end_action(a); vanish(a); }
+        }
+        break;
+    }
     case 26:
         end_action(a);
         reward(a);

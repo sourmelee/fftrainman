@@ -175,6 +175,8 @@ public:
     const Bytes btlefc, btlanm;
     bool party_left;
     Exists exists;
+    // method_637 case 2: weapon(item, swing entry) -> (bip0 entry, palette), or none (boot §13 + items).
+    std::function<std::optional<std::pair<int, int>>(int, int)> weapon;
     std::map<int, ImageRef> slots;
     std::vector<std::pair<int, int>> sounds;   // (frame, id)
     std::array<int, 11> flash{};               // field_534

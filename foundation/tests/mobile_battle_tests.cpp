@@ -140,8 +140,8 @@ int main() {
         mbattle::Battle b(ch, t, g, rng, {});
         b.begin(1, 0, 0, 0, 0, 0);
         b.update(0, 0);
-        need(b.f681 == 3 && b.error().empty() && b.unported().empty() && b.f670 == -1,
-             "with no bsc.dat the opening script has no hook to run (method_781 reads nothing)");
+        need(b.f681 == 0 && b.error().empty() && b.unported().empty() && b.f670 == -1,
+             "with no bsc.dat method_551 drops the formation script (method_781(4) finds no hook)");
         mbattle::Battle c(ch, t, g, rng, {});
         bool thrown = false;
         try { c.begin(2, 0, 0, 0, 0, 0); } catch (const mbattle::JavaException&) { thrown = true; }

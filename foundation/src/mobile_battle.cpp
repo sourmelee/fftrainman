@@ -4,6 +4,7 @@
 // (docs/trainman/BATTLE.md). Java int semantics as in mobile_battle_math.
 #include "trainman/mobile_battle.hpp"
 #include <algorithm>
+#include <functional>
 #include <cmath>
 
 namespace trainman::mbattle {
@@ -31,10 +32,25 @@ Battle::Battle(const doja::assets::Chapter& chapter, const mdata::Tables& tables
     else fx_ = std::make_unique<mfx::Engine>(doja::Bytes{}, chapter.find("btlanm.dat") ? *chapter.find("btlanm.dat") : doja::Bytes{});
     effect_images_ = std::make_unique<mfx::ChapterImages>(chapter, *fx_);
     fx_->exists = [this](const mfx::ImageRef& r) { return effect_images_->exists(r); };
+    try { weapons_ = chapter.section(13); } catch (const std::exception&) { weapons_.clear(); }   // boot §13 (class_20.field_1075)
+    fx_->weapon = [this](int item, int anim) -> std::optional<std::pair<int, int>> {
+        int img = 0, pal = 0;
+        if (item > 0) if (const mdata::Item* it = math_.item(item)) { img = it->f275[11]; pal = it->f275[12]; }
+        const int count = weapons_.size() >= 2 ? std::int16_t(weapons_[0] << 8 | weapons_[1]) : 0;
+        if (anim < 0 || anim >= count) return std::nullopt;
+        const std::size_t p = 2 + (std::size_t(anim) << 4);
+        for (std::size_t k = 0; k < 16 && p + k < weapons_.size(); ++k) {
+            const int v = weapons_[p + k];
+            if (v == 0) break;
+            if (v - 1 == img) return std::make_pair(img, pal);
+        }
+        return std::nullopt;
+    };
     try { section15_ = chapter.section(15); } catch (const std::exception&) { section15_.clear(); }
     if (const doja::Bytes* bsc = chapter.find("bsc.dat")) bsc_ = *bsc;      // class_20.field_1072.field_519
     for (int k = 0; k < 13; ++k) { actors[std::size_t(k)].f684 = k; reset_actor(k); }
     for (auto& a : actors) math_.actors.push_back(&a);
+    math_.members = g_.members.data(); math_.member_count = g_.members.size();                                         // class_20.field_993 (method_711's equipment flags)
 }
 
 void Battle::unported(const char* what) {
@@ -93,8 +109,16 @@ void Battle::begin(int formation, int bg, int palette, int bgm, int flags604, in
     f674.fill(false); f675.fill(0); f678.fill(false);
     f647 = -1; f648 = 0; f649.fill(-1);
     f539.fill(0);
-    f553 = f554 = f564 = f573 = f578 = f580 = f581 = f592 = f594 = f595 = f596 = false;
+    f640 = 0;
+    f554 = f573 = f578 = f580 = f592 = f594 = f595 = f596 = false;
+    f553 = f563 = f564 = f581 = true;
+    f597 = 0; f665 = false;
+    f565 = 0; f566.fill(-1); f567.fill(false); f568.fill(0); f571.fill(-1); f572.fill(false);
+    f558 = nullptr;                                                       // field_559 keeps its last value
     f579 = f614 = f615 = f616 = f617 = f618 = 0;
+    if (g_.f977 != 1) for (auto& m : g_.members) m.f237 = -1;
+    for (auto& m : g_.members) m.f239.fill(-1);
+    if (f681 > 0 && !script_hook(4, f681)) f681 = 0;
     f545 = f546 = 0;
     ready_ = -1;
     stop_ = Stop::none;
@@ -467,7 +491,7 @@ void Battle::enter(Actor& a, int frames) {                                // met
 
 // ---------------------------------------------------------------------------- method_553
 void Battle::update(std::uint32_t pressed, std::uint32_t held) {
-    held_ = held;
+    read_keys(pressed, held);
     if (!error_.empty()) return;
     try {
         if (f545 != 4) ++f598;
@@ -647,7 +671,7 @@ bool Battle::waits() {                                                    // met
 void Battle::escape_keys(bool& skip) {                                    // case 1's held-key block
     skip = false;
     if (f549 != 2) return;
-    if ((held_ & 520) && !f580) {                                         // class_20.method_1057(520): escape
+    if ((k885_ & 520) && !f580) {                                         // class_20.method_1057(520): escape
         if ((f608 & 1) == 0) {
             f629 = 0;
             f608 |= 1;
@@ -742,8 +766,14 @@ void Battle::frame() {                                                    // met
             }
         }
     }
-    // f580 (method_597, the bottom message) and the command window (method_571 / 582) belong to
-    // the next part of layer 3; the battle stops before a command can open.
+    if (f580) unported("bottom message");                                 // method_597
+    else if (f553 && f549 == 2 && stop_ == Stop::none) {
+        if (f554) command_menu();                                         // method_582
+        else {
+            Actor* q = command_pop();
+            if (q && can_act(*q) && (q->f723 & 524288)) open_command(*q);   // method_571
+        }
+    }
     if (f578) top_tick();                                                 // method_594
     // method_562: the floating bob (no floating actors at layer 1) and the overlays' clocks
     for (int k = 0; k < 13; ++k) {
@@ -869,38 +899,190 @@ void Battle::draw(Image& screen, const field::PanelFont& font) {           // me
     if (screen.width != 240 || screen.height != 320) screen = Image(240, 320, 0xFF000000u);
     if (buffer_dirty_ && f546 != 0) draw_setup_buffer(font);
     if (f545 == 0) return;                                                // method_554 case 0 draws nothing
+    if (!buffer1_ready_) {                                                // case 0's four windows in buffer 1 (method_989)
+        mui::Painter b(buffer1_, font, jar_, &section15_);
+        b.window(0, 0, 92, 136); b.window(92, 0, 72, 50); b.window(0, 136, 240, 24); b.window(0, 296, 240, 36);
+        buffer1_ready_ = true;
+        top_dirty_ = true;
+    }
+    if (buffer1_party_) {                                                 // method_580: the party target window
+        mui::Painter b(buffer1_, font, jar_, &section15_);
+        b.fill(0, 160, 240, 136, 0xFF000000u);
+        b.window(0, 160, 160, 136); b.window(160, 160, 80, 136);
+        b.record(433, 0, 160); b.record(434, 0, 160);
+        for (int k = 0; k < 5; ++k) {
+            const int y = 170 + k * 25 + 1;
+            b.colour(0xFF808080u);
+            b.line(2, y - 2, 156, y - 2); b.line(162, y - 2, 236, y - 2);
+            const Actor& m = actors[std::size_t(k)];
+            if (m.f683 && m.f685) b.text(m.f685->name, 6, y, 9, 0xFFFFFFFFu);
+        }
+        buffer1_party_ = false;
+    }
     for (unsigned y = 0; y < 184; ++y)                                    // buffer 0's battle area (shake offset 0)
         std::copy_n(buffer0_.pixels.begin() + std::ptrdiff_t(y * 256), 240, screen.pixels.begin() + std::ptrdiff_t(y * 240));
+    // class_0's queue: replayed priority by priority, in the order queued.
+    std::vector<std::pair<int, std::function<void()>>> q;
+    auto add = [&](int prio, std::function<void()> fn) { q.emplace_back(prio, std::move(fn)); };
     mfx::Canvas cv{screen};
-    const auto images = [&](int s) { return slot_image(s); };
-    // method_627 + the overlays (method_24), by priority; the HUD below is priority 9.
-    for (const mfx::Picture* pic : fx_->draw_list()) if (pic->prio < 9) mfx::draw_picture(cv, *pic, images);
-    for (int k = 0; k < 13; ++k)
-        if (actors[std::size_t(k)].f683 && (gfx[std::size_t(k)].overlay.flags & 32) == 0 && actors[std::size_t(k)].f794)
-            mfx::draw_picture(cv, gfx[std::size_t(k)].overlay, images);
-    for (unsigned y = 184; y < 320; ++y)                                  // method_16(0, 0, 184, 0, 184, 240, 136, 9)
-        std::copy_n(buffer0_.pixels.begin() + std::ptrdiff_t(y * 256), 240, screen.pixels.begin() + std::ptrdiff_t(y * 240));
     mui::Painter p(screen, font, jar_, &section15_);
-    for (int k = 0; k < 5; ++k) {
+    const auto images = [&](int s) { return slot_image(s); };
+    auto copy1 = [&](int sx, int sy, int dx, int dy, int w, int h) {      // method_16(1, ...): a region of buffer 1
+        for (int y = 0; y < h; ++y)
+            std::copy_n(buffer1_.pixels.begin() + std::ptrdiff_t((sy + y) * 240 + sx), w, screen.pixels.begin() + std::ptrdiff_t((dy + y) * 240 + dx));
+    };
+    if (const auto f = fx_->flash_fill()) {                               // method_599(field_534, 184, 0)
+        const auto c = *f;
+        add(0, [&cv, c] { cv.fill(0, 0, 240, 184, c[0], c[1], c[2], c[3]); });
+    }
+    std::vector<const mfx::Picture*> overlays;
+    for (int k = 0; k < 13; ++k) {
         const Actor& a = actors[std::size_t(k)];
-        if (!a.f683) continue;
-        const int dy = k * 25, y = 194 + dy + 1;
-        (void)dy;
-        std::uint32_t colour = 0xFFFFFFFFu;
-        if (a.f721 & 128) colour = 0xFFFF0000u;
-        else if (a.f722 & 536870912) colour = rgb(242, 101, 34);
-        p.text(std::to_string(a.f694), 212, y, 12, colour);
-        p.text(std::to_string(a.f696), 236, y, 12, colour);
-        // status icons (layout records 415..432 through method_700's blink) come with layer 2
-        const int w = (a.f723 & 3145728) == 0 ? std::min(42, a.f769 > 0 ? a.f768 * 42 / a.f769 : 0) : 42;
-        if (w > 0) {
-            std::uint32_t c0, c1;
-            if (a.f768 >= a.f769 && (a.f723 & 3670016)) { c0 = rgb(40, 48, 144); c1 = rgb(248, 224, 0); }
-            else if (a.f737 > 16) { c0 = rgb(180, 24, 24); c1 = rgb(248, 48, 48); }
-            else if (a.f737 < 16) { c0 = rgb(16, 160, 160); c1 = rgb(40, 248, 248); }
-            else { c0 = rgb(208, 208, 208); c1 = rgb(248, 248, 240); }
-            p.fill(190, y + 15, w, 3, c0);
-            p.fill(190, y + 16, w, 1, c1);
+        if (!a.f683 || (a.f721 & 192) || (a.f722 & 1024)) continue;
+        if (gfx[std::size_t(k)].obj->pic.flags & 32) continue;
+        if ((gfx[std::size_t(k)].overlay.flags & 32) == 0 && overlays.size() < 16) overlays.push_back(&gfx[std::size_t(k)].overlay);
+    }
+    for (const mfx::Picture* pic : fx_->draw_list()) add(pic->prio, [&cv, pic, &images] { mfx::draw_picture(cv, *pic, images); });   // method_627
+    for (const mfx::Picture* ov : overlays) add(ov->prio, [&cv, ov, &images] { mfx::draw_picture(cv, *ov, images); });
+    if (f580) {
+        unported("bottom message");
+    } else {
+        if ((f608 & 65536) == 0) {
+            add(9, [&] {
+                for (unsigned y = 184; y < 320; ++y)                      // method_16(0, 0, 184, 0, 184, 240, 136, 9)
+                    std::copy_n(buffer0_.pixels.begin() + std::ptrdiff_t(y * 256), 240, screen.pixels.begin() + std::ptrdiff_t(y * 240));
+            });
+            for (int k = 0; k < 5; ++k) {
+                const Actor& a = actors[std::size_t(k)];
+                if (!a.f683) continue;
+                const int y = 194 + k * 25 + 1;
+                std::uint32_t colour = 0xFFFFFFFFu;
+                if (a.f721 & 128) colour = 0xFFFF0000u;
+                else if (a.f722 & 536870912) colour = rgb(242, 101, 34);
+                const std::string hp = std::to_string(a.f694), mp = std::to_string(a.f696);
+                add(9, [&p, hp, y, colour] { p.text(hp, 212, y, 12, colour); });
+                add(9, [&p, mp, y, colour] { p.text(mp, 236, y, 12, colour); });
+                int w = (a.f723 & 3145728) == 0 ? std::min(42, a.f769 > 0 ? a.f768 * 42 / a.f769 : 0) : 42;
+                if (w > 0) {
+                    std::uint32_t c0, c1;
+                    if (a.f768 >= a.f769 && (a.f723 & 3670016)) { c0 = rgb(40, 48, 144); c1 = rgb(248, 224, 0); }
+                    else if (a.f737 > 16) { c0 = rgb(180, 24, 24); c1 = rgb(248, 48, 48); }
+                    else if (a.f737 < 16) { c0 = rgb(16, 160, 160); c1 = rgb(40, 248, 248); }
+                    else { c0 = rgb(208, 208, 208); c1 = rgb(248, 248, 240); }
+                    add(9, [&p, w, y, c0] { p.fill(190, y + 15, w, 3, c0); });
+                    add(9, [&p, w, y, c1] { p.fill(190, y + 16, w, 1, c1); });
+                    if (a.f723 & 3145728) {                               // the command's own wait
+                        const int w2 = a.f771 <= 0 ? 42 : std::min(42, a.f770 * 42 / a.f771);
+                        if (w2 > 0) {
+                            add(9, [&p, w2, y] { p.fill(190, y + 15, w2, 3, rgb(0, 248, 120)); });
+                            add(9, [&p, w2, y] { p.fill(190, y + 16, w2, 1, rgb(248, 248, 248)); });
+                        }
+                    }
+                }
+            }
+            if (f554 && f558 && f558->f685) {                             // the chooser's name, highlighted
+                const int y = 194 + 25 * f558->f684 + 1;
+                const std::string name = f558->f685->name;
+                add(9, [&p, name, y] { p.text(name, 122, y, 0, 0xFF000000u); });
+                add(9, [&p, name, y] { p.text(name, 121, y - 1, 0, rgb(248, 248, 0)); });
+            }
+        }
+        if (f553 && f554 && f549 == 2) {
+            bool party_window = false;
+            if ((f608 & 65536) && (f608 & 524288)) {
+                party_window = true;
+                add(9, [&] { copy1(0, 160, 0, 184, 240, 136); });
+                for (int k = 0; k < 5; ++k) {
+                    const Actor& a = actors[std::size_t(k)];
+                    if (!a.f683) continue;
+                    const int y = 194 + k * 25 + 1;
+                    std::uint32_t colour = 0xFFFFFFFFu;
+                    if (a.f721 & 128) colour = 0xFFFF0000u;
+                    else if (a.f722 & 536870912) colour = rgb(242, 101, 34);
+                    const std::string hp = std::to_string(a.f694), mhp = std::to_string(a.f693), mp = std::to_string(a.f696);
+                    add(9, [&p, hp, y, colour] { p.text(hp, 94, y, 12, colour); });
+                    add(9, [&p, y] { p.text("/", 94, y, 0, 0xFFFFFFFFu); });
+                    add(9, [&p, mhp, y] { p.text(mhp, 124, y, 12, 0xFFFFFFFFu); });
+                    add(9, [&p, mp, y] { p.text(mp, 152, y, 12, 0xFFFFFFFFu); });
+                    unported_draw_ = true;                                // status icons and names (layout 435..451)
+                }
+            }
+            if (!party_window && (f557 == 1 || f557 == 2)) {
+                add(9, [&p] { p.window(30, 184, 92, 136); });
+                const int blink = f598 / 4 % 2;
+                for (int i = 0; i < 7 && i + f568[1] < f565; ++i) {
+                    const int c = f566[std::size_t(f568[1] + i)];
+                    if (c < 0 || std::size_t(c) >= t_.commands.size()) continue;
+                    const std::string name = t_.commands[std::size_t(c)].name;
+                    const std::uint32_t colour = f567[std::size_t(c)] ? 0xFFFFFFFFu : 0xFF808080u;
+                    const int y = 194 + i * 17;
+                    add(9, [&p, name, y, colour] { p.text(name, 40, y, 0, colour); });
+                }
+                if (f557 == 1) {
+                    if (!f573) {
+                        const int row = f568[0] - f568[1];
+                        add(10, [&p, row] { p.icon(24, 195 + row * 17, 8, 40, 16, 16); });   // method_963
+                        add(9, [&p, blink] { p.icon(118, 308, 158 + blink * 12, 0, 6, 8); });
+                    }
+                    const bool up = f568[1] > 0, down = f568[1] + 7 < f565;        // method_576
+                    const int ab = f598 / 6 % 2;
+                    if (up) add(10, [&p, ab] { p.icon(76 - 4, 184, 64 + (ab << 4), 0, 8, 6); });
+                    if (down) add(10, [&p, ab] { p.icon(76 - 4, 184 + 136 - 6, 72 + (ab << 4), 0, 8, 6); });
+                } else {
+                    add(9, [&] { copy1(92, 0, 92, 184, 72, 50); });
+                    for (int i = 0; i < 2; ++i) {
+                        const int c = row_commands[std::size_t(i)];
+                        if (std::size_t(c) >= t_.commands.size()) continue;
+                        const std::string name = t_.commands[std::size_t(c)].name;
+                        const std::uint32_t colour = f567[std::size_t(c)] ? 0xFFFFFFFFu : 0xFF808080u;
+                        add(9, [&p, name, i, colour] { p.text(name, 104, 194 + i * 17, 0, colour); });
+                    }
+                    if (!f573) {
+                        const int row = f568[2];
+                        add(10, [&p, row] { p.icon(86, 194 + row * 17, 8, 40, 16, 16); });
+                        add(9, [&p, blink] { p.icon(90, 222, 152 + blink * 12, 0, 6, 8); });
+                    }
+                }
+            } else if (!party_window && f557 >= 3) {
+                unported_draw_ = true;                                    // the list screens (states 3..6)
+            }
+            if (f573 && f577 <= 0 && (f574 & 32) == 0) {                  // method_591: the target cursor
+                auto cursor = [&](int k, int alpha) {                     // method_590
+                    if (alpha == 0) return;
+                    const Actor& t = actors[std::size_t(k)];
+                    if (!targetable(&t)) return;
+                    const mfx::Obj& o = *gfx[std::size_t(k)].obj;
+                    int x, y;
+                    if (t.f687 == 1 && (t.f722 & 1024)) { x = o.ax; y = o.ay; }
+                    else { x = std::max(6, o.pic.x - o.pic.rw / 2) + (f598 + t.f684) / 4 % 2; y = o.pic.y; }
+                    if (t.f687 == 1) x += 4;
+                    if (o.pic.flags & 1) add(10, [&p, x, y, alpha] { p.icon(240 - x - 2, y - 4, 8, 40, 16, 16, 1, alpha); });
+                    else add(10, [&p, x, y, alpha] { p.icon(x - 16 + 2, y - 4, 8, 40, 16, 16, 0, alpha); });
+                };
+                switch (f575) {
+                case 0: case 4: if (f576) cursor(f576->f684, 255); break;
+                case 1: for (int k = 0; k < 5; ++k) cursor(k, 255 * ((f598 + k) % 3) / 2); break;
+                case 5: for (int k = 5; k < 13; ++k) cursor(k, 255 * ((f598 + k) % 3) / 2); break;
+                case 8: for (int k = 0; k < 13; ++k) cursor(k, 255 * ((f598 + k) % 3) / 2); break;
+                case 9: if (f558) cursor(f558->f684, 255); break;
+                case 11: {
+                    int k = 0, end = 5;
+                    if (f558 && f558->f687 == 1) { k = 8; end = 13; }
+                    for (; k < end; ++k) if (f558 != &actors[std::size_t(k)]) cursor(k, 255 * ((f598 + k) % 3) / 2);
+                    break;
+                }
+                default: break;
+                }
+            }
+        }
+        if (f554 && f558) {                                               // the chooser's marker above its head
+            const mfx::Picture& pic = gfx[std::size_t(f558->f684)].obj->pic;
+            if ((pic.flags & 32) == 0) {
+                int x = pic.x + pic.ox;
+                if (pic.flags & 1) x = 240 - x;
+                const int mx = x - 9, my = pic.y + pic.oy - 21, frame = f555 / 3 % 3;
+                add(9, [&p, mx, my, frame] { p.system(mx, my, frame << 4, 56, 16, 8); });
+            }
         }
     }
     if (f578) {                                                           // method_592's window in buffer 1, at (0, 0)
@@ -910,8 +1092,9 @@ void Battle::draw(Image& screen, const field::PanelFont& font) {           // me
             b.text(top_text_, 120, 142, 10, 0xFFFFFFFFu);
             top_dirty_ = false;
         }
-        for (unsigned y = 0; y < 24; ++y)
-            std::copy_n(buffer1_.pixels.begin() + std::ptrdiff_t((136 + y) * 240), 240, screen.pixels.begin() + std::ptrdiff_t(y * 240));
+        add(9, [&] { copy1(0, 136, 0, 0, 240, 24); });
     }
+    std::stable_sort(q.begin(), q.end(), [](const auto& x, const auto& y) { return x.first < y.first; });
+    for (auto& op : q) op.second();
 }
 }  // namespace trainman::mbattle

@@ -149,9 +149,9 @@ int Math::revision(Actor& a, int v, bool phys) {          // battle.revision
 
 bool Math::equip_flag(const Actor& a, int mask) {         // battle.equip_flag (global member array)
     if (a.f683 && a.f687 == 0) {
-        if (!members || a.f686 < 0 || std::size_t(a.f686) >= members->size())
+        if (!members || a.f686 < 0 || std::size_t(a.f686) >= member_count)
             throw JavaException("ArrayIndexOutOfBoundsException: members");
-        const auto& m = (*members)[std::size_t(a.f686)];
+        const auto& m = members[std::size_t(a.f686)];
         for (int s = 0; s < 5; ++s) {
             const int iid = m.equip[std::size_t(s)];
             if (iid > 0) if (const auto* it = item(iid)) if (it->f269 & mask) return true;

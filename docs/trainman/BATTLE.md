@@ -1,7 +1,7 @@
 # Battle port (class_16)
 
-Audit snapshot: 2026-12-22, FFTrainman 0.0.17. Status: **in progress** (full port chosen).
-Battles in the game run monsters' turns and stop at the first party command, then offer the labelled debug continue.
+Audit snapshot: 2026-12-22, FFTrainman 0.0.18. Status: **in progress** (full port chosen).
+Battles in the game are playable with Fight: the command window, targets, the party's attacks, monsters' attacks and defeat; magic, items and the victory sequence stop with the labelled debug continue.
 
 Authority: the original jar. The research decompile (`class_16`, 14,335 lines; `class_17` actors)
 is an older build, so every routine FFOracle has verified against the jar is ported from FFOracle's
@@ -18,7 +18,9 @@ FFOracle's JVM oracle (as `verify_party.py` does for New Game).
 | **Layer 1** (0.0.15): start (`class_10.method_281`, `method_810` form.bin), setup (`method_553` case 0: party and monster actors, pictures, background, pre-emptive / back-attack rolls, opening ATB), the entrance (phases 0 and 1, walk-in), the screen (`method_554` / `555`, `method_699` / `701`) | done | **M-VERIFIED** with the JVM oracle ([record](contracts/trainman-mobile-battle-layer1-v1.json)): 200 actor + 14 state fields, RNG draws, 39 frames' battle area pixel-exact |
 | **Layer 2** (0.0.16): battle-script VM (`method_782` / `785`, bsc.dat, bem.dat), the scheduler (`method_553` case 1, `method_642`), the top message (`method_592` / `594`, phase 0), the ATB of phase 2 (`method_565`), status ticks, the end check (`method_560` / `561`) | done | **M-VERIFIED** with the JVM oracle ([record](contracts/trainman-mobile-battle-layer2-v1.json)): two battles, 168 + 188 actor-frames of ATB, 73 VM fields at each stop, frames outside text pixel-exact; synthetic VM contracts |
 | **Layer 3a** (0.0.17): action dispatch, a monster's turn (`method_770`), Fight (`method_765`), damage display / commit (case 1's `field_592` / `field_595` blocks: hit effects, numbers, HP, statuses, KO, revival), the damage and return steps (`method_762` / `761`), escape keys, palettes ([PALETTE.md](PALETTE.md)) | done | **M-VERIFIED** with the JVM oracle ([record](contracts/trainman-mobile-battle-layer3a-v1.json)): a monster's attack, 123 frames with the whole VM and actor state every frame (16 728 fields) and the screen pixel-exact |
-| **Layer 3b**: the command window (`method_571` / `582`), party actions (`method_766`), magic and items (`method_767`, `763`..`778`), the bottom message (`method_595`..`597`), victory / defeat / escape presentation and rewards | next | — |
+| **Layer 3b-1** (0.0.18): the command window (`method_571` / `572` / `575`, `method_582` states 0..2, target selection `method_584` / `587`..`589`), queuing commands (`method_684`), the party's turn (kind 10, `method_766`; combinations `method_724`), weapon swings, monster defeat (kinds 24 / 25 / 27), keys, the priority-queued screen | done | **M-VERIFIED** with key input through the JVM oracle ([record](contracts/trainman-mobile-battle-layer3b1-v1.json)): three battles to victory, every frame's state and the screen exact |
+| **Layer 3b-2**: the list screens (magic, items, hands: `method_582` states 3..6, `method_577` / `581` / `585`), magic and item actions (`method_767`, `763`..`778`) — monsters' magic first (147 of 260 formations reach it) | next | — |
+| **Layer 3c**: the bottom message (`method_595`..`597`), victory (`method_566`: gil, EXP, AP, drops, the result window `method_556`), defeat / escape (`567` / `568`), back to the field | planned | — |
 | Effects (`class_12`), sprite objects (`class_4`), animation clocks (`class_18`) | ported in 0.0.14 ([EFFECTS.md](EFFECTS.md)); swing-layer weapon pictures pending | FFOracle `effects.py`, `anim.py` |
 | Field hand-off (load mode 3) | done (0.0.13), with a debug win until the result layer exists | contract `mobile_field_tests` |
 
@@ -113,6 +115,39 @@ Jar behaviour found on the way: a formation's opening script that queues an acti
 jar — case 0 pops every actor's stack (`method_738`) after the script but leaves the actor in
 `field_649`, and the next frame reads `field_796[-1]` (synthetic contract). `method_750` reuses its
 target counter for the inner loop over the effect's objects; the port does the same.
+
+## Layer 3b-1 (0.0.18) — `mobile_battle_command.cpp`
+
+Keys: the battle keeps class_20's key state — held (`field_885`), pressed since the last frame
+(`field_886`) and the repeat set (`field_888`: a press, then the held keys every frame after three
+frames of holding). Commands: a party member whose gauge fills joins the command queue
+(`method_677`); case 1's tail pops it and opens the window (`method_571`; the first two frames
+ignore keys, `field_562`). `method_582` runs the list (state 1: up / down with wrap and a 7-row
+scroll, right to the row commands of state 2, `field_523` = {3, 4}), the target selection (modes 0
+party member, 1 whole party, 4 monster, 5 all monsters, 8 everyone, 9 self, 11 others; arrow keys
+move by distance, soft 1 / left / right switch between one and all) and the member switch (keys
+1 / 7 when another member is waiting). Confirming queues the command (`method_684`: the command's
+wait from the ATB length, `field_771`); when the wait is over the ATB's ready pop turns the choice
+into kind 10, which (after `method_724`'s combination roll, one RNG draw per unlearned
+combination of boot §6) steps forward and pushes the command's kind (`field_512`: 1 = Fight).
+
+Fight from a party member swings the weapon (`method_750`: the item's swing layer, whose picture
+`method_637` case 2 takes from `bip.dat` group 0 when boot §13 lists it for that swing — the jar
+indexes §13 by the swing animation, not by the picture as the research decompile reads it).
+A monster killed by it plays its defeat (kinds 24 red fade, 25 sinking, 27 darkening), and the end
+check closes any open command window (`method_561` → `method_572(false)`).
+
+The screen is replayed through class_0's queue: priority, then queue order; the flash fill
+(`method_599`), pictures, overlays, the HUD (prio 9), the command windows, the hand cursor and
+scroll arrows (prio 10), the target cursor (`method_590`, blinking for groups), the chooser's
+marker and highlighted name.
+
+Verification (`verify_battle.py --keys`, the same presses to the jar and the probe): Fight and a
+kill (seed 20261221: 98 frames), a monster's attack then Fight and a kill (seed 18: 173 frames,
+25 604 fields), and menu navigation with a cancelled target (135 frames) — every frame's state
+and the screen outside text equal the jar up to the victory. Found on the way: the jar's
+`method_551` clears a formation script whose hook 4 is missing, keeps `field_559` across battles,
+and starts with `field_553` / `563` / `564` / `581` set.
 
 ## Resolution routines (0.0.11) — `mobile_battle_math.hpp`
 

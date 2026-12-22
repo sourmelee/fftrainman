@@ -78,7 +78,8 @@ public:
     std::vector<Actor*> actors;                   // c.a (field_540)
     int field_magic = 0;                          // c.N (field_597)
     int speed = 45;                               // c.Q (field_605)
-    std::vector<mparty::MemberStatus>* members = nullptr;   // j.a (class_20.field_993) for equip_flag
+    const mparty::MemberStatus* members = nullptr;          // j.a (class_20.field_993) for equip_flag
+    std::size_t member_count = 0;
     std::vector<mdata::Magic>* magic_override = nullptr;    // tests: synthetic magic records
 
     int rand(int n);

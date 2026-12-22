@@ -581,7 +581,6 @@ void Engine::layout(Obj& o, int prio) {
     o.place(-2048, -2048);
 }
 Effect* Engine::start(int bank, int entry, Obj* base, Obj* target, int variant, int prio, int weapon, int eflags) {
-    (void)weapon;   // swing layers (kind 2) resolve no weapon picture yet: battle port
     auto rec = parse_record(btlefc, bank, entry);
     if (!rec) return nullptr;
     auto ef = std::make_unique<Effect>(std::move(*rec), *this);
@@ -619,10 +618,12 @@ Effect* Engine::start(int bank, int entry, Obj* base, Obj* target, int variant, 
                     if (id >= 0) o->pic.bind(int(k), slot(id >= 512 ? ImageRef{Pack::chpk, id - 512, 0} : ImageRef{Pack::ene, id, 0}));
                 }
                 layout(*o, prio);
-            } else if (kind == 2) {
+            } else if (kind == 2) {                                       // a weapon swing: the item's bip0 picture
                 Obj* o = ef->objs[li] = new_obj();
                 anim(o->pic, kind, ent);
-                for (int k = 0; k < o->pic.n_images; ++k) o->pic.bind(k, -1);
+                const auto w = this->weapon ? this->weapon(weapon, ent) : std::nullopt;
+                const int img = w ? slot(ImageRef{Pack::bip0, w->first, w->second}) : -1;
+                for (int k = 0; k < o->pic.n_images; ++k) o->pic.bind(k, img);
                 layout(*o, prio);
             } else {
                 Obj* o = ef->objs[li] = new_obj();

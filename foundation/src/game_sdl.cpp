@@ -449,7 +449,13 @@ void App::press_name(Key key) {
     mode_ = Mode::play;
 }
 void App::press_battle(Key key) {
-    if (!battle_ || !battle_->waiting_for_command()) return;     // the battle is still entering
+    if (!battle_) return;
+    if (!battle_->waiting_for_command()) {                          // the battle reads the DoJa keys itself
+        static const std::uint32_t masks[6] = {mfield::keys::up, mfield::keys::down, mfield::keys::left, mfield::keys::right,
+                                               mfield::keys::confirm, mfield::keys::soft2};
+        pressed_ |= masks[int(key)];
+        return;
+    }
     if (key == Key::up || key == Key::down) cursor_ ^= 1;
     else if (key == Key::confirm) {
         if (cursor_ == 0) { battle_.reset(); world_->skip_battle(); mode_ = Mode::play; }
@@ -762,15 +768,19 @@ int App::run() {
 
     if (cfg_.smoke) {
         // Replay: U D L R I B press a key (in play, a direction is held for one 7-update step),
-        // M opens the pause menu, K = the battle notice's debug continue, W = 15 updates, . = 1.
+        // M opens the pause menu, K = play the battle (Fight on every command window) and take
+        // its debug continue, W = 15 updates, . = 1.
         for (const char c : cfg_.replay) {
             if (c == '.') { tick(); continue; }
             if (c == 'W') { for (int i = 0; i < 15; ++i) tick(); continue; }
             if (c == 'I') { press(Key::confirm); continue; }
             if (c == 'B') { press(Key::back); continue; }
             if (c == 'M') { if (mode_ == Mode::play) { mode_ = Mode::pause; cursor_ = 0; after_slots_ = Mode::pause; } continue; }
-            if (c == 'K') {
-                for (int i = 0; i < 600 && mode_ == Mode::battle && battle_ && !battle_->waiting_for_command(); ++i) tick();
+            if (c == 'K') {                                               // play the battle: Fight on every command, then the debug continue
+                for (int i = 0; i < 4000 && mode_ == Mode::battle && battle_ && !battle_->waiting_for_command(); ++i) {
+                    if (battle_->f554 && i % 4 == 0) pressed_ |= mfield::keys::confirm;
+                    tick();
+                }
                 if (mode_ == Mode::battle) { cursor_ = 0; press(Key::confirm); }
                 continue;
             }

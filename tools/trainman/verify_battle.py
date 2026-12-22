@@ -29,7 +29,7 @@ ACTOR_FIELDS = (683, 686, 687, 688, 689, 690, 691, 692, 693, 694, 695, 696, 697,
                 741, 742, 743, 744, 745, 768, 769, 800, 813, 814)
 VM_ACTOR_FIELDS = (721, 722, 723, 724, 748, 756, 768, 771, 772, 773, 778, 779, 782, 797)
 TRACE_ACTOR_FIELDS = (694, 696, 725, 726, 744, 745, 749, 750, 793, 794, 795, 800, 802)
-TRACE_FIELDS = (541, 578, 580, 592, 593, 609, 610, 611, 634, 636, 549)
+TRACE_FIELDS = (541, 578, 580, 592, 593, 609, 610, 611, 634, 636, 549, 554, 555, 557, 559, 562, 573, 574, 575, 577)
 STATE_FIELDS = (545, 546, 549, 605, 606, 607, 610, 611, 612, 613, 627, 628, 630, 631)
 TITLE_KEYS = ["select", None, "select", None, None, "select", None, "select", None, None, "select", None, None,
               "select", None, None, "select", None, None, None]
@@ -43,9 +43,14 @@ def main():
     parser.add_argument("--probe", required=True, help="trainman_battle_probe")
     parser.add_argument("--output", required=True)
     parser.add_argument("--frames", type=int, default=60)
+    parser.add_argument("--keys", default="", help="key presses during the battle: frame:key[+key],... (DoJa key names)")
     parser.add_argument("--trace", action="store_true", help="also write the jar's per-frame battle state (jar_trace.json)")
     parser.add_argument("--seed", type=int, default=20261221, help="java.util.Random seed at the battle frame")
     args = parser.parse_args()
+    keys = {}
+    for item in filter(None, args.keys.split(",")):
+        f, names = item.split(":")
+        keys[int(f)] = names.split("+")
     SEED = args.seed
     oracle, mobile, probe, output = (Path(p).resolve() for p in (args.oracle, args.mobile, args.probe, args.output))
     if output == oracle or oracle in output.parents or output == mobile or mobile in output.parents:
@@ -96,12 +101,12 @@ def main():
         jvm.rng(seed=SEED, log=True, reset_count=True)
         dump = {"seed": SEED, "walked": walked,
                 "members": [to_decomp(m, fm7) for m in jvm.get(F("class_20.field_993"), depth=3)],
-                "j": {k: jvm.get(F(f"class_20.field_{k}"), depth=3) for k in (975, 976, 997, 998, 984, 985)},
+                "j": {k: jvm.get(F(f"class_20.field_{k}"), depth=3) for k in (975, 976, 997, 998, 984, 985, 974, 977)},
                 "c": {k: jvm.get(F(f"class_16.field_{k}"), depth=3) for k in (600, 601, 602, 603, 604, 607)}}
         phase2 = None
         for f in range(args.frames):
             jvm.glog(on=True)
-            jvm.step(1)
+            jvm.step(1, input=[[0, None, keys[f]]] if f in keys else None)
             frames.append(jvm.glog(on=False))
             jvm.screenshot(output / f"jar_{f:02d}.png")
             if f == 0:
@@ -132,6 +137,11 @@ def main():
                 row["t"]["stack"] = [list(f796[i]) for i in range(max(0, f797) + 1)] if f796 else None
                 vm["actors"][k] = row
             vm["t"] = {k: jvm.get(F(f"class_16.field_{k}")) for k in TRACE_FIELDS}
+            for k in (558, 576):
+                o = jvm.get(F(f"class_16.field_{k}"), depth=1)
+                vm["t"][f"{k}i"] = to_decomp(o, fm17).get("field_684", -1) if isinstance(o, dict) else -1
+            c568 = jvm.get(F("class_16.field_568"))
+            vm["t"]["568"] = list(c568[:3]) if c568 else None
             vm_states.append(vm)
     finally:
         timer.cancel()
@@ -142,7 +152,12 @@ def main():
         jvm.close()
     (output / "inject.json").write_text(json.dumps(dump, ensure_ascii=False), encoding="utf-8")
     lines = [f"seed {SEED}", f"speed {dump['j'][975]} {dump['j'][976]}", f"side {dump['j'][997]}",
-             f"caps {dump['j'][984]} {dump['j'][985]}"]
+             f"caps {dump['j'][984]} {dump['j'][985]}", f"opts {dump['j'][974]} {dump['j'][977]}"]
+    for f, names in sorted(keys.items()):
+        mask = 0
+        for name in names:
+            mask |= 1 << J.key_code(name)
+        lines.append(f"key {f} {mask}")
     for s, row in enumerate(dump["j"][998]):
         lines.append(f"slots {s} " + " ".join(map(str, row)))
     for i, m in enumerate(dump["members"]):
@@ -197,7 +212,7 @@ def main():
             elif h in ("c", "t"):
                 for x in p[1:]:
                     k, v = x.split("=")
-                    cur[k] = int(v)
+                    cur[k] = [int(y) for y in v.split(",")] if "," in v else int(v)
             elif h == "649":
                 cur["649"] = [int(x) for x in p[1:]]
             elif h.startswith("673."):
@@ -224,8 +239,12 @@ def main():
                 diffs.append((str(k), j.get(k), n.get(nk)))
         for k, v in j["t"].items():
             count += 1
-            if int(v) != n.get(str(k)):
-                diffs.append((str(k), v, n.get(str(k))))
+            nv = n.get(str(k))
+            if isinstance(v, list):
+                if v != nv:
+                    diffs.append((str(k), v, nv))
+            elif int(v) != nv:
+                diffs.append((str(k), v, nv))
         for k in (649, 673, 674):
             count += 1
             if j[k] != n[str(k)]:
@@ -265,6 +284,7 @@ def main():
     last = stop_state[0]["frame"] if stop_state else min(len(blocks), len(vm_states)) - 1
     frame_fields = frame_bad = 0
     first_frame_bad = None
+    samples = []
     for f in range(0, min(last + 1, len(blocks), len(vm_states))):
         count, diffs = compare(vm_states[f], blocks[f])
         frame_fields += count
@@ -272,6 +292,8 @@ def main():
             frame_bad += 1
             if first_frame_bad is None:
                 first_frame_bad = {"frame": f, "diffs": diffs[:8]}
+            if len(samples) < 12:
+                samples.append({"frame": f, "diffs": diffs[:6]})
     native = {}
     for line in (output / "native_actors.txt").read_text(encoding="utf-8").splitlines():
         parts = line.split()
@@ -309,7 +331,7 @@ def main():
     top_strings = []
     for f, calls in enumerate(frames):
         for call in calls:
-            if call[1] == "drawString" and 136 <= call[4] <= 160:
+            if call[1] == "drawString" and 136 <= call[4] <= 160 and (native_stop is None or f < native_stop):
                 text, x, y = call[2], call[3], call[4] - 136
                 boxes.append((x - 2, y - 13, x + 12 * len(text) + 4, y + 4))
                 top_strings.append({"frame": f, "text": text, "x": x, "y": call[4]})
@@ -322,11 +344,13 @@ def main():
         d = np.abs(a - b).sum(2) > 0
         if f < (native_stop if native_stop is not None else args.frames + 1):   # the stop frame shows the command cursor (layer 3)
             hud_frames += 1
-            for x0, y0, x1, y1 in boxes:                 # the oracle draws text with a desktop AWT font
+            frame_boxes = [(c[3] - 2, c[4] - 13, c[3] + 12 * len(c[2]) + 4, c[4] + 4)   # this frame's own strings (menus)
+                           for c in frames[f] if c[1] == "drawString" and not str(c[0]).startswith("img:")]
+            for x0, y0, x1, y1 in boxes + frame_boxes:   # the oracle draws text with a desktop AWT font
                 d[max(y0, 0):y1, max(x0, 0):x1] = False
             area_bad += int(d[:184].sum())
             hud_bad += int(d[184:].sum())
-    report = {"contract": "trainman/mobile-battle-layer2-v1", "oracle_revision": PIN, "inputs": before,
+    report = {"contract": "trainman/mobile-battle-v1", "oracle_revision": PIN, "inputs": before,
               "native_probe_sha256": hashlib.sha256(probe.read_bytes()).hexdigest(),
               "battle": {"formation": c[600], "background": c[601], "palette": c[602], "bgm": c[603],
                          "world_map_frames_walked": walked, "seed": SEED},
@@ -343,7 +367,7 @@ def main():
               "atb": {"actor_frames_compared": clock_compared, "mismatches": clock_mismatch, "first_mismatch": first_clock_mismatch},
               "vm_at_stop": vm_report,
               "vm_every_frame": {"frames": min(last + 1, len(blocks), len(vm_states)), "fields_compared": frame_fields,
-                                 "frames_differing": frame_bad, "first": first_frame_bad},
+                                 "frames_differing": frame_bad, "first": first_frame_bad, "samples": samples},
               "inputs_unchanged": before == hashes(),
               "harness": ("FFOracle JVM oracle: desktop JVM with stub DoJa graphics (integer alpha blending), "
                           "virtual clock, seeded instrumented java.util.Random reseeded at the battle frame; the "

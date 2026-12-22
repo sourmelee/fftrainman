@@ -103,6 +103,17 @@ public:
     bool f578 = false, f580 = false, f581 = false, f592 = false, f594 = false, f595 = false, f596 = false;
     int f579 = 0, f614 = 0, f615 = 0, f616 = 0, f617 = 0, f618 = 0;
     bool f593 = false, f665 = false;
+    // the command window (method_571 / 582)
+    int f555 = 0, f556 = 0, f557 = 0, f559 = 0, f562 = 0, f565 = 0, f569 = 2, f570 = 0, f574 = 0, f575 = 0, f577 = 0;
+    bool f560 = false, f561 = false, f563 = true;
+    Actor* f558 = nullptr;                  // the member choosing
+    Actor* f576 = nullptr;                  // the target under the cursor
+    std::array<int, 64> f566{};             // the command list
+    std::array<bool, 64> f567{};            // usable commands
+    std::array<int, 21> f568{};             // cursors
+    std::array<int, 640> f571{};            // list entries
+    std::array<bool, 640> f572{};
+    std::vector<int> sys_sounds;            // class_1.method_37 calls (no audio yet)
     int f666 = 0, f667 = 0, f668 = 0;     // an effect the script chose for the impact (ops 111..114)
     int f597 = 0;                           // field magic to start (method_817)
     int f619 = 0, f620 = 0, f621 = 0, f622 = 0, f623 = 0, f624 = 0;   // reward modifiers, drop count
@@ -136,6 +147,30 @@ private:
     void start_turn(Actor&);                // method_674
     bool low_hp(Actor&);                    // method_703
     int prio_of(const Actor&) const;        // method_645
+    // the command window
+    void read_keys(std::uint32_t pressed, std::uint32_t held);   // class_20: 885 held, 886 pressed, 888 repeat
+    void clear_choice(Actor&);              // method_685
+    Actor* command_pop();                   // method_676
+    void open_command(Actor&);              // method_571
+    void close_command(bool ok);            // method_572 (+ 573)
+    void queue_command(Actor&, int command);   // method_684
+    bool command_usable(const Actor&, int command) const;   // method_574
+    void list_commands(Actor*);             // method_575 (+ 809)
+    bool targetable(const Actor*) const;    // method_588
+    bool target_mode(int mode);             // method_589
+    void party_target_window();             // method_580
+    void choose_target(int flags);          // method_587
+    void after_command();                   // method_584
+    void command_menu();                    // method_582
+    bool cannot_act(Actor&);                // method_741
+    bool step_forward(Actor&, int frames);  // method_746
+    bool spell_allowed(const Actor&, int spell) const;   // method_752
+    int combo_spell(Actor&, int kind, int id);   // method_724
+    void kind_party(Actor&);                // method_766 (10)
+    static constexpr std::array<int, 2> row_commands{{3, 4}};   // field_523
+    std::uint32_t k885_ = 0, k886_ = 0, k888_ = 0, k889_ = 0;
+    int k890_ = 0;
+    bool buffer1_party_ = false, buffer1_ready_ = false, unported_draw_ = false;
     void drop_action(Actor&);               // method_738
     std::array<int, 8>& action_row(Actor&); // field_796[field_797], throwing like the jar
     void end_action(Actor&);                // method_739
@@ -246,7 +281,7 @@ private:
     Image buffer0_{256, 336, 0xFF000000u};  // class_20.method_1062(0)
     bool buffer_dirty_ = true;
     std::array<std::array<int, 2>, 5> f660{};
-    doja::Bytes section15_;
+    doja::Bytes section15_, weapons_;
     int ready_ = -1;
     Stop stop_ = Stop::none;
     std::string error_;
