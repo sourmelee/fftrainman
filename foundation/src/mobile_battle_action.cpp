@@ -241,20 +241,45 @@ bool Battle::home(Actor& a, int frames, bool keep_facing) {               // met
 }
 
 // ---------------------------------------------------------------------------- status and death
-void Battle::clear_status(Actor& a) {                                     // method_662
-    a.f768 = 0;
-    // method_811 and its parts (812 .. 815)
+void Battle::end_timer663(Actor& a) {                                     // method_663 (661)
+    if (a.f724 & 4) { a.f724 &= -5; a.f761[21] = 0; a.f761[22] = 0; release_stand(a); a.f753 = a.f754 = a.f755 = 0; }
+}
+void Battle::end_timer664(Actor& a) { if (a.f724 & 8) { a.f724 &= -9; a.f761[23] = 0; a.f761[24] = 0; } }      // method_664
+void Battle::end_timer665(Actor& a) { if (a.f724 & 16) { a.f724 &= -17; a.f761[25] = 0; a.f761[26] = 0; } }    // method_665
+bool Battle::petrify_step(Actor& a, int step) {                           // method_729
+    if ((a.f721 & 256) == 0) {
+        a.f761[18] = 0;
+        a.f721 |= 256;
+    } else {
+        a.f761[18] += step;
+        if (a.f761[18] >= 20) {
+            a.f721 &= -257;
+            if (a.f687 == 1) kill(a, true);
+            else {
+                clear_status(a);                                          // method_662
+                reset_turn(a);                                            // method_673
+                a.f721 |= 64;                                             // stone
+            }
+            return true;
+        }
+    }
+    a.f761[17] = atb_length(a) * 5 / 4;                                   // method_732(a, 17)
+    return false;
+}
+void Battle::cancel_charge(Actor& a) {                                    // method_811 (812 .. 815)
     if (a.f722 & 51642368) { if (a.f722 & 33554432) a.f812 = 0; a.f722 &= -51642369; }
     a.f722 &= -524289;
     a.f761[19] = 0;
-    if (a.f722 & 2097152) { a.f812 = 0; a.f792 = 0; a.f722 &= -2097153; release_stand(a); a.f753 = a.f754 = a.f755 = 0; }
-    a.f722 &= -8388609;
-    a.f724 &= -257;
-    a.f722 &= -268435457;
+    if (a.f722 & 2097152) { a.f812 = 0; a.f792 = 0; a.f722 &= -2097153; release_stand(a); a.f753 = a.f754 = a.f755 = 0; }   // 812 (661)
+    a.f722 &= -8388609;                                                   // 813
+    a.f724 &= -257;                                                       // 814
+    a.f722 &= -268435457;                                                 // 815
     a.f724 &= -1048577;
-    if (a.f724 & 4) { a.f724 &= -5; a.f761[21] = 0; a.f761[22] = 0; release_stand(a); a.f753 = a.f754 = a.f755 = 0; }   // 663 (661)
-    if (a.f724 & 8) { a.f724 &= -9; a.f761[23] = 0; a.f761[24] = 0; }                                                    // 664
-    if (a.f724 & 16) { a.f724 &= -17; a.f761[25] = 0; a.f761[26] = 0; }                                                  // 665
+}
+void Battle::clear_status(Actor& a) {                                     // method_662
+    a.f768 = 0;
+    cancel_charge(a);
+    end_timer663(a); end_timer664(a); end_timer665(a);
     a.f721 &= -32528;
     Math::dispel(a);                                                      // method_718
     if (a.f687 == 1) a.f721 &= -49;
@@ -506,7 +531,7 @@ bool Battle::apply_damage() {                                             // fie
                     }
                     if ((b = a.f733 & 1536)) {
                         a.f721 |= b;
-                        unported("confuse / berserk");                    // method_811
+                        cancel_charge(a);                                 // method_811
                         int self = a.f789 == &a ? 1 : 0;
                         if (b & 1024) a.f761[34] = self + 8 + math_.rand(3) - 1;
                         else if (b & 512) a.f761[35] = self + 8;
@@ -519,7 +544,7 @@ bool Battle::apply_damage() {                                             // fie
                         a.f761[10] = atb_length(a) * 5 / 4;               // method_732(a, 10)
                     }
                     if ((b = a.f733 & 6144)) {
-                        unported("stop / sleep");                         // method_811
+                        cancel_charge(a);                                 // method_811
                         if (b & 4096) { a.f761[5] = atb_length(a) / 4; a.f761[31] = -25600; }
                         if (b & 2048) { a.f761[32] = atb_length(a) / 4; a.f761[33] = -25600; }
                         a.f721 |= b;
@@ -552,7 +577,7 @@ bool Battle::apply_damage() {                                             // fie
                     else if (a.f723 & 16384) {
                         if (a.f687 == 0) {
                             after_ko(a);
-                            if (a.f721 & 48) unported("toad / mini");     // method_811
+                            if (a.f721 & 48) cancel_charge(a);            // method_811
                             acted = true;
                         } else if (a.f687 == 1) {
                             int model = 0, palette = 0;

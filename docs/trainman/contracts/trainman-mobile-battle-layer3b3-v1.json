@@ -1,0 +1,91 @@
+{
+  "contract": "trainman/mobile-battle-layer3b3-v1",
+  "edition": "Mobile (DoJa) Final_Fantasy_Legends.jar + Chapter1.sp",
+  "oracle_revision": "ead8b2c51698c78e43f06dcc869d0515239a8cd4",
+  "inputs": {
+    "Final_Fantasy_Legends.jar": "83bca60ee71ab558e5b700f1abf6971b2e2bd87675ac911bf31e40410a811eb7",
+    "Scratchpads/Chapter1.sp": "147e1b14ec10355b8162ead14d78e732742ec841fe58077503236a38afbf73e0"
+  },
+  "seed": 20261221,
+  "keys": "select every 4 frames from frame 20",
+  "scope": "Status side effects: method_811 (cancelling a charge) at confusion / berserk, sleep / paralysis and toad / mini; method_564's automatic command (with the jar build's berserk command-5 rule and method_572); method_565's timed effects (regen, slow poison, doom, poison ticks, petrification through method_729, deaths ending an actor's checks); method_674's timers (method_663..665; confusion ending queues kind 16); method_730 cases 3 (stop) and 16 (a fresh turn).",
+  "runs": {
+    "vst171": {
+      "formation": "171",
+      "what": "petrification starts (field_721 bit 8, frame 76)",
+      "result": {
+        "frames_compared": 400,
+        "fields_compared": 76400,
+        "frames_differing": 0,
+        "battle_area_pixels_differing": 0,
+        "hud_pixels_differing_outside_text": 0,
+        "sound_frames_differing": 0,
+        "rng_agrees": true,
+        "inputs_unchanged": true
+      }
+    },
+    "vst40": {
+      "formation": "40",
+      "what": "poison (frame 89) and its tick (4 HP at frame 373)",
+      "result": {
+        "frames_compared": 400,
+        "fields_compared": 76400,
+        "frames_differing": 0,
+        "battle_area_pixels_differing": 0,
+        "hud_pixels_differing_outside_text": 0,
+        "sound_frames_differing": 0,
+        "rng_agrees": true,
+        "inputs_unchanged": true
+      }
+    },
+    "vst130": {
+      "formation": "130",
+      "what": "confusion (frame 86), the automatic command, a death",
+      "result": {
+        "frames_compared": 400,
+        "fields_compared": 76400,
+        "frames_differing": 0,
+        "battle_area_pixels_differing": 0,
+        "hud_pixels_differing_outside_text": 0,
+        "sound_frames_differing": 0,
+        "rng_agrees": true,
+        "inputs_unchanged": true
+      }
+    },
+    "vst7": {
+      "formation": "7",
+      "what": "sleep (frame 85)",
+      "result": {
+        "frames_compared": 400,
+        "fields_compared": 76400,
+        "frames_differing": 0,
+        "battle_area_pixels_differing": 0,
+        "hud_pixels_differing_outside_text": 0,
+        "sound_frames_differing": 0,
+        "rng_agrees": true,
+        "inputs_unchanged": true
+      }
+    },
+    "vst175": {
+      "formation": "175",
+      "what": "paralysis (frame 73) wears off (frame 268)",
+      "result": {
+        "frames_compared": 400,
+        "fields_compared": 76400,
+        "frames_differing": 0,
+        "battle_area_pixels_differing": 0,
+        "hud_pixels_differing_outside_text": 0,
+        "sound_frames_differing": 0,
+        "rng_agrees": true,
+        "inputs_unchanged": true
+      }
+    }
+  },
+  "regression": "The eleven earlier battle records stay exact.",
+  "not_reached": [
+    "Petrification completing (20 steps), regen, slow poison, doom and stop are ported from the jar but not reached in these runs"
+  ],
+  "limitations": [
+    "FFOracle JVM oracle: stub DoJa graphics (text masked), virtual clock, seeded java.util.Random"
+  ]
+}

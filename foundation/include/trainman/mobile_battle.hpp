@@ -282,6 +282,13 @@ private:
     Actor* ready_pop();                     // method_678
     void ready_push(Actor&);                // method_679
     bool auto_command(Actor&);              // method_564
+    void cancel_charge(Actor&);             // method_811
+    void show_damage_flag(bool all) { sync_math(); math_.build_targets(nullptr); unsync_math(); f592 = true; f593 = all; }   // method_725
+    void commit_flag(bool all) { f595 = true; f596 = all; }               // method_728
+    bool petrify_step(Actor&, int step);   // method_729
+    void end_timer663(Actor&);              // method_663
+    void end_timer664(Actor&);              // method_664
+    void end_timer665(Actor&);              // method_665
     void field_status();                    // method_816
     // VM
     bool script_start(int bank, Actor* a, int mode, int id);   // method_782

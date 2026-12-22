@@ -1,6 +1,6 @@
 # Battle port (class_16)
 
-Audit snapshot: 2026-12-22, FFTrainman 0.0.22. Status: **in progress** (full port chosen).
+Audit snapshot: 2026-12-22, FFTrainman 0.0.24. Status: **in progress** (full port chosen).
 Battles in the game play to their end: Fight, spells, items and changing what a hand holds; victory (gil, EXP, level-ups, treasure) returns to the field, a defeat shows a labelled game-over notice (main-loop mode 1 is not ported).
 
 Authority: the original jar. The research decompile (`class_16`, 14,335 lines; `class_17` actors)
@@ -21,7 +21,8 @@ FFOracle's JVM oracle (as `verify_party.py` does for New Game).
 | **Layer 3b-1** (0.0.18): the command window (`method_571` / `572` / `575`, `method_582` states 0..2, target selection `method_584` / `587`..`589`), queuing commands (`method_684`), the party's turn (kind 10, `method_766`; combinations `method_724`), weapon swings, monster defeat (kinds 24 / 25 / 27), keys, the priority-queued screen | done | **M-VERIFIED** with key input through the JVM oracle ([record](contracts/trainman-mobile-battle-layer3b1-v1.json)): three battles to victory, every frame's state and the screen exact |
 | **Layer 3b-2a** (0.0.19): magic — cast (kind 2, `method_767`), spell (11, `method_763`: targets, reflectors, Reflect, hit checks, damage), animation (12, `method_764` / `755` / `754`, flashes, palette shimmer), scan (14, `method_768`), shakes (`method_605`..`607`), the spell-icon message (`method_593`) | done | **M-VERIFIED** ([record](contracts/trainman-mobile-battle-layer3b2a-v1.json)): three spell-casting formations, every frame exact (to a party wipe in two) |
 | **Layer 3b-2b** (0.0.22): the list screens — spells, items, hands (`method_582` states 3..6, `method_577`..`581` / `583` / `585`, `class_20.method_872` / `869`, `class_5.method_156`..`160`), item use (`method_888`) | done | **M-VERIFIED** ([record](contracts/trainman-mobile-battle-layer3b2b-v1.json)): an item, a spell and a hand swap, every frame exact |
-| **Layer 3b-3**: the status side effects still marked unported (sleep / stop, poison, confuse / berserk, petrify, toad / mini), the automatic command, kinds 32 / 33, the battle-script palette / effect ops | next | — |
+| **Layer 3b-3** (0.0.24): status side effects — `method_811` at status changes, the automatic command (`method_564`), `method_565`'s timed effects (regen, poisons, doom, petrification `method_729`), `method_674`'s timers (`method_663`..`665`), `method_730` cases 3 / 16 | done | **M-VERIFIED** ([record](contracts/trainman-mobile-battle-layer3b3-v1.json)): petrification, poison and its tick, confusion, sleep, paralysis, every frame exact |
+| **Layer 3b-4**: kinds 32 / 33, the battle-script palette / effect / show-hide / move ops still marked unported | next | — |
 | **Layer 3c** (0.0.20): victory (`method_566`: gil, EXP, level-ups, AP / job levels, the treasure window `method_556`), defeat / escape / fades (`567`..`570`), the hand-over `method_641`, fades `field_535` / `536`, key waits, the pause | done | **M-VERIFIED** ([record](contracts/trainman-mobile-battle-layer3c-v1.json)): victory, defeat, treasure and level-up battles exact to the hand-over; AP / job levels not reached |
 | **Layer 3d**: the bottom message (`method_595`..`597`, battle-script dialogue) | planned | — |
 | Effects (`class_12`), sprite objects (`class_4`), animation clocks (`class_18`) | ported in 0.0.14 ([EFFECTS.md](EFFECTS.md)); swing-layer weapon pictures pending | FFOracle `effects.py`, `anim.py` |
@@ -151,6 +152,25 @@ kill (seed 20261221: 98 frames), a monster's attack then Fight and a kill (seed 
 and the screen outside text equal the jar up to the victory. Found on the way: the jar's
 `method_551` clears a formation script whose hook 4 is missing, keeps `field_559` across battles,
 and starts with `field_553` / `563` / `564` / `581` set.
+
+## Layer 3b-3 (0.0.24) — status side effects
+
+The marks left at status changes were all calls of `method_811` (cancelling a charged action:
+812..815), now `cancel_charge()`. The automatic command of a confused or berserk actor
+(`method_564`) closes its command window, then queues command 2 or 6 through `method_684`; the jar
+build adds a berserk rule (command 6 becomes 5 when the actor's first command with `field_512` = 1
+has `field_508` bit 3). `method_565`'s timed effects: regen heals `max(maxHP / 64, 1)` and shows
+it (`method_725` / `728` set the display and commit flags), the slow poison of `field_722` bit 6
+takes `max(maxHP / 128, 1)` and can kill, doom kills when its count runs out, poison takes
+maxHP / 16 (/ 8 for the stronger one) less a stat share, petrification advances `field_761[18]`
+and at 20 kills a monster or turns a member to stone (`method_729`). A death ends that actor's
+checks for the frame (the jar's `label449`); the native loop used to go on. `method_674` ends the
+timers (`method_663`..`665`) and confusion (queueing kind 16); `method_730` case 3 stops an actor,
+case 16 gives it a fresh turn.
+
+Verification (select every 4 frames, 400 frames each): petrification starting (formation 171),
+poison and its 4-HP tick (40), confusion (130), sleep (7) and paralysis wearing off (175) equal the
+jar; the eleven earlier records stay exact.
 
 ## Layer 3b-2b (0.0.22) — `mobile_battle_list.cpp`
 

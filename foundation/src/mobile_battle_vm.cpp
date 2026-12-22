@@ -832,11 +832,20 @@ void Battle::ready_push(Actor& a) {                                       // met
     f644 = (f644 + 1) % 13;
 }
 bool Battle::auto_command(Actor& a) {                                     // method_564
-    if (a.f721 & 1536) {                                                  // confused / berserk: an automatic attack
+    if (a.f721 & 1536) {                                                  // confused / berserk: an automatic command
+        if (f558 == &a) close_command(false);                             // method_572
         a.f785[0] = &a;
         if (a.f721 & 1024) a.f784[0] = math_.rand(9999) < 7000 ? 2 : 6; else a.f784[0] = 6;
         a.f782 = 1;
-        unported("automatic command");                                    // method_684 (layer 3)
+        // The jar build: berserk with command 6 takes command 5 when the actor's first command
+        // whose field_512 is 1 has field_508 bit 3.
+        if ((a.f721 & 512) && a.f784[0] == 6) {
+            for (int n = 0; n < 64 && a.f764[std::size_t(n)] >= 0; ++n) {
+                const mdata::Command& c = t_.commands.at(std::size_t(a.f764[std::size_t(n)]));
+                if (c.f512 == 1) { if (c.f508 & 8) a.f784[0] = 5; break; }
+            }
+        }
+        queue_command(a, 1);                                              // method_684
         return true;
     }
     return script_start(0, &a, 4, a.f688);
@@ -990,7 +999,7 @@ void Battle::status_ticks(bool& blocked) {                                // met
             const int r = f539[std::size_t(1 + a.f687 * 6)];
             if (r < 0) {
                 a.f694 += std::min(a.f693 * r / 255, -1);
-                if (a.f694 <= 0) { a.f694 = 0; if (!a.f807) { unported("death"); blocked = true; continue; } }
+                if (a.f694 <= 0) { a.f694 = 0; if (!a.f807) { kill(a, true); if (a.f687 == 0) pose(a); blocked = true; continue; } }   // method_667
             } else if (r > 0) { a.f694 += std::max(a.f693 * r / 255, 1); if (a.f694 > a.f693) a.f694 = a.f693; }
             if (low_hp(a)) pose(a);
         }
@@ -1005,11 +1014,38 @@ void Battle::status_ticks(bool& blocked) {                                // met
             switch (k) {
             case 1: if (a.f761[1] > 0 || a.f737 != 16) { if (--a.f761[1] <= 0) { a.f737 = 16; r = 1; } } break;
             case 3: if (a.f722 & 2) { if (--a.f761[0] <= 0) { a.f722 &= -3; r = 1; } } break;
-            case 4:
-                if (a.f722 & 128) { --a.f761[6]; if (a.f761[6]-- <= 0) { unported("regen"); r = 1; } }   // methods 725 / 728 (layer 3)
+            case 4:                                                       // regen: heal, show and commit it
+                if (a.f722 & 128) {
+                    --a.f761[6];
+                    if (a.f761[6]-- <= 0) {
+                        a.f726 = std::max(a.f693 / 64, 1);
+                        a.f723 |= 17;
+                        show_damage_flag(false);                          // method_725(false)
+                        commit_flag(false);                               // method_728(false)
+                        if (--a.f761[7] <= 0) { a.f722 &= -129; r = 1; }
+                        else a.f761[6] = f605;
+                    }
+                }
                 break;
-            case 5:
-                if (a.f722 & 64) { a.f761[8] -= 16; if (a.f761[8] <= 0) { unported("poison"); r = 1; } }
+            case 5:                                                       // the slow poison of field_722 bit 6
+                if (a.f722 & 64) {
+                    a.f761[8] -= 16;
+                    if (a.f761[8] <= 0) {
+                        a.f694 -= std::max(a.f693 / 128, 1);
+                        if (a.f694 <= 0) {
+                            a.f694 = 0;
+                            if (!a.f807) {
+                                if (a.f687 == 0) { kill(a, true); pose(a); }
+                                else if (a.f687 == 1) { a.f723 |= 131072; kill(a, true); }
+                                r = 2;
+                                break;
+                            }
+                        }
+                        if (low_hp(a)) pose(a);
+                        if (--a.f761[9] <= 0) { a.f722 &= -65; r = 1; }
+                        else a.f761[8] = (f605 << 4) / 6;
+                    }
+                }
                 break;
             case 6: if (a.f761[2] > 0 || a.f739 != 32) { if (--a.f761[2] <= 0) { a.f739 = 32; r = 1; } } break;
             case 8: if (a.f761[3] > 0 || a.f740 != 32) { if (--a.f761[3] <= 0) { a.f740 = 32; r = 1; } } break;
@@ -1021,7 +1057,7 @@ void Battle::status_ticks(bool& blocked) {                                // met
                 if ((a.f722 & 2) == 0 && (a.f722 & 1)) {
                     a.f761[15] -= a.f737;
                     if (a.f761[15] <= 0) {
-                        if (--a.f761[16] < 0) { unported("doom"); r = 2; }
+                        if (--a.f761[16] < 0) { a.f722 &= -2; kill(a, true); r = 2; break; }   // doom
                         else a.f761[15] = (f605 << 4 << 1) / 5;
                     }
                 }
@@ -1029,10 +1065,20 @@ void Battle::status_ticks(bool& blocked) {                                // met
             default: break;
             }
             if (r == 1) changed = true;
-            else if (r == 2) { blocked = true; changed = true; }
+            else if (r == 2) { blocked = true; changed = true; break; }   // a death ends this actor's statuses (label449)
         }
         if ((a.f722 & 2) == 0) {
-            if (a.f721 & 256) { a.f761[17] -= a.f737; if (a.f761[17] <= 0) { changed = true; unported("petrify"); } }
+            if (a.f721 & 256) {                                           // turning to stone
+                a.f761[17] -= a.f737;
+                if (a.f761[17] <= 0) {
+                    changed = true;
+                    if (petrify_step(a, 1)) {                             // method_729
+                        if (a.f687 == 1 && a.f793) blocked = true;
+                        pose(a);
+                        continue;
+                    }
+                }
+            }
             if (a.f721 & 4096) {
                 a.f761[5] -= a.f737;
                 if (a.f761[5] <= 0) {
@@ -1051,7 +1097,18 @@ void Battle::status_ticks(bool& blocked) {                                // met
                     } else { a.f721 &= -2049; changed = true; a.f761[32] = 0; a.f761[33] = 0; }
                 }
             }
-            if (a.f721 & 3) { a.f761[10] -= a.f737; if (a.f761[10] <= 0) unported("poison"); }
+            if (a.f721 & 3) {                                             // poison
+                a.f761[10] -= a.f737;
+                if (a.f761[10] <= 0) {
+                    int hurt = (a.f721 & 2) ? a.f693 / 8 : a.f693 / 16;
+                    hurt -= a.f693 * math_.stat(a, -1, 7) / 3200;
+                    a.f726 = -std::max(hurt, 1);
+                    a.f723 |= 17;
+                    a.f761[10] = atb_length(a) * 5 / 4;                    // method_732(a, 10)
+                    show_damage_flag(false);
+                    commit_flag(false);
+                }
+            }
         }
         if (changed) pose(a);
     }

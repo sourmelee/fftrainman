@@ -7,6 +7,17 @@ canonical version is `VERSION` (mirrored in `CMakeLists.txt` and
 
 ## [Unreleased]
 
+## [0.0.24] - 2026-12-22
+
+### Added
+- Battle layer 3b-3: status side effects — cancelling charges at status changes, the automatic
+  command of confused / berserk actors, regen, poisons and their ticks, doom, petrification,
+  stop, the status timers. Verified against the original jar on five battles, every frame exact
+  (contract `trainman/mobile-battle-layer3b3-v1`).
+
+### Fixed
+- A death during the timed status checks ends that actor's checks for the frame, as in the jar.
+
 ## [0.0.23] - 2026-12-22
 
 ### Fixed

@@ -379,7 +379,18 @@ bool Battle::apply_timed(Actor& a, int k, int time) {                     // met
             a.f722 |= 1; a.f761[15] = (f605 << 4 << 1) / 5; a.f761[16] = std::min(99, time);
         }
         return true;
-    case 3: case 16: unported("status"); return false;
+    case 3:                                                               // stop
+        a.f722 |= 2;
+        timed(a, 0, time, false);                                         // method_731
+        reset_turn(a);                                                    // method_673
+        cancel_charge(a);                                                 // method_811 (813 / 814 again: no-ops)
+        return true;
+    case 16:                                                              // a fresh turn
+        reset_turn(a);
+        cancel_charge(a);
+        end_timer663(a); end_timer664(a); end_timer665(a);
+        start_turn(a);                                                    // method_674
+        return true;
     default: return false;
     }
 }
@@ -391,16 +402,21 @@ bool Battle::low_hp(Actor& a) {                                           // met
 int Battle::atb_length(const Actor& a) const {                            // method_702
     return std::max(1, std::max(1, f631 * f605 / std::max(1, const_cast<Math&>(math_).stat(a, -1, 6))) << 4);
 }
-void Battle::start_turn(Actor& a) {                                       // method_674 (battle start: no timers run out)
+void Battle::start_turn(Actor& a) {                                       // method_674
     if ((a.f723 & 16777216) == 0 || (f609 & 512) == 0) {
-        if (a.f724 & 4) { if (--a.f761[21] <= 0) unported("timer"); }
+        if (a.f724 & 4) { if (--a.f761[21] <= 0) end_timer663(a); }
         a.f723 &= -3670017;
         a.f768 = 0;
         a.f769 = std::max(1, atb_length(a) * a.f738 / 100);
         a.f738 = 100;
-        if (a.f724 & 8) { if (--a.f761[23] <= 0) unported("timer"); }
-        if (a.f724 & 16) { if (--a.f761[25] <= 0) unported("timer"); }
-        if (a.f721 & 1024) { if (--a.f761[34] <= 0) unported("timer"); }
+        if (a.f724 & 8) { if (--a.f761[23] <= 0) end_timer664(a); }
+        if (a.f724 & 16) { if (--a.f761[25] <= 0) end_timer665(a); }
+        if (a.f721 & 1024) {                                              // confusion wears off
+            if (--a.f761[34] <= 0) {
+                a.f721 &= -1025;
+                if (!a.f793 && (a.f721 & 192) == 0) queue_action(a, 16, true);   // method_734(a, 16, true)
+            }
+        }
         if (a.f721 & 512) { if (--a.f761[35] <= 0) a.f721 &= -513; }
     }
 }
