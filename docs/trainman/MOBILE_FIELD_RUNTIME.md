@@ -89,7 +89,7 @@ shake, 0x2e auto-scroll, 0x32 wait, 0x34 BGM fade (the wait is kept, no audio), 
 0x41 map change, 0x42 view, 0x43 tilt, 0x50 battle (hand-off), 0x57, 0x5a sprite change (kinds
 0 and 3), 0x5e return point, 0x64 map flags, 0x66 call, 0x67 key wait, 0x68 / 0x69 command
 lists, 0x6b, 0x6c name input (hand-off), 0x6e fog colour, 0x72 zoom, 0x74 encounter transition.
-Counted and skipped (not drawn or played): 0x25-0x29 effects and palettes, 0x35-0x38 audio.
+Counted and skipped (not drawn): 0x25 / 0x26 field effects. Palette ops 0x27-0x29 run since 0.0.26 ([PALETTE.md](PALETTE.md)); audio 0x34-0x38 since 0.0.21 ([AUDIO.md](AUDIO.md)).
 Any other opcode stops the field with `opcode_0xNN_not_implemented` (the shell shows it).
 
 References (`method_407`): targets 0, 1, 2, 3, 5 (party values, `method_410`; groups 3 and 6

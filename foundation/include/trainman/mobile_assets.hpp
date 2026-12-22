@@ -113,6 +113,8 @@ std::optional<PalettedImage> pack_entry_paletted(const Bytes& pack, int entry, i
 Image render_paletted(const PalettedImage&, const std::vector<std::int32_t>* live = nullptr);
 // tilesets.parser.MobileTilesetResolver.get(entry, palette) for cpk tilesets.
 std::optional<Image> tileset_image(const Chapter&, int entry, int palette);
+// The same tileset as a picture slot (class_2.method_45): indices, palette and the jar's n.
+std::optional<PalettedImage> tileset_paletted(const Chapter&, int entry, int palette);
 // Pillow Image.alpha_composite arithmetic, clipped at the canvas edges.
 void composite(Image& canvas, const Image& source, int x, int y);
 void composite_region(Image& canvas, const Image& source, int sx, int sy, int w, int h, int x, int y);

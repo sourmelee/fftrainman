@@ -1,0 +1,50 @@
+{
+  "contract": "trainman/mobile-field-palette-v1",
+  "oracle_revision": "ead8b2c51698c78e43f06dcc869d0515239a8cd4",
+  "inputs": {
+    "Final_Fantasy_Legends.jar": "83bca60ee71ab558e5b700f1abf6971b2e2bd87675ac911bf31e40410a811eb7",
+    "Scratchpads/Chapter1.sp": "147e1b14ec10355b8162ead14d78e732742ec841fe58077503236a38afbf73e0"
+  },
+  "inputs_unchanged": true,
+  "slots": [
+    59,
+    60,
+    27,
+    28
+  ],
+  "updates_compared": 40,
+  "palettes_compared": 160,
+  "palettes_differing": 0,
+  "first_difference": null,
+  "background_pixel": {
+    "jar": [
+      0,
+      0,
+      252
+    ],
+    "native": [
+      0,
+      0,
+      252
+    ]
+  },
+  "alignment": "the first frame the jar holds slot 59 = the native update that loads map 0",
+  "harness": "FFOracle JVM oracle: desktop JVM with stub DoJa graphics, virtual clock",
+  "scope": "Field ops 0x27..0x29 (class_10.method_383..385 through mpal::run_op) on the field's picture slots: chara pictures 27..58 (class_2.method_47 at method_279), tile sheets 59 / 60 (method_45 at map load, reloaded only when they change), the 3D switch (method_504) dropping and reloading them, class_2.method_53 / 75 stepped per field update, wait kind 13 (trigger 14 when the fade ends), and the 2D renderer drawing those slots with their live palettes.",
+  "tools": {
+    "jar": "tools/trainman/verify_field_palette.py",
+    "native": "trainman_mobile_field_probe with TRAINMAN_PALETTE_SLOTS"
+  },
+  "also_checked": [
+    "render_paletted(tileset_paletted(e, p)) equals tileset_image(e, p) for every tileset and palette 0..3 of Chapter1 (100) and Chapter3 (88)"
+  ],
+  "not_reached": [
+    "the intro's later fades and other maps' palette ops (map 300 and later need the intro's key waits, which the oracle does not pass: BATTLE.md 'Jar ground truth')",
+    "ops 0x28 / 0x29 (one use, map 10000)",
+    "field effects 0x25 / 0x26 (still skipped)"
+  ],
+  "limitations": [
+    "one map, 40 updates; slots 27 / 28 hold no picture there (both null)",
+    "FFOracle JVM oracle: stub DoJa graphics, virtual clock"
+  ]
+}

@@ -123,7 +123,7 @@ target_link_libraries(trainman_battle_probe PRIVATE trainman_mobile_battle_runti
 target_compile_definitions(trainman_battle_probe PRIVATE
   "TRAINMAN_SOURCE_FONT=\"${CMAKE_CURRENT_SOURCE_DIR}/../third_party/pixelmplus/PixelMplus12-Regular.ttf\"")
 add_library(trainman_mobile_field src/mobile_field.cpp src/mobile_field_draw.cpp)
-target_link_libraries(trainman_mobile_field PUBLIC trainman_native_field trainman_mobile_party trainman_field_events)
+target_link_libraries(trainman_mobile_field PUBLIC trainman_native_field trainman_mobile_party trainman_field_events trainman_mobile_palette)
 add_executable(trainman_mobile_field_tests tests/mobile_field_tests.cpp)
 target_link_libraries(trainman_mobile_field_tests PRIVATE trainman_mobile_field trainman_save)
 add_test(NAME trainman_mobile_field_contracts COMMAND trainman_mobile_field_tests)

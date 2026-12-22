@@ -5,6 +5,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <sstream>
 
 using namespace trainman;
 namespace {
@@ -32,6 +33,7 @@ int main(int argc, char** argv) {
         const std::filesystem::path frames = argc > 7 ? std::filesystem::u8path(argv[7]) : std::filesystem::path();
         const int frame_every = argc > 8 ? std::atoi(argv[8]) : 15;
         const bool skip_battles = std::getenv("TRAINMAN_SKIP_BATTLES") != nullptr;
+        const char* pal_slots = std::getenv("TRAINMAN_PALETTE_SLOTS");
         mfield::Field fld(chapter, [&](int bank, int id) {
             mfield::Text t;
             if (bank == 0 && id >= 0 && std::size_t(id) < names.size()) { t.text = names[std::size_t(id)].first; t.speaker = names[std::size_t(id)].second; }
@@ -58,6 +60,16 @@ int main(int argc, char** argv) {
                 fld.skip_battle();
             }
             if (!fld.update(in)) break;
+            if (pal_slots) {                                                   // TRAINMAN_PALETTE_SLOTS: class_2 current palettes
+                std::istringstream ls(pal_slots);
+                int slot;
+                while (ls >> slot) {
+                    const auto& cur = fld.palette_bank().cur.at(std::size_t(slot));
+                    std::cout << "pal " << t << ' ' << slot;
+                    if (cur) for (int v : *cur) std::cout << ' ' << v;
+                    std::cout << '\n';
+                }
+            }
             if (fld.map_id() != last) {
                 last = fld.map_id();
                 std::cout << "tick " << t << " map " << last << " player " << fld.player().w[3] << ',' << fld.player().w[4]

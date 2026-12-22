@@ -2,6 +2,7 @@
 #include "trainman/mobile_party.hpp"
 #include "trainman/field_events.hpp"
 #include "trainman/mobile_assets.hpp"
+#include "trainman/mobile_palette.hpp"
 #include "trainman/mobile_rng.hpp"
 #include "trainman/native_scene.hpp"
 #include <array>
@@ -119,6 +120,7 @@ public:
     // class_1.method_44 as of this frame (the shell sets it); waits 22 / 23 read it.
     bool bgm_playing = false;
     unsigned executed() const { return executed_; }
+    const mpal::Bank& palette_bank() const { return pbank_; }   // class_2's slots (tools / tests)
     // Trace of executed commands "event:pc:op" (diagnostics; bounded).
     std::vector<std::string> trace;
     bool tracing = false;
@@ -203,6 +205,16 @@ private:
     std::array<int, 5> tilt_{}, zoom_{};                        // field_421 / 422
 
     mutable std::map<std::pair<int, int>, std::optional<Image>> tile_images_, chara_images_;
+    // class_2's palettes for the field's picture slots: 27 + i chara pictures (field_331),
+    // 59 / 60 the tile sheets (field_336); ops 0x27..0x29 fade and pause them.
+    mpal::Bank pbank_;
+    mpal::Selection psel_;
+    std::array<std::optional<doja::assets::PalettedImage>, mpal::slots> psrc_;
+    mutable std::array<std::optional<Image>, mpal::slots> pimg_;
+    void load_slot(int slot, std::optional<doja::assets::PalettedImage>);   // class_2.method_45 / 47 (nullopt: method_65)
+    const Image* slot_image(int slot) const;                    // the slot with its live palette
+    void load_sheets(bool force);                               // method_190's tile-sheet slots
+    void palette_op(const Bytes&);                              // ops 0x27..0x29
     mutable std::map<std::string, Image> text_images_;
     int c(int i) const { return i >= 0 && std::size_t(i) < constants_.size() ? constants_[std::size_t(i)] : 0; }
     int c16(int i) const;

@@ -1,6 +1,6 @@
 # Palettes (class_2)
 
-Audit snapshot: 2026-12-22, FFTrainman 0.0.17. Module: `foundation/include/trainman/mobile_palette.hpp`.
+Audit snapshot: 2026-12-22, FFTrainman 0.0.26. Module: `foundation/include/trainman/mobile_palette.hpp`.
 Contract: [trainman/mobile-palette-v1](contracts/trainman-mobile-palette-v1.json).
 
 Every picture slot the jar loads (`class_2.method_45`) becomes a DoJa `PalettedImage`; `ic`
@@ -29,5 +29,21 @@ Evidence (HIGH, M-VERIFIED by proxy of the JVM oracle's recordings):
 - In battle: the acting flash (`method_760`), status tints (`method_659`) and their pictures match
   the jar pixel for pixel through a monster's attack (battle layer 3a).
 
-Not yet: the field runtime still skips ops 0x27..0x29 (the intro's dark-blue background) — the
-module is ready for it.
+## The field (0.0.26)
+
+`mfield::Field` keeps its own `mpal::Bank`: chara pictures in slots 27..58 (loaded with their
+palette when `method_279` gives a picture a fresh slot), the tile sheets in 59 / 60
+(`tileset_paletted`, reloaded at a map load only when the sheet or its palette changes, as
+`method_190` does), dropped on entering the 3D view and reloaded fresh on leaving it
+(`method_504`). Ops 0x27..0x29 run `mpal::run_op` with the selection built from the charas
+(`field_327` words 0 / 1 / 18) and the sheets; field effects are not loaded, so their 50
+reference counts are zero. `method_75` steps at the end of the field update and `method_53`
+after it (the main loop's place). Wait kind 13 ends when the selected slot's fade stops
+(`method_64`, trigger 14). The 2D renderer draws the sheets and pictures from their slots with
+the live palette; 3D textures keep their own pictures, as the jar's `method_48` / `49` do.
+
+Evidence: [trainman/mobile-field-palette-v1](contracts/trainman-mobile-field-palette-v1.json) —
+the intro's sheet palette (107 colours) equals the jar's `class_2.field_28` on all 40 updates
+compared and the background pixel is the jar's (0, 0, 252); `tileset_paletted` renders exactly
+like `tileset_image` for all 188 tilesets × palettes of Chapter1 and Chapter3. Other maps'
+palette ops are not compared yet (the oracle does not pass the intro's key waits).

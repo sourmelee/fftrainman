@@ -206,7 +206,16 @@ void Field::load_map(const Transition& t) {                                 // m
     if (!t.keep) { f357_ = f358_; f301_ = f302_; f298_ = f299_; }
     header_bytes_ = {b[19], b[20], b[21], b[22]};
     flags_ = s32(b, 30);
-    sheets_ = m.tilesets; palettes_ = m.palettes;
+    {                                                                       // field_336: the sheets reload only when they change
+        const auto old_sheets = sheets_, old_palettes = palettes_;
+        sheets_ = m.tilesets; palettes_ = m.palettes;
+        if (!flag(2048))
+            for (int k = 0; k < 2; ++k)
+                if (old_sheets[std::size_t(k)] != sheets_[std::size_t(k)] || old_palettes[std::size_t(k)] != palettes_[std::size_t(k)] || !psrc_[std::size_t(59 + k)]) {
+                    load_slot(59 + k, std::nullopt);                        // class_2.method_65
+                    if (sheets_[std::size_t(k)] != -1) load_slot(59 + k, doja::assets::tileset_paletted(chapter_, sheets_[std::size_t(k)], palettes_[std::size_t(k)]));
+                }
+    }
     far_ = b[28]; far_palette_ = b[29];
     for (int k = 0; k < 2; ++k) {
         chips_[std::size_t(k)].clear();
@@ -327,8 +336,14 @@ void Field::load_picture(Chara& ch, int sheet, int palette) {               // m
         if (pictures_[std::size_t(i)][0] == sheet && pictures_[std::size_t(i)][1] == palette) found = i;
     if (found < 0) for (int i = 0; i < 32; ++i) if (pictures_[std::size_t(i)][0] == -1) { found = i; break; }
     if (found < 0) fail("chara_picture_slots_full");
+    const bool fresh = pictures_[std::size_t(found)] != std::array<int, 2>{sheet, palette};
     pictures_[std::size_t(found)] = {sheet, palette};
     ch.w[1] = found;
+    if (fresh) {                                                            // class_2.method_47 into slot 27 + i
+        std::optional<doja::assets::PalettedImage> img;
+        try { img = doja::assets::pack_entry_paletted(chapter_.require("chpk.dat"), sheet, palette); } catch (const std::exception&) {}
+        load_slot(27 + found, std::move(img));
+    }
 }
 void Field::bind_record(Chara& ch) {                                        // method_262
     const int rec = ch.w[43];
@@ -1192,6 +1207,7 @@ bool Field::run_event(int index, bool clear) {                              // m
                 switch (w[1]) {
                 case 1: case 11: if (--w[2] <= 0) queue(w[1] == 1 ? 1 : 12, w[1] == 1 ? w[0] : 0); break;
                 case 18: if (!commanded(w[2])) queue(21, w[2]); break;
+                case 13: if (!mpal::running(pbank_, w[2])) queue(14, w[2]); break;   // a palette fade's end (method_64)
                 case 22: if (!bgm_playing) queue(35, 0); break;              // class_1.method_44
                 // Kind 23 runs under the jar's mode 393216 (method_477), which fires trigger 34
                 // when method_44 turns false; the mode itself is not modelled.
@@ -1486,7 +1502,8 @@ void Field::command(const Bytes& c) {                                       // m
     case 0x74: encounter_ = {c.at(1), c.at(2)}; break;                      // method_425 (state only)
     // Presentation the runtime does not draw: effects, palette changes (counted).
     case 0x6e: fog_colour_ = s32(c, 1); break;
-    case 0x25: case 0x26: case 0x27: case 0x28: case 0x29: ++skipped_[op]; break;
+    case 0x27: case 0x28: case 0x29: palette_op(c); break;                  // method_383 / 384
+    case 0x25: case 0x26: ++skipped_[op]; break;
     default: fail("opcode_" + [&] { char b[8]; std::snprintf(b, sizeof b, "0x%02x", op); return std::string(b); }() + "_not_implemented");
     }
 }
@@ -1739,12 +1756,60 @@ bool Field::update(const Input& in) {
             const bool still = (depth_[std::size_t(mode_owner_)] > 0 && base[3] == 3) || depth_[std::size_t(mode_owner_)] > 1;
             if (!still) mode_request_ = 0x20000;
         }
-        if (view_request_ != view_) view_ = view_request_;                  // method_504
+        if (view_request_ != view_) {                                       // method_504
+            view_ = view_request_;
+            if (view_ == 1) {                                               // 3D: textures instead of the palette slots
+                load_slot(59, std::nullopt); load_slot(60, std::nullopt);
+                for (int k = 0; k < 32; ++k) load_slot(27 + k, std::nullopt);
+            } else {                                                        // back to 2D: fresh slots, fresh palettes
+                load_sheets(true);
+                for (int k = 0; k < 32; ++k)
+                    if (pictures_[std::size_t(k)][0] != -1) {
+                        std::optional<doja::assets::PalettedImage> img;
+                        try { img = doja::assets::pack_entry_paletted(chapter_.require("chpk.dat"), pictures_[std::size_t(k)][0], pictures_[std::size_t(k)][1]); } catch (const std::exception&) {}
+                        load_slot(27 + k, std::move(img));
+                    }
+            }
+        }
+        mpal::step_fx(pbank_);                                           // class_2.method_75 (the field frame's end)
         ++frame_;                                                           // field_319++ (mode 0x20000 branch)
+        mpal::step_fades(pbank_);                                        // class_2.method_53 (the main loop, after the mode)
     } catch (const std::exception& e) {
         error_ = e.what();
         return false;
     }
     return true;
+}
+// ------------------------------------------------------------------------------- palettes
+void Field::load_slot(int slot, std::optional<doja::assets::PalettedImage> img) {
+    psrc_[std::size_t(slot)] = std::move(img);
+    pimg_[std::size_t(slot)].reset();
+    if (!psrc_[std::size_t(slot)]) { mpal::unload(pbank_, slot); return; }
+    mpal::load(pbank_, slot, psrc_[std::size_t(slot)]->image.palette, int(psrc_[std::size_t(slot)]->jar_colours));
+    pbank_.dirty[std::size_t(slot)] = true;
+}
+const Image* Field::slot_image(int slot) const {
+    if (slot < 0 || slot >= mpal::slots || !psrc_[std::size_t(slot)]) return nullptr;
+    auto& bank = const_cast<mpal::Bank&>(pbank_);
+    if (!pimg_[std::size_t(slot)] || bank.dirty[std::size_t(slot)]) {
+        const auto& pal = bank.pal[std::size_t(slot)];
+        pimg_[std::size_t(slot)] = doja::assets::render_paletted(*psrc_[std::size_t(slot)], pal ? &*pal : nullptr);
+        bank.dirty[std::size_t(slot)] = false;
+    }
+    return &*pimg_[std::size_t(slot)];
+}
+void Field::load_sheets(bool force) {
+    for (int k = 0; k < 2; ++k) {
+        if (!force && psrc_[std::size_t(59 + k)]) continue;
+        load_slot(59 + k, std::nullopt);
+        if (sheets_[std::size_t(k)] != -1 && !flag(2048)) load_slot(59 + k, doja::assets::tileset_paletted(chapter_, sheets_[std::size_t(k)], palettes_[std::size_t(k)]));
+    }
+}
+void Field::palette_op(const Bytes& c) {                                    // ops 0x27..0x29
+    psel_.charas.clear();
+    for (const Chara& ch : charas_) psel_.charas.push_back({ch.w[0], ch.w[1], ch.w[18]});   // field_327 words 0, 1, 18
+    psel_.sheets = {sheets_[0], sheets_[1]};
+    if (psel_.refs.size() < 50) psel_.refs.assign(50, 0);                   // class_16.field_662: no field effects loaded
+    mpal::run_op(pbank_, psel_, std::vector<std::uint8_t>(c.begin(), c.end()), op_);
 }
 } // namespace trainman::mfield

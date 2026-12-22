@@ -153,6 +153,17 @@ and the screen outside text equal the jar up to the victory. Found on the way: t
 `method_551` clears a formation script whose hook 4 is missing, keeps `field_559` across battles,
 and starts with `field_553` / `563` / `564` / `581` set.
 
+## The game over (0.0.26)
+
+After a defeat in a battle that may not be lost (`field_604` bit 1 clear), `method_567` sets
+`field_679` = 1 and `method_641` hands mode 1 to the main loop: `class_20.method_852` tears the
+game down (`class_10.method_175` / `class_16.method_552`), stops the music (`class_1.method_39(0)`)
+and builds the title (mode 1 is the title; there is no separate game-over screen). The game now
+does the same: it drops the field and the battle and opens the title at its first state; unsaved
+progress is lost. Battles that may be lost (bit 1 set, `field_679` = 3) return to the field with
+`field_608` bit 9, as before. Confidence: HIGH for the hand-over (decompile, jar-verified
+defeat records up to `method_641`); the title itself is FFTrainman's (ENHANCEMENT).
+
 ## Layer 3b-4 and 3d (0.0.25) — `mobile_battle_script.cpp`
 
 Every battle-script op except 61 (a guest joins: Chapter 5 only) now runs. The presentation ops
@@ -334,8 +345,9 @@ local, not committed):
   mask through the oracle's step input. Not yet understood: either the oracle input needs another
   form or FFTrainman's WaitKey / page-advance key handling differs from the jar (FFTrainman advances
   the intro on its confirm key). **Open; check before relying on either.**
-- The jar draws the intro text on a dark blue background; FFTrainman draws white because the palette
-  ops (0x25-0x29) are skipped. A visible fidelity gap.
+- The jar draws the intro text on a dark blue background (0, 0, 252); since 0.0.26 FFTrainman does too
+  (palette ops 0x27-0x29, contract `trainman/mobile-field-palette-v1`). The intro's text layout
+  still differs: the jar left-aligns the lines after the first, FFTrainman centres them.
 - Battle entry (decompile): 0x50 → `class_10.method_281` (formation `field_600` via `method_810` from
   `form.bin`, background `field_601/602`, BGM `field_603`, flags `field_604/607`), field mode 262144
   (transition), `class_20.method_1013(4, 3, 3)`, battle mode 4 runs `class_16.method_553` each frame;

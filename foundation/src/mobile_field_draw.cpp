@@ -130,6 +130,7 @@ struct Draw {
     const Image* tiles(int layer) {
         const int entry = f.sheets_[std::size_t(layer)];
         if (entry < 0 || f.flag(2048)) return nullptr;
+        if (const Image* live = f.slot_image(59 + layer)) return live;      // slot 59 / 60 with its live palette
         const std::pair<int, int> key{entry, f.palettes_[std::size_t(layer)]};
         auto it = f.tile_images_.find(key);
         if (it == f.tile_images_.end()) {
@@ -143,6 +144,7 @@ struct Draw {
         if (slot < 0 || slot >= 32) return nullptr;
         const auto key = std::make_pair(f.pictures_[std::size_t(slot)][0], f.pictures_[std::size_t(slot)][1]);
         if (key.first < 0) return nullptr;
+        if (const Image* live = f.slot_image(27 + slot)) return live;       // slot 27 + i with its live palette
         auto it = f.chara_images_.find(key);
         if (it == f.chara_images_.end()) {
             std::optional<Image> img;

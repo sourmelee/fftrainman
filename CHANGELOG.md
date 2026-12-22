@@ -7,6 +7,18 @@ canonical version is `VERSION` (mirrored in `CMakeLists.txt` and
 
 ## [Unreleased]
 
+## [0.0.26] - 2026-12-22
+
+### Added
+- Field palette ops 0x27..0x29: a class_2 bank for the field's picture slots (charas 27..58,
+  tile sheets 59 / 60), stepped per update; wait kind 13; the 2D renderer draws those slots with
+  their live palettes (the intro's background is now the jar's dark blue).
+- `tileset_paletted` (a tileset as a picture slot) and `tools/trainman/verify_field_palette.py`
+  (`trainman_mobile_field_probe` prints palettes with `TRAINMAN_PALETTE_SLOTS`); contract
+  `trainman/mobile-field-palette-v1`.
+- The game over: a lost battle that hands over mode 1 now returns to the title, as the jar does,
+  instead of a notice.
+
 ## [0.0.25] - 2026-12-22
 
 ### Added

@@ -372,6 +372,47 @@ std::optional<Image> tileset_image(const Chapter& chapter, int entry, int palett
     return render_ic(*ic, chunk, pal);
 }
 
+std::optional<PalettedImage> tileset_paletted(const Chapter& chapter, int entry, int palette_index) {
+    if (entry == 255) return std::nullopt;
+    const auto directory = pack_directory(chapter, 48);
+    const auto it = directory.find(entry);
+    if (it == directory.end()) return std::nullopt;
+    const auto* cpk = chapter.find("cpk" + std::to_string(it->second.pack) + ".dat");
+    if (!cpk) return std::nullopt;
+    const std::size_t off = std::min(it->second.offset, cpk->size());
+    const std::size_t size = it->second.size;
+    const Bytes chunk(cpk->begin() + off, cpk->begin() + std::min(off + size, cpk->size()));
+    if (chunk.size() < 4) return std::nullopt;
+    const auto first = u32(chunk, 0);
+    if (first == 0 || first % 4 || first > chunk.size()) return std::nullopt;
+    const std::size_t n_sub = first / 4;
+    std::size_t at = first;
+    if (!(first + 2 <= chunk.size() && chunk[first] == 'i' && chunk[first + 1] == 'c')) {
+        if (!(first == 8 && chunk.size() >= 10 && chunk[8] == 'i' && chunk[9] == 'c')) return std::nullopt;
+        at = 8;
+    }
+    const auto ic = parse_ic(chunk, at);
+    if (!ic) return std::nullopt;
+    Palette pal = ic->palette;
+    if (at == first && palette_index > 0 && std::size_t(palette_index) < n_sub) {   // as tileset_image
+        const auto rel = u32(chunk, std::size_t(palette_index) * 4);
+        const std::size_t next = std::size_t(palette_index) + 1 < n_sub
+            ? u32(chunk, (std::size_t(palette_index) + 1) * 4) : size;
+        if (0 < rel && rel < next && next <= size && next - rel >= ic->colors * 3 &&
+            rel + ic->colors * 3 <= chunk.size())
+            for (unsigned i = 0; i < ic->colors; ++i)
+                pal[i] = {chunk[rel + 3 * i], chunk[rel + 3 * i + 1], chunk[rel + 3 * i + 2]};
+    }
+    PalettedImage out;
+    out.ic = true;
+    out.jar_colours = std::min(255u, ic->colors);                         // method_52's BMP, as pack_entry_paletted
+    out.image.width = ic->width;
+    out.image.height = ic->height;
+    out.image.index = ic_indices(*ic, chunk);
+    out.image.palette.assign(pal.begin(), pal.end());
+    return out;
+}
+
 void composite_region(Image& canvas, const Image& src, int sx, int sy, int w, int h, int x, int y) {
     for (int j = 0; j < h; ++j) {
         const int ty = y + j, fy = sy + j;

@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(FFTrainman VERSION 0.0.25 LANGUAGES CXX)
+project(FFTrainman VERSION 0.0.26 LANGUAGES CXX)
 include(CTest)
 add_subdirectory(foundation)
 option(TRAINMAN_BUILD_INHERITED "Build provisional FFSeraph Android implementation" OFF)

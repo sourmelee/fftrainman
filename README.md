@@ -1,4 +1,4 @@
-# FFTrainman v0.0.25
+# FFTrainman v0.0.26
 
 Independent preservation engine for Final Fantasy Legends Mobile (DoJa).
 It reads your own recovered JAR and scratchpads natively and offers a walkable field
@@ -55,7 +55,7 @@ F10 closes. Details and limits: [field prototype](docs/trainman/FIELD_PROTOTYPE.
 | Mobile field runtime | Event scheduler, ~45 opcodes, map changes, charas and collision, messages, fades, shake, far backdrops, 3D view, party | HIGH/MEDIUM per [MOBILE_FIELD_RUNTIME.md](docs/trainman/MOBILE_FIELD_RUNTIME.md) |
 | Title, New Game, saves, options | The jar's title, Chapter 1 to the world map, native save slots (v3), name entry, options | Title picture M-VERIFIED; save format and options ENHANCEMENT, [TITLE_AND_SAVES.md](docs/trainman/TITLE_AND_SAVES.md) |
 | Battles (layers 1-3d) | Start, setup and screen; battle-script VM and ATB; monsters' attacks and magic, damage, palettes; the command window, targets, party Fight, spells, items, abilities and hand changes; status effects; scripted presentation (palettes, fades, effects, shakes, transforms, moves) and the bottom message; victory, treasure, level-ups, defeat and escape | M-VERIFIED, [BATTLE.md](docs/trainman/BATTLE.md) |
-| Palettes | class_2 fades, blends and transforms | 400/400 jar vectors, [PALETTE.md](docs/trainman/PALETTE.md) |
+| Palettes | class_2 fades, blends and transforms; field palette ops 0x27..0x29 on live picture slots | 400/400 jar vectors; field intro M-VERIFIED, [PALETTE.md](docs/trainman/PALETTE.md) |
 | Effect engine | Battle effects and the title logo (`btlefc.dat`, `btlanm.dat`) | Title M-VERIFIED, effect frames M-ASSET, [EFFECTS.md](docs/trainman/EFFECTS.md) |
 | Battle | In progress: damage/hit/status routines match the original jar's vectors; playable with Fight; magic, items and the victory stop with a debug continue | [BATTLE.md](docs/trainman/BATTLE.md) |
 | Menus | Not started | — |

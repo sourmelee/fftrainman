@@ -568,9 +568,12 @@ void App::tick_game() {
             battle_.reset();
         } else if (battle_->finished()) {                                 // method_641 handed a mode to the main loop
             if (battle_->next_mode() == 1) {
-                // Mode 1 after a defeat (class_20's game over) is not ported: say so and go to the title.
+                // The game over: method_641 hands mode 1 (field_679) to the main loop, whose
+                // method_852 tears the game down and opens the title (class_1.method_39(0), the
+                // title's first state); unsaved progress is gone, as on the phone.
                 battle_.reset();
-                show_notice(tr("パーティーは全滅した…\n(ゲームオーバーの処理はまだ移植中です)", "The party was wiped out.\n(The game over is not ported yet.)"));
+                take_sounds(0, 0, 0);                                     // class_1.method_39(0)
+                go_title();
             } else {
                 const int flags = battle_->result_flags();
                 battle_.reset();

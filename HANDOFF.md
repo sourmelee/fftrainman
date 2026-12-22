@@ -1,7 +1,7 @@
 # FFTrainman handoff
 
 Entry point for anyone continuing FFTrainman, human or agent. Updated 2026-12-22
-for **0.0.25**. Original code is now GPL-3.0-or-later. See [NOTICE.md](NOTICE.md). Rules for changes are in [AGENTS.md](AGENTS.md).
+for **0.0.26**. Original code is now GPL-3.0-or-later. See [NOTICE.md](NOTICE.md). Rules for changes are in [AGENTS.md](AGENTS.md).
 
 ## Reviewed field reference contract
 
@@ -105,7 +105,14 @@ dirty checkout; use a separate clean clone if the active one has edits.
 - Order: visible bugs, then battles, then audio as a native MFi/MLD synthesizer (snd.dat).
 - Tags cannot be pushed from Claude's environment: releases need a tag pushed by Jack.
 
-## Latest results (0.0.25)
+## Latest results (0.0.26)
+
+- Field palette ops 0x27..0x29 (class_2 bank for slots 27..60, live-palette drawing); the
+  intro's sheet palette equals the jar on 40 updates (contract `trainman/mobile-field-palette-v1`,
+  `tools/trainman/verify_field_palette.py`).
+- The game over: mode 1 after a defeat opens the title (the jar has no other game-over screen).
+
+## Results (0.0.25)
 
 - Battle layers 3b-4 and 3d: all battle-script ops but 61 (guest), action kinds 13 / 21 / 22 /
   23 / 29 / 32 / 33, the bottom message. Nine battles exact against the jar (contract
@@ -284,7 +291,7 @@ dirty checkout; use a separate clean clone if the active one has edits.
   chosen); tables and party state are its foundation.
 - No field menu, shops, choices (0x3b/0x3c) or item selection (the state they edit exists).
 - Opcodes outside the implemented list stop the field with a named error (the notice shows it);
-  palette/effect ops 0x25-0x29 and audio 0x35-0x38 are counted but skipped.
+  field effect ops 0x25 / 0x26 are counted but skipped.
 - Rendering: PixelMplus font and drawn window frames stand in for the jar's font and frame
   bitmap; DoJa's 3D rasteriser and billboard scaling are approximated (MEDIUM); animated chips
   and palette animation are not drawn; far-backdrop rects are LOW.
@@ -292,7 +299,7 @@ dirty checkout; use a separate clean clone if the active one has edits.
 - Under FFOracle's JVM oracle the jar's intro does not get past map 0's WaitKey (mask 0x1f) with
   SELECT or digit 1, while FFTrainman's intro advances on confirm; see BATTLE.md "Jar ground truth".
   Unresolved: oracle input form vs a real difference in key handling.
-- The jar's intro background is dark blue (palette ops 0x25-0x29, skipped here); FFTrainman shows white.
+- The intro's text layout: the jar left-aligns the lines after the first, FFTrainman centres them.
 - FFOracle's `events.py` labels MapChange as map, x, y, dir, mode; the Java reads map, layer,
   x, y, dir. Recorded here; FFOracle is not edited from this repository.
 - The older `fftrainman_field` shell (Lux Village / Chapter3 menu scene) is unchanged and still
