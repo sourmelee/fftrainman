@@ -5,6 +5,7 @@
 // (tools/trainman/verify_battle.py); this probe only reads its arguments and writes OUT_PREFIX*.
 #include "trainman/mobile_battle.hpp"
 #include <cstdio>
+#include <cstdlib>
 #include <fstream>
 #include <map>
 #include <iostream>
@@ -63,6 +64,7 @@ int main(int argc, char** argv) {
         const doja::assets::Chapter ch(doja::read_scratchpad(doja::read_local_file(std::filesystem::u8path(argv[1]), 800064)));
         const auto tables = mdata::read_tables(ch);
         mparty::GameState g;
+        int return_mode = 2;
         std::int64_t seed = 0;
         std::array<int, 6> start{};
         std::map<int, std::uint32_t> keys;                                     // key <frame> <pressed mask>
@@ -77,6 +79,12 @@ int main(int argc, char** argv) {
             else if (tag == "slots") { int s; ls >> s; for (auto& v : g.slots[std::size_t(s)]) ls >> v; }
             else if (tag == "caps") ls >> g.max_level >> g.max_job_level;
             else if (tag == "opts") ls >> g.f974 >> g.f977;
+            else if (tag == "gil") ls >> g.gil[0] >> g.gil[1] >> g.f986 >> g.item_side;
+            else if (tag == "mode") ls >> return_mode;
+            else if (tag == "bag") {
+                int s; ls >> s; std::string kv;
+                while (ls >> kv) { const auto eq = kv.find('='); g.items.at(std::size_t(s)).at(std::size_t(std::stoi(kv.substr(0, eq)))) = std::stoi(kv.substr(eq + 1)); }
+            }
             else if (tag == "key") { int f; std::uint32_t m; ls >> f >> m; keys[f] = m; }
             else if (tag == "name") { int m; std::string h; ls >> m >> h; g.members.at(std::size_t(m)).name = unhex(h); }
             else if (tag == "mf") {
@@ -99,6 +107,7 @@ int main(int argc, char** argv) {
             }
         const field::PanelFont font(doja::read_local_file(argc > 6 ? std::filesystem::u8path(argv[6]) : std::filesystem::path(TRAINMAN_SOURCE_FONT), 8 << 20));
         mbattle::Battle battle(ch, tables, g, rng, {icon_all ? &*icon_all : nullptr, btl_system ? &*btl_system : nullptr, &sysmes});
+        battle.return_mode = return_mode;
         battle.begin(start[0], start[1], start[2], start[3], start[4], start[5]);
         doja::assets::Image screen(240, 320, 0xFF000000u);
         const int frames = std::stoi(argv[3]);
@@ -124,7 +133,22 @@ int main(int argc, char** argv) {
                   << " 549=" << battle.phase() << " 554=" << battle.f554 << " 555=" << battle.f555 << " 557=" << battle.f557
                   << " 559=" << battle.f559 << " 562=" << battle.f562 << " 573=" << battle.f573 << " 574=" << battle.f574
                   << " 575=" << battle.f575 << " 577=" << battle.f577 << " 558i=" << (battle.f558 ? battle.f558->f684 : -1)
-                  << " 576i=" << (battle.f576 ? battle.f576->f684 : -1) << " 568=" << battle.f568[0] << ',' << battle.f568[1] << ',' << battle.f568[2] << '\n';
+                  << " 576i=" << (battle.f576 ? battle.f576->f684 : -1) << " 568=" << battle.f568[0] << ',' << battle.f568[1] << ',' << battle.f568[2]
+                  << " 545=" << battle.f545 << " 546=" << battle.f546 << " 547=" << battle.f547 << " 548=" << battle.f548
+                  << " 550=" << battle.f550 << " 551=" << battle.f551 << " 552=" << battle.f552 << " 614=" << battle.f614
+                  << " 615=" << battle.f615 << " 616=" << battle.f616 << " 624=" << battle.f624 << " 531=" << battle.f531
+                  << " 533=" << battle.f533 << " 679=" << battle.f679 << " 898=" << (battle.finished() ? battle.next_mode() : 4);
+                if (battle.phase() >= 3) {
+                    v << " g999=" << g.gil[0] << ',' << g.gil[1];
+                    for (int s = 0; s < 5; ++s) {
+                        const int mid = g.member_at(s);
+                        if (mid < 0) continue;
+                        const auto& m = g.members[std::size_t(mid)];
+                        v << " m" << s << '=' << m.exp << ',' << m.level << ',' << m.hp << ',' << m.mp << ',' << m.condition << ','
+                          << m.job_level[std::size_t(m.job)] << ',' << m.job_points[std::size_t(m.job)];
+                    }
+                }
+                v << '\n';
                 v << "649"; for (int x : battle.f649) v << ' ' << x; v << '\n';
                 for (int k = 0; k <= battle.f670; ++k) { v << "673." << k; for (int x : battle.f673[std::size_t(k)].v) v << ' ' << x; v << '\n'; }
                 v << "674"; for (int k = 0; k < 128; ++k) if (battle.f674[std::size_t(k)]) v << ' ' << k; v << '\n';
@@ -152,11 +176,11 @@ int main(int argc, char** argv) {
                 std::ofstream v(std::string(argv[4]) + "_vm.txt");
                 // A command stop happens inside the frame's ATB work; an action stop happens before the frame
                 // does anything (the jar would start method_739 there), so its state is the previous frame's.
-                dump_vm(v, battle.stop() == mbattle::Battle::Stop::command ? f : f - 1);   // action / end: the jar works on the stop frame
+                dump_vm(v, battle.stop() == mbattle::Battle::Stop::action ? f - 1 : f);   // action: the jar works on the stop frame; command and end (method_641) are done on it
             }
             trace << '\n';
             char name[32]; std::snprintf(name, sizeof name, "_%02d.ppm", f);
-            write_ppm(screen, std::string(argv[4]) + name);
+            if (!std::getenv("TRAINMAN_PROBE_NO_IMAGES")) write_ppm(screen, std::string(argv[4]) + name);   // set for sweeps
             if (f == 0) {
                 std::ofstream s(std::string(argv[4]) + "_actors.txt");
                 for (int k = 0; k < 13; ++k) {

@@ -29,7 +29,8 @@ ACTOR_FIELDS = (683, 686, 687, 688, 689, 690, 691, 692, 693, 694, 695, 696, 697,
                 741, 742, 743, 744, 745, 768, 769, 800, 813, 814)
 VM_ACTOR_FIELDS = (721, 722, 723, 724, 748, 756, 768, 771, 772, 773, 778, 779, 782, 797)
 TRACE_ACTOR_FIELDS = (694, 696, 725, 726, 744, 745, 749, 750, 793, 794, 795, 800, 802)
-TRACE_FIELDS = (541, 578, 580, 592, 593, 609, 610, 611, 634, 636, 549, 554, 555, 557, 559, 562, 573, 574, 575, 577)
+TRACE_FIELDS = (541, 578, 580, 592, 593, 609, 610, 611, 634, 636, 549, 554, 555, 557, 559, 562, 573, 574, 575, 577,
+                545, 546, 547, 548, 550, 551, 552, 614, 615, 616, 624, 531, 533, 679)
 STATE_FIELDS = (545, 546, 549, 605, 606, 607, 610, 611, 612, 613, 627, 628, 630, 631)
 TITLE_KEYS = ["select", None, "select", None, None, "select", None, "select", None, None, "select", None, None,
               "select", None, None, "select", None, None, None]
@@ -111,7 +112,7 @@ def main():
         jvm.rng(seed=SEED, log=True, reset_count=True)
         dump = {"seed": SEED, "walked": walked,
                 "members": [to_decomp(m, fm7) for m in jvm.get(F("class_20.field_993"), depth=3)],
-                "j": {k: jvm.get(F(f"class_20.field_{k}"), depth=3) for k in (975, 976, 997, 998, 984, 985, 974, 977)},
+                "j": {k: jvm.get(F(f"class_20.field_{k}"), depth=3) for k in (975, 976, 997, 998, 984, 985, 974, 977, 999, 986, 1006, 900, 1007)},
                 "c": {k: jvm.get(F(f"class_16.field_{k}"), depth=3) for k in (600, 601, 602, 603, 604, 607)}}
         phase2 = None
         for f in range(args.frames):
@@ -152,6 +153,18 @@ def main():
                 vm["t"][f"{k}i"] = to_decomp(o, fm17).get("field_684", -1) if isinstance(o, dict) else -1
             c568 = jvm.get(F("class_16.field_568"))
             vm["t"]["568"] = list(c568[:3]) if c568 else None
+            vm["t"]["898"] = jvm.get(F("class_20.field_898"))   # the main-loop mode requested (4 = battle; method_641 hands over)
+            if (vm["t"].get(549) or 0) >= 3:                  # the end phases: gil and the party's progress
+                vm["t"]["g999"] = list(jvm.get(F("class_20.field_999")))
+                mem = [to_decomp(m, fm7) for m in jvm.get(F("class_20.field_993"), depth=3)]
+                side = jvm.get(F("class_20.field_997"))
+                for s, mid in enumerate(jvm.get(F("class_20.field_998"), depth=2)[side]):
+                    if mid is None or mid < 0:
+                        continue
+                    m = mem[mid]
+                    job = m["field_176"]
+                    vm["t"][f"m{s}"] = [m["field_177"], m["field_200"], m["field_201"], m["field_202"], m["field_203"],
+                                        m["field_197"][job], m["field_199"][job]]
             vm_states.append(vm)
     finally:
         timer.cancel()
@@ -162,7 +175,10 @@ def main():
         jvm.close()
     (output / "inject.json").write_text(json.dumps(dump, ensure_ascii=False), encoding="utf-8")
     lines = [f"seed {SEED}", f"speed {dump['j'][975]} {dump['j'][976]}", f"side {dump['j'][997]}",
-             f"caps {dump['j'][984]} {dump['j'][985]}", f"opts {dump['j'][974]} {dump['j'][977]}"]
+             f"caps {dump['j'][984]} {dump['j'][985]}", f"opts {dump['j'][974]} {dump['j'][977]}",
+             f"gil {dump['j'][999][0]} {dump['j'][999][1]} {dump['j'][986]} {dump['j'][1006]}", f"mode {dump['j'][900]}"]
+    for s, bag in enumerate(dump["j"][1007]):
+        lines.append(f"bag {s} " + " ".join(f"{i}={n}" for i, n in enumerate(bag) if n))
     for f, names in sorted(keys.items()):
         mask = 0
         for name in names:
@@ -280,15 +296,26 @@ def main():
                     diffs.append((f"a{a}.{k}", v, na.get(str(k))))
         return count, diffs
 
+    # A hand-over to main-loop mode 1 (the game over after a defeat) is acted on by class_20 in the
+    # same tick: it re-runs method_551 and reloads the party and field, which is outside class_16.
+    # That frame is compared on the hand-over itself (the requested mode and field_545 / 546).
+    def compare_at(j, n):
+        if n.get("898") == 1:
+            keys = ("545", "546", "898")
+            diffs = [(k, j["t"].get(int(k)) if k != "898" else j["t"].get("898"), n.get(k)) for k in keys]
+            return len(keys), [d for d in diffs if d[1] != d[2]]
+        return compare(j, n)
+
     # At the stop: an action stop is compared on the frame before (the jar starts method_739 on
-    # the stop frame), a command stop on its own frame.
+    # the stop frame), a command stop and an end (method_641) on their own frame.
     vm_report = None
     vm_path = output / "native_vm.txt"
     stop_state = parse_blocks(vm_path.read_text(encoding="utf-8")) if vm_path.exists() else []
     if stop_state and stop_state[0]["frame"] < len(vm_states):
-        count, diffs = compare(vm_states[stop_state[0]["frame"]], stop_state[0])
+        count, diffs = compare_at(vm_states[stop_state[0]["frame"]], stop_state[0])
         vm_report = {"frame": stop_state[0]["frame"], "stop_frame": native_stop, "fields_compared": count,
-                     "mismatches": diffs[:12], "mismatch_count": len(diffs)}
+                     "mismatches": diffs[:12], "mismatch_count": len(diffs),
+                     "handover_mode": stop_state[0].get("898")}
     # Every frame before that.
     blocks = parse_blocks((output / "native_vmtrace.txt").read_text(encoding="utf-8"))
     last = stop_state[0]["frame"] if stop_state else min(len(blocks), len(vm_states)) - 1
@@ -296,7 +323,7 @@ def main():
     first_frame_bad = None
     samples = []
     for f in range(0, min(last + 1, len(blocks), len(vm_states))):
-        count, diffs = compare(vm_states[f], blocks[f])
+        count, diffs = compare_at(vm_states[f], blocks[f])
         frame_fields += count
         if diffs:
             frame_bad += 1
@@ -345,8 +372,19 @@ def main():
                 text, x, y = call[2], call[3], call[4] - 136
                 boxes.append((x - 2, y - 13, x + 12 * len(text) + 4, y + 4))
                 top_strings.append({"frame": f, "text": text, "x": x, "y": call[4]})
+    # The treasure window (method_556) draws into buffer 1's rows 0..104; method_554 case 2 copies
+    # rows 0..24 in place and 24..104 down by 24.
+    for f, calls in enumerate(frames):
+        if f >= len(vm_states) or (vm_states[f]["t"].get(549) or 0) < 3 or (native_stop is not None and f >= native_stop):
+            continue
+        for call in calls:
+            if call[1] == "drawString" and str(call[0]).startswith("img:") and call[4] < 120:
+                text, x, y = str(call[2]), call[3], call[4]
+                y = y if y < 24 + 10 else y + 24
+                boxes.append((x - 2, y - 13, x + 12 * len(text) + 4, y + 4))
     native_top = (output / "native_top.txt").read_text(encoding="utf-8").splitlines() if (output / "native_top.txt").exists() else []
     area_bad = hud_bad = 0
+    pixel_samples = []
     hud_frames = 0
     for f in range(1, args.frames):
         a = np.asarray(Image.open(output / f"native_{f:02d}.ppm").convert("RGB")).astype(int)
@@ -360,6 +398,10 @@ def main():
                 d[max(y0, 0):y1, max(x0, 0):x1] = False
             area_bad += int(d[:184].sum())
             hud_bad += int(d[184:].sum())
+            if d.any() and len(pixel_samples) < 8:
+                ys, xs = np.nonzero(d)
+                pixel_samples.append({"frame": f, "pixels": int(d.sum()), "box": [int(xs.min()), int(ys.min()), int(xs.max()), int(ys.max())],
+                                      "native": a[ys[0], xs[0]].tolist(), "jar": b[ys[0], xs[0]].tolist()})
     report = {"contract": "trainman/mobile-battle-v1", "oracle_revision": PIN, "inputs": before,
               "native_probe_sha256": hashlib.sha256(probe.read_bytes()).hexdigest(),
               "battle": {"formation": c[600], "background": c[601], "palette": c[602], "bgm": c[603],
@@ -370,7 +412,8 @@ def main():
               "frames": {"compared": args.frames - 1, "battle_area_pixels_differing": area_bad,
                          "jar_phase2_from_frame": phase2, "native_stop_frame": native_stop, "hud_frames_compared": hud_frames,
                          "hud_pixels_differing_outside_text": hud_bad,
-                         "battle_area_note": "compared up to the native stop, outside text boxes"},
+                         "battle_area_note": "compared up to the native stop, outside text boxes",
+                         "first_differences": pixel_samples},
               "top_message": {"jar_draws": top_strings[:1] + ([{"count": len(top_strings)}] if top_strings else []),
                               "native_text": sorted(set(native_top)),
                               "same_text": sorted({t["text"] for t in top_strings}) == sorted(set(native_top))},

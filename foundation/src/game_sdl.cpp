@@ -502,6 +502,17 @@ void App::tick() {
             last_error_ = battle_->error();
             show_notice(std::string(tr("この戦闘はまだ実行できません: ", "This battle cannot run yet: ")) + battle_->error());
             battle_.reset();
+        } else if (battle_->finished()) {                                 // method_641 handed a mode to the main loop
+            if (battle_->next_mode() == 1) {
+                // Mode 1 after a defeat (class_20's game over) is not ported: say so and go to the title.
+                battle_.reset();
+                show_notice(tr("パーティーは全滅した…\n(ゲームオーバーの処理はまだ移植中です)", "The party was wiped out.\n(The game over is not ported yet.)"));
+            } else {
+                const int flags = battle_->result_flags();
+                battle_.reset();
+                world_->finish_battle(flags);
+                mode_ = Mode::play;
+            }
         }
         return;
     }
@@ -768,17 +779,17 @@ int App::run() {
 
     if (cfg_.smoke) {
         // Replay: U D L R I B press a key (in play, a direction is held for one 7-update step),
-        // M opens the pause menu, K = play the battle (Fight on every command window) and take
-        // its debug continue, W = 15 updates, . = 1.
+        // M opens the pause menu, K = play the battle (confirm every 4 ticks) to its end, taking the
+        // debug continue if it stops on something unported, W = 15 updates, . = 1.
         for (const char c : cfg_.replay) {
             if (c == '.') { tick(); continue; }
             if (c == 'W') { for (int i = 0; i < 15; ++i) tick(); continue; }
             if (c == 'I') { press(Key::confirm); continue; }
             if (c == 'B') { press(Key::back); continue; }
             if (c == 'M') { if (mode_ == Mode::play) { mode_ = Mode::pause; cursor_ = 0; after_slots_ = Mode::pause; } continue; }
-            if (c == 'K') {                                               // play the battle: Fight on every command, then the debug continue
+            if (c == 'K') {                                               // play the battle: confirm every 4 ticks (Fight, messages), then any debug continue
                 for (int i = 0; i < 4000 && mode_ == Mode::battle && battle_ && !battle_->waiting_for_command(); ++i) {
-                    if (battle_->f554 && i % 4 == 0) pressed_ |= mfield::keys::confirm;
+                    if (i % 4 == 0) pressed_ |= mfield::keys::confirm;
                     tick();
                 }
                 if (mode_ == Mode::battle) { cursor_ = 0; press(Key::confirm); }

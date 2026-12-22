@@ -107,11 +107,11 @@ public:
     std::pair<bool, std::vector<std::pair<int, int>>> add_ap(int slot, int ap);
     // method_860 + method_932: reset and build the chapter's members from chara_set.dat.
     void new_game(const doja::Bytes& chara_set, const mdata::ChapterRecord& chapter, int chapter_id);
+    void add_item(int id, int count);                            // method_888 (the bag of field_1006's side)
 private:
     void add_ability(MemberStatus&, int id);                     // method_917
     void modifier(MemberStatus&, int kind, int value);
     static void reset_markers(MemberStatus&);                    // method_1148
-    void add_item(int id, int count);                            // method_888 (inventory side)
     const Tables& t_;
     GameState& g_;
 };

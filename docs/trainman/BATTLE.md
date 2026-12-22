@@ -1,7 +1,7 @@
 # Battle port (class_16)
 
-Audit snapshot: 2026-12-22, FFTrainman 0.0.19. Status: **in progress** (full port chosen).
-Battles in the game are playable with Fight against attacking and spell-casting monsters; the party's magic and items, and the victory / defeat sequences, stop with the labelled debug continue.
+Audit snapshot: 2026-12-22, FFTrainman 0.0.20. Status: **in progress** (full port chosen).
+Battles in the game play to their end with Fight: victory (gil, EXP, level-ups, treasure) returns to the field, a defeat shows a labelled game-over notice (main-loop mode 1 is not ported). The party's magic and items stop with the labelled debug continue.
 
 Authority: the original jar. The research decompile (`class_16`, 14,335 lines; `class_17` actors)
 is an older build, so every routine FFOracle has verified against the jar is ported from FFOracle's
@@ -21,7 +21,8 @@ FFOracle's JVM oracle (as `verify_party.py` does for New Game).
 | **Layer 3b-1** (0.0.18): the command window (`method_571` / `572` / `575`, `method_582` states 0..2, target selection `method_584` / `587`..`589`), queuing commands (`method_684`), the party's turn (kind 10, `method_766`; combinations `method_724`), weapon swings, monster defeat (kinds 24 / 25 / 27), keys, the priority-queued screen | done | **M-VERIFIED** with key input through the JVM oracle ([record](contracts/trainman-mobile-battle-layer3b1-v1.json)): three battles to victory, every frame's state and the screen exact |
 | **Layer 3b-2a** (0.0.19): magic — cast (kind 2, `method_767`), spell (11, `method_763`: targets, reflectors, Reflect, hit checks, damage), animation (12, `method_764` / `755` / `754`, flashes, palette shimmer), scan (14, `method_768`), shakes (`method_605`..`607`), the spell-icon message (`method_593`) | done | **M-VERIFIED** ([record](contracts/trainman-mobile-battle-layer3b2a-v1.json)): three spell-casting formations, every frame exact (to a party wipe in two) |
 | **Layer 3b-2b**: the list screens (party magic, items, hands: `method_582` states 3..6, `method_577` / `581` / `585`), items (`class_20.method_888`), kinds 32 / 33, the status side effects still marked unported | next | — |
-| **Layer 3c**: the bottom message (`method_595`..`597`), victory (`method_566`: gil, EXP, AP, drops, the result window `method_556`), defeat / escape (`567` / `568`), back to the field | planned | — |
+| **Layer 3c** (0.0.20): victory (`method_566`: gil, EXP, level-ups, AP / job levels, the treasure window `method_556`), defeat / escape / fades (`567`..`570`), the hand-over `method_641`, fades `field_535` / `536`, key waits, the pause | done | **M-VERIFIED** ([record](contracts/trainman-mobile-battle-layer3c-v1.json)): victory, defeat, treasure and level-up battles exact to the hand-over; AP / job levels not reached |
+| **Layer 3d**: the bottom message (`method_595`..`597`, battle-script dialogue) | planned | — |
 | Effects (`class_12`), sprite objects (`class_4`), animation clocks (`class_18`) | ported in 0.0.14 ([EFFECTS.md](EFFECTS.md)); swing-layer weapon pictures pending | FFOracle `effects.py`, `anim.py` |
 | Field hand-off (load mode 3) | done (0.0.13), with a debug win until the result layer exists | contract `mobile_field_tests` |
 
@@ -149,6 +150,39 @@ kill (seed 20261221: 98 frames), a monster's attack then Fight and a kill (seed 
 and the screen outside text equal the jar up to the victory. Found on the way: the jar's
 `method_551` clears a formation script whose hook 4 is missing, keeps `field_559` across battles,
 and starts with `field_553` / `563` / `564` / `581` set.
+
+## Layer 3c (0.0.20) — `mobile_battle_end.cpp`
+
+`method_561` picks the end phase; `method_553` then runs one step of it per frame. Victory
+(`method_566`) walks the living party home and plays the victory pose, sums the reward modifiers
+(`method_669`), then shows one top message per reward and waits for a key (`method_643`: 5 or 4
+frames, then select / key 5 through the repeat mask `field_888`): gil (`method_893`, capped by
+`field_986`), EXP divided over the living members (`method_924`, capped at the level table's last
+row), a message per level-up (`method_923` → `method_907`), AP and job levels (`method_925` /
+`method_926`) with what each level teaches. The jar passes icon 0 for a learned spell (the research
+decompile passes the school's icon). Then the black whole-screen fade `field_536` (to 128 over 8
+frames with treasure, to 255 over 16 without). The treasure window (`method_556`, `field_546` = 2)
+paints buffer 1, puts the drops in the bag (`method_888`) and fades to black (`field_548`).
+Defeat (`567`) shows パーティーは全滅した… for 10 frames, fades over 30 and hands over mode 1 unless
+`field_604` bit 1; escape (`568`) walks the party off to x 256. `method_641` writes HP, MP and
+status back to the members (with the field_209 [15..18] recovery when `field_608` bit 8), and
+hands `field_679` (`class_20.field_900`, 1 or 3) to the main loop.
+
+The pose (`method_742`) now re-tints the actor's palettes unless `field_802` (status colours: a
+stone-like grey for status 256 by `field_761[18]`, and so on), and setup tints every actor as the
+jar does (`method_652`, `method_553` case 0). This was missing since layer 1, and showed up as a
+member 1/8 too bright under status 256 in formation 85.
+
+Verification: `verify_battle.py` now compares the battle's end fields (545..552, 614..616, 624,
+531, 533, 679, `class_20.field_898`), and in the end phases the gil and each party member's EXP,
+level, HP, MP, condition and job level / AP. An end stop is compared on its own frame. A hand-over
+to mode 1 is compared on the hand-over alone, because the jar's `class_20` acts on it in the same
+tick (it re-runs `method_551` and reloads the party). The treasure window's strings are masked at
+their copied rows. Results (seed 20261221): the world-map battle won with Fight (131 frames), formation
+186 lost to ファイラ (132), formation 85 won with a drop and the treasure window (592), formation 218
+won with ディアナ's level-up (795). Every frame's state and screen equal the jar, and the six earlier
+records stay exact. A native sweep of the 260 formations (900 frames, select every 4) raises no
+exception: 113 hand over mode 3, 114 mode 1, 33 are still fighting.
 
 ## Layer 3b-2a (0.0.19) — `mobile_battle_magic.cpp`
 

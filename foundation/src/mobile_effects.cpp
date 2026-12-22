@@ -700,8 +700,9 @@ void Engine::flash_fade(std::uint32_t c0, std::uint32_t c1, int n) {
 }
 void Engine::flash_off() { flash[0] &= ~51; }
 void Engine::flash_burst(std::uint32_t col) { flash[0] |= 48; flash[7] = int(col); flash[8] = flash[9] = 1; flash[10] = 0; }
-void Engine::flash_tick() {
-    auto& f = flash;
+void Engine::flash_tick() { fade_tick(flash); }
+std::optional<std::array<int, 4>> Engine::flash_fill() const { return fade_fill(flash); }
+void fade_tick(std::array<int, 11>& f) {                                  // class_16.method_598
     if (f[0] & 32) {
         if (f[8] > 0) --f[8];
         else if (f[10] != 0) {
@@ -715,8 +716,7 @@ void Engine::flash_tick() {
         f[0] &= ~1;
     }
 }
-std::optional<std::array<int, 4>> Engine::flash_fill() const {
-    const auto& f = flash;
+std::optional<std::array<int, 4>> fade_fill(const std::array<int, 11>& f) {   // class_16.method_599
     if ((f[0] & 32) && f[8] == 0) { const int c = f[7]; return std::array<int, 4>{(c >> 16) & 255, (c >> 8) & 255, c & 255, 192}; }
     if (!(f[0] & 2)) return std::nullopt;
     const int c0 = f[1], c1 = f[2];

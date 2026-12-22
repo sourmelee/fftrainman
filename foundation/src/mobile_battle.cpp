@@ -110,6 +110,9 @@ void Battle::begin(int formation, int bg, int palette, int bgm, int flags604, in
     f647 = -1; f648 = 0; f649.fill(-1);
     f539.fill(0);
     f640 = 0;
+    f679 = return_mode;                                                   // class_20.field_900
+    finished_ = false; learned_.clear(); result_rows_.clear(); result_paint_ = false; frame_fills_.clear();
+    f535.fill(0); f536.fill(0); f531 = false; f532 = f533 = 0;
     f554 = f573 = f578 = f580 = f592 = f594 = f595 = f596 = false;
     f553 = f563 = f564 = f581 = true;
     f597 = 0; f665 = false;
@@ -195,8 +198,7 @@ void Battle::party_actor(Actor& a, int member) {                          // met
     low_hp(a);                                                            // method_703
     abilities(a);                                                         // method_653
     party_sprite(a);                                                      // method_647
-    // method_659 (status palette tints): no tint at a battle start without statuses; the
-    // class_2 palette operations are not ported yet.
+    tint(a);                                                              // method_659
     if (a.f721 & 1) a.f761[10] = atb_length(a) * 5 / 4;                   // method_732(a, 10)
     anim(g.overlay, 6, 0);                                                // method_633(f819, 6, 0)
     g.overlay.bind(0, 1);
@@ -443,6 +445,7 @@ void Battle::pose(Actor& a) {                                             // met
     } else { pic.play(anim_id); pic.clear_flag(16); }
     if (a.f724 & 16777216) { g.overlay.set_flag(32); a.f794 = false; return; }   // method_660
     if (a.f793 || !a.f683) return;
+    if (!a.f802) tint(a);                                                 // method_659: the status colours
     if (a.f687 == 1 && (a.f722 & 4) && a.f761[11] > 0) {              // method_838
         pic.flags |= 4096; pic.special = 2 + std::min(a.f761[11], 2) - 1; pic.special_t = 0;
     }
@@ -492,12 +495,16 @@ void Battle::enter(Actor& a, int frames) {                                // met
 // ---------------------------------------------------------------------------- method_553
 void Battle::update(std::uint32_t pressed, std::uint32_t held) {
     read_keys(pressed, held);
-    if (!error_.empty()) return;
+    if (!error_.empty() || finished_) return;
+    frame_fills_.clear();
     try {
         if (f545 != 4) ++f598;
         if (f545 != f546) { f545 = f546; f547 = 0; f548 = 0; }
         if (f545 == 0) setup();
         else if (f545 == 1) frame();
+        else if (f545 == 2) { if (!waits()) result_window(); }
+        else if (f545 == 3) end_battle();
+        else if (f545 == 4) { if (k886_ & 4194305) { f546 = 1; f545 = 1; } }   // the pause (key 0 / soft 2 resume)
         mpal::step_fades(palettes);                                       // class_2.method_53 (the main loop)
         (void)pressed;
     } catch (const std::exception& e) {
@@ -633,7 +640,7 @@ void Battle::setup() {                                                    // met
         if (!((a.f721 & 192) || (a.f722 & 65536) || a.f800) && (f607 & 7) && (f607 & 1)) o.set_flag(16);
         if (back) o.pic.set_flag(1);
     }
-    for (auto& a : actors) if (a.f683) auto_status(a);                    // method_819 (+ method_659 tints)
+    for (auto& a : actors) if (a.f683) { auto_status(a); tint(a); }       // method_819, method_659
     f611 = 5; f610 |= 2;                                                  // method_644(5)
     f610 |= 4;
     overlap();                                                            // method_698
@@ -658,11 +665,15 @@ void Battle::setup() {                                                    // met
 
 bool Battle::waits() {                                                    // method_642
     bool waiting = false;
+    if ((f610 & 1) && f531) {                                             // method_643's key wait
+        if (f533 <= 0 && (k888_ & std::uint32_t(f532))) { f531 = false; f610 &= ~1; }   // class_1.method_37(1): a sound
+        else { --f533; waiting = true; }
+    }
     if (f610 & 2) { if (f611 > 0) { --f611; waiting = true; } else f610 &= ~2; }
     if (f610 & 4) { if (fx_->any_moving()) waiting = true; else f610 &= ~4; }
     if (f610 & 8) { if (fx_->running()) waiting = true; else f610 &= ~8; }   // method_630
     if (f610 & 16) { if (fx_->flash[0] & 17) waiting = true; else f610 &= ~16; }   // field_534
-    if (f610 & 32) { unported("fade"); f610 &= ~32; }                     // field_536
+    if (f610 & 32) { if (f536[0] & 17) waiting = true; else f610 &= ~32; }   // field_536
     if (f610 & 256) { if (f578) waiting = true; else f610 &= ~256; }      // the top message
     if (f610 & 512) { if (f580 && !f581) waiting = true; else f610 &= ~512; }   // the bottom message
     if (f610 & 1024) f610 &= ~1024;                                       // field_529 (background fade)
@@ -759,9 +770,12 @@ void Battle::frame() {                                                    // met
                     set_phase(2);
                     break;
                 case 2: atb(); break;
-                default:                                                  // victory, defeat, escape
-                    stop_ = Stop::end; ready_ = -1;
-                    break;
+                case 3: victory(); break;
+                case 4: defeat(); break;
+                case 5: escape(); break;
+                case 6: fade_out(); break;
+                case 7: warp_out(); break;
+                default: break;
                 }
             }
         }
@@ -791,7 +805,10 @@ void Battle::frame() {                                                    // met
     fx_->step();                                                          // method_631 / 626 / 632 and field_534
     shake_step(f538);                                                     // method_607 (538, then 537)
     shake_step(f537);
+    mfx::fade_tick(f535);                                                 // method_598(field_535), (field_536)
+    mfx::fade_tick(f536);
     mpal::step_fx(palettes);                                              // class_2.method_75
+    if (k886_ & 1) { f546 = 4; f545 = 4; }                                // key 0: the pause (class_1.method_37(10))
 }
 
 // ---------------------------------------------------------------------------- drawing
@@ -900,7 +917,23 @@ void Battle::draw_setup_buffer(const field::PanelFont& font) {
 void Battle::draw(Image& screen, const field::PanelFont& font) {           // method_554 / 555 (state 1)
     if (screen.width != 240 || screen.height != 320) screen = Image(240, 320, 0xFF000000u);
     if (buffer_dirty_ && f546 != 0) draw_setup_buffer(font);
-    if (f545 == 0) return;                                                // method_554 case 0 draws nothing
+    if (f545 == 0 || f545 == 3) return;                                   // method_554 cases 0 and 3 draw nothing
+    if (result_paint_) {                                                  // method_556 case 0, into buffer 1
+        mui::Painter b(buffer1_, font, jar_, &section15_);
+        b.fill(0, 0, 240, 320, 0xFF000000u);
+        b.window(0, 0, 240, 24); b.window(0, 24, 240, 80);
+        b.text(sys(264), 120, 6, 10, 0xFFFFFFFFu);
+        for (const ResultRow& r : result_rows_) {
+            const mdata::Item& it = t_.items.at(std::size_t(r.item));
+            const int kind = it.f258 == 24 ? 26 : it.f258 == 25 ? 0 : it.f258;   // class_20.field_873
+            b.colour(0xFFFFFFFFu);
+            if (kind > 0 && kind < 27) b.icon(r.x, r.y + 2, 8 * (kind - 1), r.below_99 ? 8 : 16, 8, 8);
+            b.text(it.name, r.x + 8, r.y, 9, 0xFFFFFFFFu);
+            b.number(r.count, r.x + 116, r.y);
+        }
+        result_paint_ = false;
+        top_dirty_ = true;
+    }
     if (!buffer1_ready_) {                                                // case 0's four windows in buffer 1 (method_989)
         mui::Painter b(buffer1_, font, jar_, &section15_);
         b.window(0, 0, 92, 136); b.window(92, 0, 72, 50); b.window(0, 136, 240, 24); b.window(0, 296, 240, 36);
@@ -936,6 +969,10 @@ void Battle::draw(Image& screen, const field::PanelFont& font) {           // me
     std::vector<std::pair<int, std::function<void()>>> q;
     auto add = [&](int prio, std::function<void()> fn) { q.emplace_back(prio, std::move(fn)); };
     mfx::Canvas cv{screen};
+    for (const Fill& f : frame_fills_) add(f.prio, [&cv, f] { cv.fill(f.x, f.y, f.w, f.h, 0, 0, 0, 255); });   // queued by update()
+    auto fade = [&](const std::array<int, 11>& arr, int h, int prio) {   // method_599
+        if (const auto c = mfx::fade_fill(arr)) { const auto v = *c; add(prio, [&cv, v, h] { cv.fill(0, 0, 240, h, v[0], v[1], v[2], v[3]); }); }
+    };
     mui::Painter p(screen, font, jar_, &section15_);
     const auto images = [&](int s) { return slot_image(s); };
     auto copy1 = [&](int sx, int sy, int dx, int dy, int w, int h) {      // method_16(1, ...): a region of buffer 1
@@ -955,6 +992,7 @@ void Battle::draw(Image& screen, const field::PanelFont& font) {           // me
     }
     for (const mfx::Picture* pic : fx_->draw_list()) add(pic->prio, [&cv, pic, &images] { mfx::draw_picture(cv, *pic, images); });   // method_627
     for (const mfx::Picture* ov : overlays) add(ov->prio, [&cv, ov, &images] { mfx::draw_picture(cv, *ov, images); });
+    fade(f535, 184, 11);
     if (f580) {
         unported("bottom message");
     } else {
@@ -1112,6 +1150,17 @@ void Battle::draw(Image& screen, const field::PanelFont& font) {           // me
             top_dirty_ = false;
         }
         add(9, [&] { copy1(0, 136, 0, 0, 240, 24); });
+    }
+    fade(f536, 320, 11);
+    if (f545 == 2) {                                                      // method_554 case 2: the treasure window
+        add(11, [&] { copy1(0, 0, 0, 0, 240, 24); });
+        add(11, [&] { copy1(0, 24, 0, 48, 240, 80); });
+        if (f548 > 0) { const int a = f548; add(11, [&cv, a] { cv.fill(0, 0, 240, 320, 0, 0, 0, a); }); }
+    } else if (f545 == 4) {                                               // case 4: the pause
+        add(11, [&cv] { cv.fill(0, 0, 240, 320, 0, 0, 0, 160); });
+        add(11, [&p] { p.window(97, 106, 46, 28); });                     // class_0.method_23
+        const std::string text = sys(19);
+        add(11, [&p, text] { p.text(text, 120, 114, 10, 0xFFFFFFFFu); });
     }
     std::stable_sort(q.begin(), q.end(), [](const auto& x, const auto& y) { return x.first < y.first; });
     for (auto& op : q) op.second();

@@ -7,6 +7,23 @@ canonical version is `VERSION` (mirrored in `CMakeLists.txt` and
 
 ## [Unreleased]
 
+## [0.0.20] - 2026-12-22
+
+### Added
+- Battle layer 3c (`mobile_battle_end.cpp`): victory with gil, EXP, level-ups, AP / job levels
+  and what they teach, the treasure window, defeat, escape, the end fades, the key waits, the pause
+  and the hand-over to the main loop. Battles in the game now play to their end: a victory returns
+  to the field with the battle's result flags; a defeat shows a labelled game-over notice (the
+  main loop's mode 1 is not ported). Verified against the original jar on four battles, every
+  frame exact (contract `trainman/mobile-battle-layer3c-v1`).
+- `verify_battle.py` compares the end phases (gil, the party's EXP / level / HP / MP / job level),
+  masks the treasure window's text and lists the first pixel differences.
+- `TRAINMAN_PROBE_NO_IMAGES` lets the battle probe skip its frame images (sweeps).
+
+### Fixed
+- The pose (`method_742`) and the battle setup re-tint actors' palettes for their statuses
+  (`method_659`), as the jar does.
+
 ## [0.0.19] - 2026-12-22
 
 ### Added

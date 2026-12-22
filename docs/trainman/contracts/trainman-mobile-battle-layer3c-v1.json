@@ -1,0 +1,215 @@
+{
+  "contract": "trainman/mobile-battle-layer3c-v1",
+  "edition": "Mobile (DoJa) Final_Fantasy_Legends.jar + Chapter1.sp",
+  "oracle_revision": "ead8b2c51698c78e43f06dcc869d0515239a8cd4",
+  "inputs": {
+    "Final_Fantasy_Legends.jar": "83bca60ee71ab558e5b700f1abf6971b2e2bd87675ac911bf31e40410a811eb7",
+    "Scratchpads/Chapter1.sp": "147e1b14ec10355b8162ead14d78e732742ec841fe58077503236a38afbf73e0"
+  },
+  "seed": 20261221,
+  "scope": "The end of a battle: victory (method_566: the pose, gil, EXP split over the living party with method_924's cap, level-ups through method_923 / 921, AP and job levels through method_925 / 926 with what they teach, the fade), defeat (567), escape (568), the fades 569 / 570, the treasure window (556: the drops into the bag, buffer 1 copied by method_554 case 2 under a fading black), method_641 (HP / MP and status written back, field_679 handed to the main loop), field_535 / 536 with method_602 / 598 / 599, method_643's key wait, the pause state (field_546 = 4). Also method_742's status tint (method_659) and the setup tints.",
+  "runs": {
+    "victory_formation6": {
+      "formation": "6 (world-map battle)",
+      "keys": "55:select,60:select,100:select,106:select,112:select,118:select,124:select,130:select,136:select,142:select,148:select,154:select,160:select,166:select,172:select,178:select,184:select,190:select,196:select,202:select,208:select,214:select,220:select,226:select,232:select,238:select,244:select,250:select,256:select,262:select,268:select,274:select,280:select,286:select,292:select,298:select,304:select,310:select,316:select,322:select,328:select,334:select,340:select,346:select,352:select,358:select,364:select,370:select,376:select,382:select,388:select,394:select,400:select",
+      "result": {
+        "native_stop_frame": 131,
+        "frames_compared": 132,
+        "fields_compared": 21656,
+        "frames_differing": 0,
+        "stop": {
+          "frame": 131,
+          "stop_frame": 131,
+          "fields_compared": 167,
+          "mismatches": [],
+          "mismatch_count": 0,
+          "handover_mode": 3
+        },
+        "battle_area_pixels_differing": 0,
+        "hud_pixels_differing_outside_text": 0,
+        "atb_mismatches": 0,
+        "top_messages": [
+          "4の経験値を得た",
+          "8ギル手に入れた"
+        ],
+        "same_text": true,
+        "rng_agrees": true,
+        "inputs_unchanged": true
+      }
+    },
+    "defeat_formation186": {
+      "formation": "186",
+      "keys": "60:select,66:select,120:select,126:select",
+      "result": {
+        "native_stop_frame": 132,
+        "frames_compared": 133,
+        "fields_compared": 25395,
+        "frames_differing": 0,
+        "stop": {
+          "frame": 132,
+          "stop_frame": 132,
+          "fields_compared": 3,
+          "mismatches": [],
+          "mismatch_count": 0,
+          "handover_mode": 1
+        },
+        "battle_area_pixels_differing": 0,
+        "hud_pixels_differing_outside_text": 0,
+        "atb_mismatches": 0,
+        "top_messages": [
+          "パーティーは全滅した…",
+          "ファイラ"
+        ],
+        "same_text": true,
+        "rng_agrees": true,
+        "inputs_unchanged": true
+      }
+    },
+    "treasure_formation85": {
+      "formation": "85",
+      "keys": "20:select,24:select,28:select,32:select,36:select,40:select,44:select,48:select,52:select,56:select,60:select,64:select,68:select,72:select,76:select,80:select,84:select,88:select,92:select,96:select,100:select,104:select,108:select,112:select,116:select,120:select,124:select,128:select,132:select,136:select,140:select,144:select,148:select,152:select,156:select,160:select,164:select,168:select,172:select,176:select,180:select,184:select,188:select,192:select,196:select,200:select,204:select,208:select,212:select,216:select,220:select,224:select,228:select,232:select,236:select,240:select,244:select,248:select,252:select,256:select,260:select,264:select,268:select,272:select,276:select,280:select,284:select,288:select,292:select,296:select,300:select,304:select,308:select,312:select,316:select,320:select,324:select,328:select,332:select,336:select,340:select,344:select,348:select,352:select,356:select,360:select,364:select,368:select,372:select,376:select,380:select,384:select,388:select,392:select,396:select,400:select,404:select,408:select,412:select,416:select,420:select,424:select,428:select,432:select,436:select,440:select,444:select,448:select,452:select,456:select,460:select,464:select,468:select,472:select,476:select,480:select,484:select,488:select,492:select,496:select,500:select,504:select,508:select,512:select,516:select,520:select,524:select,528:select,532:select,536:select,540:select,544:select,548:select,552:select,556:select,560:select,564:select,568:select,572:select,576:select,580:select,584:select,588:select,592:select,596:select,600:select,604:select,608:select,612:select,616:select,620:select,624:select,628:select,632:select,636:select,640:select,644:select,648:select,652:select,656:select,660:select,664:select,668:select,672:select,676:select,680:select,684:select,688:select,692:select,696:select,700:select,704:select,708:select,712:select,716:select,720:select,724:select,728:select,732:select,736:select,740:select,744:select,748:select,752:select,756:select,760:select,764:select,768:select,772:select,776:select,780:select,784:select,788:select,792:select,796:select,800:select,804:select,808:select,812:select,816:select,820:select,824:select,828:select,832:select,836:select,840:select,844:select,848:select,852:select,856:select,860:select,864:select,868:select,872:select,876:select,880:select,884:select,888:select,892:select,896:select,900:select",
+      "result": {
+        "native_stop_frame": 592,
+        "frames_compared": 593,
+        "fields_compared": 130067,
+        "frames_differing": 0,
+        "stop": {
+          "frame": 592,
+          "stop_frame": 592,
+          "fields_compared": 223,
+          "mismatches": [],
+          "mismatch_count": 0,
+          "handover_mode": 3
+        },
+        "battle_area_pixels_differing": 0,
+        "hud_pixels_differing_outside_text": 0,
+        "atb_mismatches": 0,
+        "top_messages": [
+          "11の経験値を得た",
+          "27ギル手に入れた",
+          "きゅうこうか",
+          "くちばし",
+          "反撃"
+        ],
+        "same_text": true,
+        "rng_agrees": true,
+        "inputs_unchanged": true
+      }
+    },
+    "level_up_formation218": {
+      "formation": "218",
+      "keys": "20:select,24:select,28:select,32:select,36:select,40:select,44:select,48:select,52:select,56:select,60:select,64:select,68:select,72:select,76:select,80:select,84:select,88:select,92:select,96:select,100:select,104:select,108:select,112:select,116:select,120:select,124:select,128:select,132:select,136:select,140:select,144:select,148:select,152:select,156:select,160:select,164:select,168:select,172:select,176:select,180:select,184:select,188:select,192:select,196:select,200:select,204:select,208:select,212:select,216:select,220:select,224:select,228:select,232:select,236:select,240:select,244:select,248:select,252:select,256:select,260:select,264:select,268:select,272:select,276:select,280:select,284:select,288:select,292:select,296:select,300:select,304:select,308:select,312:select,316:select,320:select,324:select,328:select,332:select,336:select,340:select,344:select,348:select,352:select,356:select,360:select,364:select,368:select,372:select,376:select,380:select,384:select,388:select,392:select,396:select,400:select,404:select,408:select,412:select,416:select,420:select,424:select,428:select,432:select,436:select,440:select,444:select,448:select,452:select,456:select,460:select,464:select,468:select,472:select,476:select,480:select,484:select,488:select,492:select,496:select,500:select,504:select,508:select,512:select,516:select,520:select,524:select,528:select,532:select,536:select,540:select,544:select,548:select,552:select,556:select,560:select,564:select,568:select,572:select,576:select,580:select,584:select,588:select,592:select,596:select,600:select,604:select,608:select,612:select,616:select,620:select,624:select,628:select,632:select,636:select,640:select,644:select,648:select,652:select,656:select,660:select,664:select,668:select,672:select,676:select,680:select,684:select,688:select,692:select,696:select,700:select,704:select,708:select,712:select,716:select,720:select,724:select,728:select,732:select,736:select,740:select,744:select,748:select,752:select,756:select,760:select,764:select,768:select,772:select,776:select,780:select,784:select,788:select,792:select,796:select,800:select,804:select,808:select,812:select,816:select,820:select,824:select,828:select,832:select,836:select,840:select,844:select,848:select,852:select,856:select,860:select,864:select,868:select,872:select,876:select,880:select,884:select,888:select,892:select,896:select,900:select",
+      "result": {
+        "native_stop_frame": 795,
+        "frames_compared": 796,
+        "fields_compared": 152224,
+        "frames_differing": 0,
+        "stop": {
+          "frame": 795,
+          "stop_frame": 795,
+          "fields_compared": 195,
+          "mismatches": [],
+          "mismatch_count": 0,
+          "handover_mode": 3
+        },
+        "battle_area_pixels_differing": 0,
+        "hud_pixels_differing_outside_text": 0,
+        "atb_mismatches": 0,
+        "top_messages": [
+          "52の経験値を得た",
+          "66ギル手に入れた",
+          "せきかにらみ",
+          "つめ",
+          "ディアナはレベルが上がった！",
+          "反撃"
+        ],
+        "same_text": true,
+        "rng_agrees": true,
+        "inputs_unchanged": true
+      }
+    }
+  },
+  "regression_runs": {
+    "v155": {
+      "native_stop_frame": null,
+      "frames_compared": 160,
+      "fields_compared": 26080,
+      "frames_differing": 0,
+      "stop": null,
+      "battle_area_pixels_differing": 0,
+      "hud_pixels_differing_outside_text": 0,
+      "atb_mismatches": 0,
+      "top_messages": [
+        "ファイラ"
+      ],
+      "same_text": true,
+      "rng_agrees": true,
+      "inputs_unchanged": true
+    },
+    "v191": {
+      "native_stop_frame": 180,
+      "frames_compared": 181,
+      "fields_compared": 39603,
+      "frames_differing": 0,
+      "stop": {
+        "frame": 180,
+        "stop_frame": 180,
+        "fields_compared": 3,
+        "mismatches": [],
+        "mismatch_count": 0,
+        "handover_mode": 1
+      },
+      "battle_area_pixels_differing": 0,
+      "hud_pixels_differing_outside_text": 0,
+      "atb_mismatches": 0,
+      "top_messages": [
+        "サンダラ",
+        "パーティーは全滅した…",
+        "ファイア"
+      ],
+      "same_text": true,
+      "rng_agrees": true,
+      "inputs_unchanged": true
+    },
+    "vnav": {
+      "native_stop_frame": null,
+      "frames_compared": 140,
+      "fields_compared": 22844,
+      "frames_differing": 0,
+      "stop": null,
+      "battle_area_pixels_differing": 0,
+      "hud_pixels_differing_outside_text": 0,
+      "atb_mismatches": 0,
+      "top_messages": [
+        "8ギル手に入れた"
+      ],
+      "same_text": true,
+      "rng_agrees": true,
+      "inputs_unchanged": true
+    },
+    "vs18": {
+      "native_stop_frame": null,
+      "frames_compared": 180,
+      "fields_compared": 29372,
+      "frames_differing": 0,
+      "stop": null,
+      "battle_area_pixels_differing": 0,
+      "hud_pixels_differing_outside_text": 0,
+      "atb_mismatches": 0,
+      "top_messages": [
+        "8ギル手に入れた",
+        "不意打ちだ！"
+      ],
+      "same_text": true,
+      "rng_agrees": true,
+      "inputs_unchanged": true
+    }
+  },
+  "stop_rule": "An end stop is compared on its own frame (method_641 runs there). A hand-over to main-loop mode 1 is compared on the hand-over itself (class_20.field_898, field_545 / 546): in the same tick the jar's class_20 re-runs method_551 and reloads the party, which is outside class_16.",
+  "limitations": [
+    "FFOracle JVM oracle: stub DoJa graphics (AWT text, masked per frame, including the treasure window's strings at their copied rows), virtual clock, seeded java.util.Random reseeded at the battle frame",
+    "No run reaches AP or a job level: the save's Chapter 1 jobs gain no AP (method_925 false for every member); cases 101..104 are ported from the jar but not yet compared",
+    "Sounds and music (class_1) are not ported (audio rule); the game over (main-loop mode 1) is not ported — the game shows a labelled notice and returns to the title",
+    "The pause (key 0) and method_570 (phase 7) are ported but not reached by these runs"
+  ]
+}

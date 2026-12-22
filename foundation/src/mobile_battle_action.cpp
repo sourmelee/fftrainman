@@ -181,6 +181,9 @@ void Battle::tint(Actor& a) {                                             // met
     a.f802 = false;
     for (int slot : gfx[std::size_t(a.f684)].obj->pic.slots) {
         if (slot < 0 || slot >= mpal::slots) continue;
+        // A slot without an image (only synthetic test chapters lack the pictures; retail battles
+        // load them all) has no palette: the jar's arraycopy would throw there, the port skips it.
+        if (!palettes.base[std::size_t(slot)]) continue;
         mpal::base_to_current(palettes, slot);
         mpal::fx_clear(palettes, slot);
         if ((a.f721 & 128) == 0) {

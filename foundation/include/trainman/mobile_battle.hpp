@@ -68,6 +68,15 @@ public:
     // (method_653 with field_724 bit 30).
     const std::vector<std::string>& unported() const { return unported_; }
     int phase() const { return f549; }
+    // The end (method_641 ran): the main-loop mode the jar hands over (field_679: the mode before
+    // the battle, 1 after a defeat without field_604 bit 1, 3 for the special loss) and field_608
+    // (the field reads bit 512 = lost, bit 1024 = escaped).
+    bool finished() const { return finished_; }
+    int next_mode() const { return f679; }
+    int result_flags() const { return f608; }
+    // class_20.field_900 (the mode before the battle) for field_679: 3 when a battle starts from
+    // the field (read from the jar under the JVM oracle).
+    int return_mode = 3;
     int state() const { return f545; }
 
     std::array<Actor, 13> actors{};         // field_540
@@ -104,6 +113,11 @@ public:
     int f579 = 0, f614 = 0, f615 = 0, f616 = 0, f617 = 0, f618 = 0;
     bool f593 = false, f665 = false;
     std::array<int, 7> f537{}, f538{};      // shakes (method_605..607); 537 moves the background
+    std::array<int, 11> f535{}, f536{};     // fades (method_602 / 598 / 599): 535 battle area, 536 whole screen
+    bool f531 = false; int f532 = 0, f533 = 0;   // method_643's key wait
+    int f679 = 2;
+    bool finished_ = false;
+    std::vector<std::pair<int, int>> learned_;   // class_20.field_919 / 920 (field_915 entries)
     // the command window (method_571 / 582)
     int f555 = 0, f556 = 0, f557 = 0, f559 = 0, f562 = 0, f565 = 0, f569 = 2, f570 = 0, f574 = 0, f575 = 0, f577 = 0;
     bool f560 = false, f561 = false, f563 = true;
@@ -185,6 +199,22 @@ private:
     void kind_spell(Actor&);                // method_763 (11)
     void kind_spell_show(Actor&);           // method_764 (12)
     void kind_scan(Actor&);                 // method_768 (14)
+    // Layer 3c (mobile_battle_end.cpp).
+    static void fade_to(std::array<int, 11>&, int colour, int a0, int a1, int frames, bool reverse);   // method_602
+    void key_wait(int frames);              // method_643
+    std::string sys_text(int index) const;  // class_20.method_950 with the battle's tags
+    void victory();                         // method_566 (phase 3)
+    void defeat();                          // method_567 (4)
+    void escape();                          // method_568 (5)
+    void fade_out();                        // method_569 (6)
+    void warp_out();                        // method_570 (7)
+    void result_window();                   // method_556 (field_546 = 2)
+    void end_battle();                      // method_641 (field_546 = 3)
+    struct ResultRow { int item, count, x, y; bool below_99; };
+    std::vector<ResultRow> result_rows_;    // method_556 case 0's picture, painted into buffer 1 by draw()
+    bool result_paint_ = false;
+    struct Fill { int x, y, w, h, prio; };
+    std::vector<Fill> frame_fills_;         // black class_0.method_21 fills queued by this frame's update
     int top_icon_ = 0;
     static constexpr std::array<int, 2> row_commands{{3, 4}};   // field_523
     std::uint32_t k885_ = 0, k886_ = 0, k888_ = 0, k889_ = 0;

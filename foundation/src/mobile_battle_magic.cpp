@@ -390,7 +390,7 @@ void Battle::kind_scan(Actor& a) {                                        // met
         if (f634 > 0 && (f635[0]->f723 & 1)) {
             Actor& t = *f635[0];
             t.f723 |= 2048;
-            top_message(t.f717 != 0 ? std::string("????/????") : std::to_string(t.f694) + "/" + std::to_string(t.f693), 24);
+            top_message(t.f717 != 0 ? std::string("????" "/????") : std::to_string(t.f694) + "/" + std::to_string(t.f693), 24);
             f610 |= 256;
             r[3] = 0;
             ++r[2];

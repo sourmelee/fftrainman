@@ -1,4 +1,5 @@
 // Synthetic contracts for the Mobile battle runtime, layer 1 (trainman/mobile-battle-layer1-v1)
+#include <cstdio>
 // and the jar UI painter. The original-jar comparison is tools/trainman/verify_battle.py; these
 // cases run without game data: form.bin parsing, start flags, monster setup and its RNG draws,
 // the entrance phases, unported paths, windows, anchors and layout records.
@@ -128,9 +129,9 @@ int main() {
         need(rng.draws() == ref.draws(), "the setup draws exactly the jar's random numbers");
         need(b.state() == 0 && b.phase() == 1 && b.f611 == 5 && (b.f610 & 6) == 6, "setup ends in phase 1 with the 5-frame and movement waits");
         int frames = 0;
-        while (!b.waiting_for_command() && frames < 40) { b.update(0, 0); ++frames; }
-        need(b.stop() == mbattle::Battle::Stop::end && b.phase() == 4 && frames == 8 && rng.draws() == ref.draws(),
-             "with no party, the first ATB frame's end check (method_561) is a defeat; no ATB draws");
+        while (!b.waiting_for_command() && frames < 200) { b.update(0, 0); ++frames; }
+        need(b.stop() == mbattle::Battle::Stop::end && b.finished() && b.phase() == 4 && frames == 50 && b.next_mode() == 1 && rng.draws() == ref.draws(),
+             "with no party, the first ATB frame's end check (method_561) is a defeat: the message, the 30-frame fade, then method_641 hands over mode 1; no ATB draws");
     }
     // Opening scripts and fixed-party slots.
     {

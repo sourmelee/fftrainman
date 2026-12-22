@@ -90,6 +90,9 @@ public:
     // The return from a battle (modes 262146..266240): reload the map in load mode 3. Until the
     // battle's result layer exists, every battle returns as won (debug).
     void skip_battle();
+    // The same return after a battle that ran to its end (method_641): field_608 as the battle left
+    // it (bit 512 = lost, 1024 = escaped), which the field's scripts read.
+    void finish_battle(int battle_flags);
     // method_189 + method_190: the map loads at the next update.
     void request_map(int map, int layer, int x, int y, int dir, int mode = 0) { pending_ = Transition{map, layer, x, y, dir, mode}; }
     // One 15 Hz field update (method_180). Returns false once blocked by an error.

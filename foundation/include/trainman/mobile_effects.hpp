@@ -204,6 +204,10 @@ struct Canvas {
 using Images = std::function<const Image*(int slot)>;
 void draw_picture(Canvas&, const Picture&, const Images&);
 void draw(const Engine&, const Images&, Canvas&, bool flash = true);
+// class_16's 11-int fade arrays (field_534 flash, field_535, field_536): method_598 steps one,
+// method_599 gives its fill colour (r, g, b, a) or nothing.
+void fade_tick(std::array<int, 11>&);
+std::optional<std::array<int, 4>> fade_fill(const std::array<int, 11>&);
 
 // Image slots from a chapter's packs, with the jar's empty-entry rule (class_2.method_45
 // loads the next non-empty entry; a missing chpk sheet falls back to entry 2).

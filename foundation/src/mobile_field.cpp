@@ -167,9 +167,15 @@ void Field::skip_battle() {                                                // st
     // Mode 266240: method_189(3, field_351, -1, 0, 0, 0, keep = true) and trigger (8, 0); the load
     // (mode 65539) clears variable bank 2, the trigger queue and the event stacks, sets
     // var0[const 39] = 3 and the map's scripts continue from there.
+    battle_flags_ = 0;                                                     // the debug skip counts as won
     queue(8, 0);
     pending_ = Transition{map_id_, -1, 0, 0, 0, 3, true};
     mode_request_ = 0x20000;
+}
+void Field::finish_battle(int battle_flags) {
+    if (!ui_ || ui_->kind != 2) return;
+    skip_battle();
+    battle_flags_ = battle_flags;
 }
 void Field::finish_name(const std::string& name) {                         // mode 200704 after class_5
     if (!ui_ || ui_->kind != 1) return;
