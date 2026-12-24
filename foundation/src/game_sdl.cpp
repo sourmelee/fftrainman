@@ -11,6 +11,8 @@
 #include "trainman/mobile_effects.hpp"
 #include "trainman/mobile_field.hpp"
 #include "trainman/mobile_menu.hpp"
+#include "trainman/mobile_screen_change.hpp"
+#include <functional>
 #include "trainman/mobile_sound.hpp"
 #include "trainman/mobile_synth.hpp"
 #include "trainman/native_scene.hpp"
@@ -167,6 +169,10 @@ private:
     unsigned title_ticks_ = 0;                     // j.D
     std::map<std::string, Image> text_images_;
     Texture frame_{nullptr, SDL_DestroyTexture};
+    Texture kept_{nullptr, SDL_DestroyTexture};                // the picture a screen change keeps (class_0 image 2)
+    mui::ScreenChange change_;                                 // class_20.method_1013
+    std::function<void()> change_then_;                        // what method_852 does when the cover is whole
+    void change_screen(int next, int out, int in, std::function<void()> then);
     Image screen_{240, 320, 0xFF000000u};
 
     Mode mode_ = Mode::title;
@@ -202,6 +208,7 @@ private:
 
     void go_title() { sound_.request_bgm(1); mode_ = Mode::title; after_slots_ = Mode::title; cursor_ = 0; title_menu_ = false; title_ticks_ = 0; battle_.reset(); menu_.reset(); world_.reset(); }
     void show_notice(const std::string& text) { notice_ = text; mode_ = Mode::notice; }
+    void leave_to_title() { change_screen(1, 0, 0, [this] { go_title(); }); }   // method_1013(1, 0, 0): bars close and open
     std::unique_ptr<mfield::Field> make_world();
     void new_game();
     void load_slot(int slot);
@@ -430,10 +437,10 @@ void App::press_title(Key key) {
     else if (key == Key::down) cursor_ = (cursor_ + 1) % count;
     else if (key == Key::confirm) {
         switch (cursor_) {
-        case 0: new_game(); break;
+        case 0: change_screen(3, 0, 3, [this] { new_game(); }); break;        // method_189 from the title: method_1013(3, 0, 3)
         case 1: refresh_slots(); after_slots_ = Mode::title; mode_ = Mode::load; cursor_ = 0; break;
         case 2: after_slots_ = Mode::title; mode_ = Mode::options; cursor_ = 0; break;
-        default: start_prototype(); break;
+        default: change_screen(3, 0, 3, [this] { start_prototype(); }); break;
         }
     }
 }
@@ -465,7 +472,11 @@ void App::press_slots(Key key) {
         if (mode_ == Mode::menu && menu_) menu_->resume(false);
         else if (mode_ == Mode::play && world_ && world_->ui_request()) world_->finish_ui(false);
     } else if (key == Key::confirm) {
-        if (mode_ == Mode::load) load_slot(cursor_);
+        if (mode_ == Mode::load) {
+            const auto& game = slot_cache_[std::size_t(cursor_)];
+            if (game && game->chapter_crc == chapter_crc_) change_screen(3, 0, 3, [this, slot = cursor_] { load_slot(slot); });
+            else load_slot(cursor_);                                      // nothing to load, or the notice
+        }
         else write_slot(cursor_);
     }
 }
@@ -481,7 +492,7 @@ void App::press_pause(Key key) {
             if (!world_->can_save()) { toast_ = tr("いまはセーブできません", "Cannot save during an event"); toast_ticks_ = 45; break; }
             refresh_slots(); after_slots_ = Mode::pause; mode_ = Mode::save; cursor_ = 0; break;
         case 2: after_slots_ = Mode::pause; mode_ = Mode::options; cursor_ = 0; break;
-        default: go_title(); break;
+        default: leave_to_title(); break;
         }
     }
 }
@@ -500,6 +511,7 @@ void App::press_battle(Key key) {
     }
 }
 void App::press(Key key) {
+    if (change_.active()) return;                                         // the loop skips the frame's logic
     switch (mode_) {
     case Mode::title: press_title(key); break;
     case Mode::options: press_options(key); break;
@@ -575,8 +587,21 @@ void App::tick() {
     pump_sound();
     ++frames_;
 }
+void App::change_screen(int next, int out, int in, std::function<void()> then) {
+    if (!change_.start(next, out, in)) { then(); return; }               // both none: method_856 at once
+    change_then_ = std::move(then);
+}
 void App::tick_game() {
     if (toast_ticks_) --toast_ticks_;
+    if (change_.active()) {                                               // the field_905 block at the head of the loop
+        const bool frozen = change_.update();
+        if (change_.switched() && change_then_) {                         // the cover is whole: method_852 changes the state
+            const auto then = std::move(change_then_);
+            change_then_ = nullptr;
+            then();
+        }
+        if (frozen) { pressed_ = 0; return; }
+    }
     if (mode_ == Mode::title) ++title_ticks_;
     if (mode_ == Mode::battle && battle_) {
         battle_->update(pressed_, cfg_.smoke ? 0u : held_keys());
@@ -621,9 +646,8 @@ void App::tick_game() {
         case mmenu::Want::save: case mmenu::Want::suspend:                // the jar's save screens -> FFTrainman's slots (ENHANCEMENT)
             refresh_slots(); after_slots_ = Mode::menu; mode_ = Mode::save; cursor_ = 0;
             return;
-        case mmenu::Want::title:
-            pump_sound();
-            go_title();
+        case mmenu::Want::title:                                          // class_5: method_1013(1, 0, 0)
+            leave_to_title();
             return;
         default: break;
         }
@@ -662,10 +686,8 @@ void App::open_screen() {
     case mfield::Field::save: case mfield::Field::chapter_save:           // the jar's save screen -> FFTrainman's slots (ENHANCEMENT)
         refresh_slots(); after_slots_ = Mode::play; mode_ = Mode::save; cursor_ = 0;
         break;
-    case mfield::Field::chapter_end:
-        world_.reset();
-        sound_.request_bgm(0);
-        go_title();
+    case mfield::Field::chapter_end:                                      // mode 1052672: method_1013(field_311[k], 0, 0)
+        change_screen(1, 0, 0, [this] { world_.reset(); sound_.request_bgm(0); go_title(); });
         break;
     default: world_->finish_ui();
     }
@@ -806,17 +828,42 @@ void App::draw_notice() {
     checked(SDL_RenderCopy(r_, hint, nullptr, &dest));
 }
 void App::render() {
+    // A screen change keeps the last picture under its cover: the state is painted only in the
+    // frame of the call and in the first frame of the way in (class_20.method_850, field_1027).
+    const bool changing = change_.active();
+    const bool paint = !changing || change_.capture() || !kept_;
+    if (changing && !kept_) {
+        kept_ = Texture(checked(SDL_CreateTexture(r_, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_TARGET, 240, 320)), SDL_DestroyTexture);
+        checked(SDL_SetRenderTarget(r_, kept_.get()));
+        checked(SDL_SetRenderDrawColor(r_, 0, 0, 0, 255));
+        checked(SDL_RenderClear(r_));
+        checked(SDL_SetRenderTarget(r_, nullptr));
+    }
+    if (changing && paint) checked(SDL_SetRenderTarget(r_, kept_.get()));
     checked(SDL_SetRenderDrawColor(r_, 0, 0, 0, 255));
     checked(SDL_RenderClear(r_));
-    switch (mode_) {
-    case Mode::title: draw_title(); break;
-    case Mode::options: if (world_) draw_world(); draw_options(); break;
-    case Mode::load: case Mode::save: draw_slots(); break;
-    case Mode::pause: draw_pause(); break;
-    case Mode::play: draw_world(); break;
-    case Mode::menu: draw_menu(); break;
-    case Mode::battle: draw_battle(); break;
-    case Mode::notice: draw_notice(); break;
+    if (paint) {
+        switch (mode_) {
+        case Mode::title: draw_title(); break;
+        case Mode::options: if (world_) draw_world(); draw_options(); break;
+        case Mode::load: case Mode::save: draw_slots(); break;
+        case Mode::pause: draw_pause(); break;
+        case Mode::play: draw_world(); break;
+        case Mode::menu: draw_menu(); break;
+        case Mode::battle: draw_battle(); break;
+        case Mode::notice: draw_notice(); break;
+        }
+    }
+    if (changing) {
+        if (paint) { checked(SDL_SetRenderTarget(r_, nullptr)); checked(SDL_RenderClear(r_)); }
+        checked(SDL_RenderCopy(r_, kept_.get(), nullptr, nullptr));
+        checked(SDL_SetRenderDrawBlendMode(r_, SDL_BLENDMODE_BLEND));
+        for (const auto& f : change_.fills()) {                           // method_851
+            checked(SDL_SetRenderDrawColor(r_, Uint8(f.argb >> 16), Uint8(f.argb >> 8), Uint8(f.argb), Uint8(f.argb >> 24)));
+            const SDL_Rect rect{f.x, f.y, f.w, f.h};
+            checked(SDL_RenderFillRect(r_, &rect));
+        }
+        checked(SDL_SetRenderDrawBlendMode(r_, SDL_BLENDMODE_NONE));
     }
     if (toast_ticks_ && !toast_.empty()) {
         SDL_Texture* t = panel(toast_, 24);

@@ -472,7 +472,7 @@
  "limitations": [
   "glyph shapes are FFTrainman's font; strings are compared by text, place and colour",
   "the save row and the suspend save hand over to the shell: the suspend save is taken as written inside the frame, the jar's save screen is closed at once",
-  "the comparison stops when the native menu asks for the title; the jar's screen change (method_1013) is not ported",
+  "the comparison stops when the native menu asks for the title; the screen change that follows (method_1013) is compared in trainman-screen-change-v1.json",
   "the party chooser and the name entry are opened by class_5.method_125 / method_127 with the mode request on both sides (no Chapter 1 script opens the chooser)",
   "item and spell field events: tent, cottage and Teleport were followed through their scripts (see field_events_of_items_and_spells); other maps and conditions (save points, vehicles) were not",
   "soft key labels are not drawn and not compared",

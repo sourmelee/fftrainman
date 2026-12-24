@@ -109,8 +109,8 @@ Not compared, or different by design:
 - Glyph shapes (font).
 - The jar's save screens: the save row and the suspend save hand over to the shell; in the
   comparison the suspend save is taken as written at once, the save screen as closed at once.
-- The screen change after "title" (`class_20.method_1013`: bars closing over 8 frames) is not
-  ported; the comparison stops when the native menu asks for the title.
+- The comparison stops when the native menu asks for the title; the screen change that follows
+  (`class_20.method_1013`) has its own comparison ([TITLE_AND_SAVES.md](TITLE_AND_SAVES.md)).
 - Soft key labels (`method_1060`) are not drawn.
 - Opcodes 0x14 / 0x15 (who waits outside the party) and 0x16 (the chooser) are ported from the
   decompile; no dumped Chapter 1 script runs them.

@@ -7,6 +7,19 @@ canonical version is `VERSION` (mirrored in `CMakeLists.txt` and
 
 ## [Unreleased]
 
+## [0.0.32] - 2026-12-24
+
+### Added
+- The screen change between states (`mobile_screen_change.cpp`; `class_20.method_1013`, the
+  `field_905` block and the cover `method_851`): bars closing and opening with soft edges, white
+  and black fades, the kept picture, the frames in which the logic is skipped. `fftrainman_game`
+  uses it from the title to the field (New Game, Load Game, Prototype Map) and back to the title
+  (menu options, pause menu, the chapter's end).
+- `tools/trainman/verify_screen_change.py` with `trainman_screen_change_probe`: three changes of the
+  jar (logo to title, New Game, options to title), 41 frames — registers, the frame of the state
+  change and every pixel equal. Contract `trainman/screen-change-v1`, synthetic contracts
+  `trainman_mobile_screen_change_contracts`.
+
 ## [0.0.31] - 2026-12-24
 
 ### Added

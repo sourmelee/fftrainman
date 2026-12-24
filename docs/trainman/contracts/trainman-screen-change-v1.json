@@ -1,0 +1,129 @@
+{
+ "contract": "trainman/screen-change-v1",
+ "edition": "Final Fantasy Legends Mobile (DoJa), Chapter 1 dump (app-data version 6)",
+ "oracle_revision": "ead8b2c51698c78e43f06dcc869d0515239a8cd4",
+ "source_revision": "FFTrainman 0.0.32",
+ "inputs": {
+  "Final_Fantasy_Legends.jar": "83bca60ee71ab558e5b700f1abf6971b2e2bd87675ac911bf31e40410a811eb7",
+  "Scratchpads/Chapter1.sp": "147e1b14ec10355b8162ead14d78e732742ec841fe58077503236a38afbf73e0"
+ },
+ "tool": "tools/trainman/verify_screen_change.py (native side: trainman_screen_change_probe)",
+ "scope": "class_20.method_1013, the field_905 block at the head of the main loop and the cover method_851: registers 906, 907, 909, 910, 1027 in every frame of a change, the frame in which the state changes (field_897), and every pixel of every frame (the native fills laid over the jar's own kept picture with the DoJa stub's blending)",
+ "jar_run": "boot; 180 frames (the logo gives way to the title by itself); select, up, select (New Game); when the field runs: class_10.method_189 to map 100, 40 frames; soft2, options, last row, yes (back to the title)",
+ "changes": [
+  {
+   "what": "logo to title",
+   "method_1013": [
+    1,
+    1,
+    1
+   ],
+   "kinds": "white fade out and in",
+   "jar_frames": [
+    123,
+    136
+   ]
+  },
+  {
+   "what": "title to field (New Game)",
+   "method_1013": [
+    3,
+    0,
+    3
+   ],
+   "kinds": "bars close, no way in",
+   "jar_frames": [
+    202,
+    210
+   ]
+  },
+  {
+   "what": "menu options to title",
+   "method_1013": [
+    1,
+    0,
+    0
+   ],
+   "kinds": "bars close and open",
+   "jar_frames": [
+    295,
+    312
+   ]
+  }
+ ],
+ "result": [
+  {
+   "frames": [
+    123,
+    136
+   ],
+   "method_1013": [
+    1,
+    1,
+    1
+   ],
+   "jar_frames": 14,
+   "native_frames": 14,
+   "register_differences": [],
+   "pictures_compared": 14,
+   "pixels_differing": 0,
+   "state_changed_in_frame": 6,
+   "native_asked_in_frame": 6,
+   "way_out_frames": 7
+  },
+  {
+   "frames": [
+    202,
+    210
+   ],
+   "method_1013": [
+    3,
+    0,
+    3
+   ],
+   "jar_frames": 9,
+   "native_frames": 9,
+   "register_differences": [],
+   "pictures_compared": 9,
+   "pixels_differing": 0,
+   "state_changed_in_frame": 8,
+   "native_asked_in_frame": 8,
+   "way_out_frames": 9
+  },
+  {
+   "frames": [
+    295,
+    312
+   ],
+   "method_1013": [
+    1,
+    0,
+    0
+   ],
+   "jar_frames": 18,
+   "native_frames": 18,
+   "register_differences": [],
+   "pictures_compared": 18,
+   "pixels_differing": 0,
+   "state_changed_in_frame": 8,
+   "native_asked_in_frame": 8,
+   "way_out_frames": 9
+  }
+ ],
+ "totals": {
+  "changes": 3,
+  "frames": 41,
+  "pictures": 41,
+  "pixels_differing": 0,
+  "register_differences": 0
+ },
+ "rng": "none drawn by the change",
+ "timing": "one main-loop frame per step (15 Hz); the frame's logic is skipped while the change runs",
+ "limitations": [
+  "kind 2 (black fade; method_1013(1, 2, 0) in the jar's server screen) did not occur in the run; its cover is the white fade's with another colour",
+  "the way out of the logo is white on a white picture: its timeline is compared, its pixels show nothing",
+  "the kept picture is the jar's own in the comparison; in fftrainman_game the cover is drawn by SDL's alpha blending over the shell's picture, which may differ from the DoJa stub's rounding by one step per channel",
+  "fftrainman_game has no logo; its own screens (slots, pause) use the same change where the jar would (to the field 3,0,3; to the title 1,0,0)",
+  "FFOracle JVM oracle: desktop JVM, stub DoJa graphics, virtual clock"
+ ]
+}

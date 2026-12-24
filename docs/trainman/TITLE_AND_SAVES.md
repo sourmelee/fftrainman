@@ -25,6 +25,28 @@ cancel soft key in play and opens the original's menu; C is the left soft key; Q
 F11 fullscreen; F10 quit. Japanese is the default; the language option only changes
 FFTrainman's own UI strings (game text stays as recovered).
 
+## Screen change (0.0.32)
+
+Between the main loop's states the jar keeps the last picture and closes or opens a cover over
+it while the frame's logic is skipped (`class_20.method_1013(next, out, in)`, the `field_905`
+block, cover `method_851`). Kinds: 0 bars from top and bottom with soft edges (8 frames), 1 white
+fade (6), 2 black fade (6), 3 none. `mobile_screen_change.cpp` ports it; `fftrainman_game` uses it
+where the jar does:
+
+| From | To | Change | In the jar |
+| --- | --- | --- | --- |
+| Title: New Game, Load Game (a slot), Prototype Map | field | bars close (3, 0, 3) | `class_10.method_189` from another state |
+| Menu options "title", pause "Back to title", the chapter's end | title | bars close and open (1, 0, 0) | `class_5`, field mode 1052672 |
+| Field | battle | none (4, 3, 3) | the battle has its own start |
+| Battle lost | title | none | `method_641` hands the state over |
+
+M-VERIFIED against the jar (`tools/trainman/verify_screen_change.py`, contract
+`trainman/screen-change-v1`): logo to title (white fade out and in), New Game (bars close) and
+options to title (bars close and open) — 41 frames, registers equal in each, the state changes
+in the same frame, and every pixel of every frame equals when the native fills are laid over the
+jar's kept picture. In the game the cover is drawn with SDL's blending over the shell's own
+picture (ENHANCEMENT for FFTrainman's own screens). Not ported: the logo before the title.
+
 ## Title picture
 
 Composed like the jar by the effect engine; see [EFFECTS.md](EFFECTS.md). Icons (©, window

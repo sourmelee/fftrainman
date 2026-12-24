@@ -1,7 +1,7 @@
 # FFTrainman handoff
 
 Entry point for anyone continuing FFTrainman, human or agent. Updated 2026-12-24
-for **0.0.31**. Original code is now GPL-3.0-or-later. See [NOTICE.md](NOTICE.md). Rules for changes are in [AGENTS.md](AGENTS.md).
+for **0.0.32**. Original code is now GPL-3.0-or-later. See [NOTICE.md](NOTICE.md). Rules for changes are in [AGENTS.md](AGENTS.md).
 
 ## Reviewed field reference contract
 
@@ -89,6 +89,7 @@ Inputs live outside the repository: `..\Mobile\Final_Fantasy_Legends.jar` and
 | Mobile field run on a real dump | `<build>/trainman_mobile_field_probe ../Mobile/Scratchpads/Chapter1.sp ../Mobile/Final_Fantasy_Legends.jar <font.ttf> 0 4000` (env `TRAINMAN_SKIP_BATTLES=1`, `TRAINMAN_FIELD_TRACE=1`; optional `key_every frames_dir frame_every` for BMP frames) | retail inputs |
 | Menus and shops vs the original jar | `python -B tools/trainman/verify_menu.py --oracle ../FFOracle --game ../Mobile --native <build>/trainman_mobile_field_probe --font <font.ttf> --out local/menu --fuzz 1:400` (`--script`, `--setup`, `--map`, `--reopen`; see its docstring) | + JDK, Pillow, the research decompile folder |
 | Chapter 1 played through natively | `<build>/trainman_story_probe ../Mobile/Scratchpads/Chapter1.sp ../Mobile/Final_Fantasy_Legends.jar --heal --level 30 --sustain --teleport 3` (8 s to about a minute; `--order S` for another route) |
+| Screen change vs the original jar | `python -B tools/trainman/verify_screen_change.py --oracle ../FFOracle --game ../Mobile --native <build>/trainman_screen_change_probe --out local/verify/screen_change` |
 | RNG, field events, import, audio | see RNG_VERIFICATION, FIELD_EVENTS, IMPORTER, AUDIO, MFI_* in `docs/trainman/` | + JDK for JVM comparisons |
 
 FFOracle pin: `ead8b2c51698c78e43f06dcc869d0515239a8cd4` (`PIN` in
@@ -108,15 +109,23 @@ dirty checkout; use a separate clean clone if the active one has edits.
 - Order: visible bugs, then battles, then audio as a native MFi/MLD synthesizer (snd.dat).
 - Tags cannot be pushed from Claude's environment: releases need a tag pushed by Jack.
 
-## Latest results (0.0.31)
+## Latest results (0.0.32)
+
+- The screen change between states is ported (`class_20.method_1013`): bars close when a game
+  starts from the title, close and open on the way back to the title. It equals the jar on three
+  changes (41 frames: registers, the frame of the state change, every pixel;
+  `verify_screen_change.py`, contract `trainman/screen-change-v1`, TITLE_AND_SAVES.md).
+- Next: soft key labels (`method_1060`; DoJa draws them outside the canvas, so they would be a
+  shell overlay), the logo before the title, battle op 61 (guest, Chapter 5), then the other
+  chapters with the story probe.
+
+## Results (0.0.31)
 
 - Items and spells with a field event equal the jar through the closing frame and the event's
   script: tent, cottage (world map), Teleport (dungeon with a return point) and three refusals;
   2,360 updates, no difference (MOBILE_MENU.md).
 - The explorer can leave a dead end by Teleport (`--teleport 3`): ten orders reach the end of
   Chapter 1 without `--avoid`; the pocket of map 1804 is left by Teleport in four of them.
-- Next: the screen change `class_20.method_1013` (bars and fades between field, menu, battle and
-  title), soft key labels, battle op 61 (guest, Chapter 5), then the other chapters with the probe.
 
 ## Results (0.0.30)
 
@@ -149,8 +158,7 @@ dirty checkout; use a separate clean clone if the active one has edits.
   Soft key 1 (C) is the volume key in the field and the options; Q / E are the phone's 1 / 3.
 - Field: opcodes 0x14..0x16 (waiting members, the party chooser), the closing frame of a menu also
   runs the field (as the jar's loop does).
-- Not ported: the screen change between states (`class_20.method_1013`, bars / fades), soft key
-  labels, the jar's own save screens.
+- Not ported: soft key labels, the jar's own save screens (the screen change came in 0.0.32).
 
 ## Repository changes (0.0.28)
 
