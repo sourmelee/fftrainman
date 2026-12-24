@@ -23,7 +23,7 @@ void bmp(const std::filesystem::path& path, const doja::assets::Image& img) {
 int main(int argc, char** argv) {
     if (argc < 4) { std::cerr << "usage: trainman_mobile_field_probe Chapter.sp game.jar font.ttf [map] [ticks] [key_every] [frames_dir] [frame_every]\n"; return 2; }
     try {
-        const doja::assets::Chapter chapter(doja::read_scratchpad(doja::read_local_file(std::filesystem::u8path(argv[1]), 800064)));
+        const doja::assets::Chapter chapter(doja::read_scratchpad(doja::read_local_file(std::filesystem::u8path(argv[1]), doja::scratchpad_limit)));
         std::vector<std::string> sys;
         std::optional<doja::assets::Image> icon_all, btl_system;
         for (const auto& m : doja::read_zip(doja::read_local_file(std::filesystem::u8path(argv[2]), 8 << 20)))

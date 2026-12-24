@@ -28,7 +28,7 @@ int main(int argc, char** argv) {
         return 2;
     }
     try {
-        const doja::assets::Chapter ch(doja::read_scratchpad(doja::read_local_file(std::filesystem::u8path(argv[2]), 800064)));
+        const doja::assets::Chapter ch(doja::read_scratchpad(doja::read_local_file(std::filesystem::u8path(argv[2]), doja::scratchpad_limit)));
         if (mode == "title") {
             const auto tables = mdata::read_tables(ch);
             if (ch.chapter_id() >= tables.chapters.size()) throw std::runtime_error("chapter id out of range");

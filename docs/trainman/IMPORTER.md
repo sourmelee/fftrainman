@@ -36,7 +36,8 @@ fully validated. Detailed resource names/checksums are local diagnostics.
 ## Checked format and limits
 
 This initial profile accepts the supplied descriptor version 1.7.0, FFL application,
-`008 0` parameters, 240x320 presentation, 800,000-byte scratchpad bodies plus 64-byte
+`008 0` parameters, 240x320 presentation, scratchpad bodies of 800,000 bytes (a phone's) up to 4 MiB
+(chapters rebuilt by FFOracle; an extension of FFTrainman, no phone holds them) plus 64-byte
 dump headers, and class-file major 46. Other profiles are not established by this
 work. JAR class validation checks signatures/version and entry integrity, not complete
 Java bytecode semantics. CP932 display titles remain uninterpreted; required numeric

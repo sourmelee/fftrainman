@@ -5,6 +5,7 @@
 
 namespace trainman::doja {
 using Bytes = std::vector<std::uint8_t>;
+constexpr std::size_t scratchpad_limit = 64 + (std::size_t(4) << 20);   // the largest chapter file read (a phone's has 64 + 800,000 bytes)
 struct ImportLimits {
     std::size_t archive_bytes = 8 * 1024 * 1024;
     std::size_t resource_bytes = 4 * 1024 * 1024;

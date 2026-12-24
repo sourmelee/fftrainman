@@ -64,7 +64,7 @@ void write_ppm(const doja::assets::Image& img, const std::string& path) {
 int main(int argc, char** argv) {
     if (argc < 5) { std::cerr << "usage: trainman_battle_probe CHAPTER.sp STATE.txt FRAMES OUT_PREFIX [JAR] [FONT]\n"; return 2; }
     try {
-        const doja::assets::Chapter ch(doja::read_scratchpad(doja::read_local_file(std::filesystem::u8path(argv[1]), 800064)));
+        const doja::assets::Chapter ch(doja::read_scratchpad(doja::read_local_file(std::filesystem::u8path(argv[1]), doja::scratchpad_limit)));
         const auto tables = mdata::read_tables(ch);
         mparty::GameState g;
         int return_mode = 2;

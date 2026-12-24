@@ -185,7 +185,7 @@ int main(int argc, char** argv) {
     try {
         const std::vector<std::string> args(argv + 1, argv + argc);
         if (args.size() == 2 && args[0] == "--sp") {
-            const Chapter ch(read_scratchpad(read_local_file(std::filesystem::u8path(args[1]), 800064)));
+            const Chapter ch(read_scratchpad(read_local_file(std::filesystem::u8path(args[1]), scratchpad_limit)));
             std::cout << "{\"app_data_version\":" << unsigned(ch.app_data_version()) << ",\"chapter\":";
             chapter_report(ch, std::cout);
             std::cout << "}\n";

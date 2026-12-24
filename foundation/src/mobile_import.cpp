@@ -174,7 +174,8 @@ Descriptor read_jam(const Bytes& bytes) {
 
 Scratchpad read_scratchpad(const Bytes& bytes, const ImportLimits& limits) {
     constexpr std::size_t header = 64, directory = header + 16804, root = directory + 9;
-    require(bytes.size() == header + 800000, "scratchpad_profile_size");
+    // a dump has the phone's 800,000 bytes; a chapter rebuilt from Android may be larger (FFOracle, ffd.bridge) and then runs only here
+    require(bytes.size() >= header + 800000 && bytes.size() <= scratchpad_limit, "scratchpad_profile_size");
     require(bytes.size() <= limits.archive_bytes, "scratchpad_byte_limit");
     const std::size_t stored_size = be(bytes, directory, 4), declared_size = be(bytes, directory + 4, 4);
     const auto flags = bytes[directory + 8];
@@ -258,7 +259,7 @@ ImportReport inspect_mobile(const std::filesystem::path& jar, const std::filesys
     for (const auto& path : scratchpads) {
         auto remaining = limits;
         remaining.expanded_bytes -= retained;
-        auto sp = read_scratchpad(read_local_file(path, 800064), remaining);
+        auto sp = read_scratchpad(read_local_file(path, scratchpad_limit), remaining);
         for (const auto& resource : sp.resources) retained += resource.data.size();
         for (const auto& resource : sp.resources) report.resources_valid &= resource.valid;
         report.scratchpads.emplace_back(path.filename().u8string(), std::move(sp));

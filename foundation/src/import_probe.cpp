@@ -37,7 +37,7 @@ int run(const std::vector<std::filesystem::path>& args) {
         if (args.size() == 3 && args[1] == "--zip") {
             resources(read_zip(read_local_file(args[2], ImportLimits{}.archive_bytes)));
         } else if (args.size() == 3 && args[1] == "--sp") {
-            scratchpad(read_scratchpad(read_local_file(args[2], 800064)));
+            scratchpad(read_scratchpad(read_local_file(args[2], scratchpad_limit)));
         } else if (args.size() >= 5 && args[1] == "--inputs") {
             const auto report = inspect_mobile(args[2], args[3], {args.begin() + 4, args.end()});
             std::cout << "{\"jar_entries\":" << report.jar_entries << ",\"classes\":" << report.classes

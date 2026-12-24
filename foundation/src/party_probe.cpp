@@ -62,7 +62,7 @@ void member(std::ostream& o, const mparty::MemberStatus& m) {
 int main(int argc, char** argv) {
     if (argc < 2) { std::cerr << "usage: trainman_party_probe CHAPTER.sp [--load IMAGE | --inherit IMAGE [IMAGE2]] [--raise]\n"; return 2; }
     try {
-        const doja::assets::Chapter ch(doja::read_scratchpad(doja::read_local_file(std::filesystem::u8path(argv[1]), 800064)));
+        const doja::assets::Chapter ch(doja::read_scratchpad(doja::read_local_file(std::filesystem::u8path(argv[1]), doja::scratchpad_limit)));
         const auto tables = mdata::read_tables(ch);
         if (ch.chapter_id() >= tables.chapters.size()) { std::cerr << "chapter id out of range\n"; return 1; }
         mparty::GameState g;

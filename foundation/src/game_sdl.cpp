@@ -130,7 +130,7 @@ public:
     explicit App(const Config& config)
         : cfg_(config),
           font_(doja::read_local_file(config.font.empty() ? default_font() : config.font, 8 * 1024 * 1024)) {
-        const auto sp_bytes = doja::read_local_file(cfg_.scratchpad, 800064);
+        const auto sp_bytes = doja::read_local_file(cfg_.scratchpad, doja::scratchpad_limit);
         chapter_crc_ = doja::crc32(sp_bytes);
         chapter_ = std::make_unique<doja::assets::Chapter>(doja::read_scratchpad(sp_bytes));
         for (int k = 0; k < msave::slot_count; ++k) sp_slots_[std::size_t(k)] = msave::slot_image(sp_bytes, k);
@@ -399,7 +399,7 @@ const std::vector<App::Beside>& App::beside() {
     std::sort(files.begin(), files.end());
     for (const auto& f : files) {
         try {
-            const auto bytes = doja::read_local_file(f, 800064);
+            const auto bytes = doja::read_local_file(f, doja::scratchpad_limit);
             Beside b;
             b.name = f.stem().u8string(); b.crc = doja::crc32(bytes);
             b.chapter = doja::assets::Chapter(doja::read_scratchpad(bytes)).chapter_id();

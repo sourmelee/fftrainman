@@ -1,7 +1,7 @@
 # FFTrainman handoff
 
 Entry point for anyone continuing FFTrainman, human or agent. Updated 2026-12-24
-for **0.0.34**. Original code is now GPL-3.0-or-later. See [NOTICE.md](NOTICE.md). Rules for changes are in [AGENTS.md](AGENTS.md).
+for **0.0.35**. Original code is now GPL-3.0-or-later. See [NOTICE.md](NOTICE.md). Rules for changes are in [AGENTS.md](AGENTS.md).
 
 ## Reviewed field reference contract
 
@@ -114,7 +114,17 @@ dirty checkout; use a separate clean clone if the active one has edits.
 - Order: visible bugs, then battles, then audio as a native MFi/MLD synthesizer (snd.dat).
 - Tags cannot be pushed from Claude's environment: releases need a tag pushed by Jack.
 
-## Latest results (0.0.34)
+## Latest results (0.0.35)
+
+- Chapter files up to 4 MiB are read (`doja::scratchpad_limit`). FFOracle (0.58.0 and later) rebuilds the nine lost
+  chapters from Android's data (`tools/bridge.py build lost`, its `docs/development/bridge.md`); eight of them
+  are larger than a phone's 800,000 bytes. The original jar reads all nine (1,018 maps, tables, pictures).
+- Dragoon, Memorist, Paladin and the Ending run to their end with the story probe (LATER_CHAPTERS.md,
+  "Rebuilt chapters"); the others stop without an error where the probe finds no next step. They are reconstructions, not originals: never
+  use them as evidence for the original's behaviour.
+- Next: those open routes, and the English texts. Open: the jar's own save screens, 3D pixels, the server screens.
+
+## Results (0.0.34)
 
 - The two logos before the title are ported and equal the jar (12 runs, 817 frames, every pixel;
   `verify_logo.py`, contract `trainman/logo-v1`).
@@ -126,8 +136,6 @@ dirty checkout; use a separate clean clone if the active one has edits.
   runs (Chapters 1, 3, 4 and 5, ten orders each) reach their end (STORY_PROBE.md, "Stuck routes").
 - In battles C (the whole-party or whole-group target), Q and P (the pause) now reach the battle; they
   were not passed on before.
-- Next: the 1:1 Android-Mobile mapping in FFOracle, then the English texts. Open: the jar's own save
-  screens, 3D pixels, the server screens.
 
 ## Results (0.0.33)
 

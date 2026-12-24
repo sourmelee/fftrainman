@@ -168,7 +168,9 @@ class ImportContainerTests(unittest.TestCase):
             struct.pack_into(">I", changed, offset, 0xffffffff)
             self.inspect(changed, "--sp", accepted=False)
         self.inspect(original[:-1], "--sp", accepted=False)
-        self.inspect(original + b"x", "--sp", accepted=False)
+        self.inspect(original[:-1], "--sp", accepted=False)
+        self.inspect(original + bytes(4096), "--sp")                      # a rebuilt chapter may be larger
+        self.inspect(original.ljust(64 + (4 << 20) + 1, b"\0"), "--sp", accepted=False)
 
     def test_explicit_jar_jam_profile_and_unicode_path(self):
         root = self.root / "入力"; root.mkdir()

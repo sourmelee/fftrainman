@@ -1,4 +1,4 @@
-# FFTrainman v0.0.34
+# FFTrainman v0.0.35
 
 Independent preservation engine for Final Fantasy Legends Mobile (DoJa).
 It reads your own recovered JAR and scratchpads natively and offers a walkable field

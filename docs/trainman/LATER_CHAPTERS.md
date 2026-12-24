@@ -62,6 +62,31 @@ STORY_PROBE.md.
   0x18 with an empty slot; eight more do nothing in the jar and are now passed over.
 - **Icons of raised elements** beyond the third use other records.
 
+## Rebuilt chapters (0.0.35)
+
+No dump exists of Dragoon, Memorist, Dancer, Paladin, Ninja, Dusk, both parts of the Finale and the Ending.
+FFOracle rebuilds them from the Android version as `.sp` files (`tools/bridge.py build lost`); pictures that no
+phone file or approved drawing has are placeholders. FFTrainman plays them like a dump; the files stay local.
+`trainman_story_probe`, started from Chapter 1's clear save with raised members, reached:
+
+| Chapter | Maps seen | Battles | Ends at |
+|---|---|---|---|
+| Dragoon | 69 of 92 | 198 | **the chapter's end** |
+| Memorist | 78 of 128 | 495 | **the chapter's end** |
+| Dancer | 30 of 128 | 196 | map 350: the explorer does not find the next step |
+| Paladin | 93 of 130 | 300 | **the chapter's end** |
+| Ninja | 68 of 118 | | maps 721 to 725, a dungeon with switches |
+| Dusk | 16 of 137 | | maps 300 to 308, the next step is not found |
+| Finale 1 | 37 of 106 | | stopped by time |
+| Finale 2 | 86 of 116 | 377 | a dead end on map 1621 |
+| Ending | 29 of 65 | 0 | **the chapter's end** |
+
+No run stops with an engine or battle error. Whether the open ones are gaps of the explorer or of the conversion
+is not known.
+
+A phone shows at most 31 figures on a map besides the player; the builder leaves out figures without a script
+where Android has more.
+
 ## Open
 
 - 3D pixels, as for Chapter 1.

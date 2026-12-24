@@ -7,6 +7,13 @@ canonical version is `VERSION` (mirrored in `CMakeLists.txt` and
 
 ## [Unreleased]
 
+## [0.0.35] - 2026-12-24
+
+### Added
+- Chapters rebuilt from the Android version (FFOracle 0.58.0, `tools/bridge.py build lost`) are read and played:
+  a chapter file may be larger than a phone's scratchpad, up to 4 MiB. Chapter files of the phone's size are read
+  as before. Docs: `docs/trainman/LATER_CHAPTERS.md`, "Rebuilt chapters".
+
 ## [0.0.34] - 2026-12-24
 
 ### Added

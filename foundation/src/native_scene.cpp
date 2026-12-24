@@ -37,7 +37,7 @@ const char* const nothing_text = u8"ここには調べられる対象があり�
 doja::Bytes build_native_scene_bundle(const NativeSceneRequest& request, NativeSceneReport* report_out) {
     NativeSceneReport report;
     report.map_id = request.map_id;
-    const auto sp = doja::read_local_file(request.scratchpad, 800064);
+    const auto sp = doja::read_local_file(request.scratchpad, doja::scratchpad_limit);
     const auto sp_crc = request.references.empty() ? 0u : doja::crc32(sp);
     const Chapter chapter(doja::read_scratchpad(sp));
     report.app_data_version = chapter.app_data_version();

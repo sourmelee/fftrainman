@@ -355,7 +355,7 @@ int main(int argc, char** argv) {
         else { std::cerr << "unknown option " << a << '\n'; return 2; }
     }
     try {
-        const doja::assets::Chapter chapter(doja::read_scratchpad(doja::read_local_file(std::filesystem::u8path(argv[1]), 800064)));
+        const doja::assets::Chapter chapter(doja::read_scratchpad(doja::read_local_file(std::filesystem::u8path(argv[1]), doja::scratchpad_limit)));
         std::vector<std::string> sys;
         for (const auto& m : doja::read_zip(doja::read_local_file(std::filesystem::u8path(argv[2]), 8 << 20)))
             if (m.name == "sysmes.dat" && m.valid) sys = doja::assets::system_messages(m.data);
