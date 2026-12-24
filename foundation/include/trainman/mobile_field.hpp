@@ -136,9 +136,25 @@ public:
     bool event_mode() const { return mode_ == 0x20100; }
     int mode() const { return mode_; }                               // class_10.field_312
     bool menu_enabled() const { return (menu_rows & 1) != 0; }        // class_5.field_96 & 1
+    // The party chooser as opcode 0x16 opens it (no Chapter 1 script does: for the comparison tools).
+    void request_party_chooser(int sides) { UiRequest r; r.kind = party_swap; r.args[0] = sides; next_ui_ = r; set_mode_request(196609, 0); }
+    void request_name_input(int member, const std::string& title, const std::string& initial) {   // as opcode 0x6c, for the comparison tools
+        UiRequest r; r.kind = name_input; r.member = member; r.title = title; r.initial = initial; next_ui_ = r; set_mode_request(196611, 0);
+    }
+    bool volume_key() const { return volume_key_; }                   // class_20.field_902: soft key 1 changes the volume this frame
     int menu_rows = -1;                                               // class_5.field_96: rows a script may switch off (op 0x70)
     bool can_menu() const { return softkeys_[1] == 4; }              // the soft key labels (method_1060) this frame
     bool can_warp_save() const { return softkeys_[0] == 17; }
+    // What class_5 (the menu) asks class_10.
+    bool map_flag(int bits) const { return flag(bits); }                // method_209
+    bool save_allowed() { return filter_event(29); }                 // method_416
+    bool exit_allowed() const;                                       // method_415: a dungeon to leave
+    void use_event(int event);                                       // method_458: an item's or spell's common event
+    void put_member(int slot, int member);                           // method_286
+    void swap_members(int a, int b);                                 // method_285
+    const std::string& map_name() const { return map_name_; }
+    const doja::assets::Chapter& chapter() const { return chapter_; }
+    std::string expand(const std::string&) const;                    // class_20.method_1052 (text tags)
     // The jar's own pictures (icon sheet, system sheet) and boot section 17 layouts, for the windows.
     void set_images(mui::JarImages jar) { jar_ = jar; }
     bool shaking() const { return shake_[0] != -1; }          // field_335[0] != -1
@@ -218,6 +234,7 @@ private:
     bool floor_damage() const;
     bool poison_step();
     std::array<int, 2> softkeys_{};
+    bool volume_key_ = false;
     std::optional<UiRequest> next_ui_;                          // prepared by the command, opened by the mode
     std::array<int, 4> gate_{};                                 // field_433
     // choices (field_288, field_289): bank, unused, cursor, rows, item id, item count

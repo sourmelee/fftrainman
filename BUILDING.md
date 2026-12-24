@@ -81,8 +81,9 @@ From a release package: create a `game` folder next to the launcher, copy your `
 (`chmod +x FFTrainman-*.AppImage`; the `game` folder goes next to the AppImage, or set
 `FFTRAINMAN_GAME_DIR`). Saves go to a `saves` folder in the same place.
 
-Controls: arrow keys / WASD move; Enter / Z / Space confirm and talk; X / Backspace cancel;
-Esc / Tab open the pause menu (save, options, title).
+Controls: arrow keys / WASD move; Enter / Z / Space confirm and talk; X / Backspace cancel and open the
+game's menu; C is the phone's left soft key (volume, save points, sorting); Q / E previous and next member
+in the menus; Esc / Tab open the pause menu (save, options, title).
 
 ## Packaging a release
 

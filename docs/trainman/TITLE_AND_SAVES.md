@@ -13,7 +13,7 @@ original jar running under FFOracle's JVM oracle (limits in [EFFECTS.md](EFFECTS
 | --- | --- | --- |
 | Title | The jar's title: picture, copyright, PUSH ANY KEY, then the menu window with New Game, Load Game, Options, 試作マップ | Picture M-VERIFIED; window, positions, colours HIGH (jar); font, entries 3 and 4 ENHANCEMENT |
 | New Game | Runs the chapter through the native Mobile field runtime (below) | Runtime HIGH/MEDIUM per [MOBILE_FIELD_RUNTIME.md](MOBILE_FIELD_RUNTIME.md) |
-| Name entry | Shown when a script asks for a name (op 0x6c); type a name or keep the default | ENHANCEMENT (the `class_5` screen is not ported) |
+| Name entry, menu, shops | The original's screens (class_5), opened when the field asks; the menu's save row and suspend save open the slots below | M-VERIFIED, [MOBILE_MENU.md](MOBILE_MENU.md); the slot screen is ENHANCEMENT |
 | Battle notice | Shown when a script starts a battle (op 0x50): debug continue or back to title | ENHANCEMENT; no battle system |
 | Load Game | Three native slots; damaged / other-chapter slots are refused | ENHANCEMENT |
 | Options | Window scale (auto, 1x-6x), fullscreen, help panel, language (ja/en) | ENHANCEMENT |
@@ -21,7 +21,7 @@ original jar running under FFOracle's JVM oracle (limits in [EFFECTS.md](EFFECTS
 | Prototype Map | The runtime on map 500 with member 4 as a debug party | ENHANCEMENT start; runtime as New Game |
 
 Keys: arrows/WASD move and move the cursor; Enter/Z/Space confirm and talk; X/Backspace is the handset's
-cancel soft key in play; Esc/Tab open the pause menu;
+cancel soft key in play and opens the original's menu; C is the left soft key; Q/E the phone's 1 and 3; Esc/Tab open the pause menu;
 F11 fullscreen; F10 quit. Japanese is the default; the language option only changes
 FFTrainman's own UI strings (game text stays as recovered).
 
@@ -58,8 +58,8 @@ are git-ignored.
   (sizes checked), bank 5, the whole party state (every MEMBER_STATUS field of 20 members, both
   sides' slots, gil, inventories, learned magic/abilities, unlocked jobs, memory pool, chapter
   caps; [PARTY_STATE.md](PARTY_STATE.md)), the return point (op 0x5e), trailing CRC32. Slots,
-  sides, jobs, equipment and ability counts are range-checked on load. Saving is allowed only from the pause menu
-  while the field is idle (free mode, no blocking event, message, fade, menu or map change).
+  sides, jobs, equipment and ability counts are range-checked on load. Saving is allowed from the pause menu
+  while the field is idle, from the original menu's save row where the map allows it, and at the scripted save points (free mode, no blocking event, message, fade, menu or map change).
   Loading uses the continue load (mode 2: clears flag bank 0 and variable banks 0 and 2, queues
   trigger 31), so per-map setup such as event 261's 3D switch runs again. Older files (v1:
   0.0.5-0.0.7, v2: 0.0.8-0.0.9) are refused and shown as damaged. Any structural error or checksum mismatch

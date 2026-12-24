@@ -1,10 +1,11 @@
 // Headless run of the Mobile field from a start map. Prints map changes, errors and counts;
 // optionally writes frames as BMP. Diagnostic only: output contains no game text.
-#include "trainman/mobile_field.hpp"
+#include "trainman/mobile_menu.hpp"
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <memory>
 #include <sstream>
 
 using namespace trainman;
@@ -56,6 +57,14 @@ int main(int argc, char** argv) {
             doja::assets::Image shot(240, 320, 0xFF000000u);
             const bool draw_all = std::getenv("TRAINMAN_FIELD_DRAW") != nullptr;
             std::string line;
+            const bool menus = std::getenv("TRAINMAN_FIELD_MENUS") != nullptr;   // class_5 runs natively (verify_menu.py)
+            const mui::JarImages images{icon_all ? &*icon_all : nullptr, btl_system ? &*btl_system : nullptr, &sys};
+            std::unique_ptr<mmenu::Menu> menu;
+            bool in_menu = false;
+            mparty::Progression prog(fld.tables(), fld.party);
+            std::int64_t play_ms = 0;
+            int frame883 = 0, volume = 3;
+            std::vector<mui::Painter::TextDraw> texts;
             fld.request_map(map, -1, 0, 0, 0);
             if (!frames.empty()) std::filesystem::create_directories(frames);
             while (std::getline(lines, line)) {
@@ -71,18 +80,83 @@ int main(int argc, char** argv) {
                     else if (word == "name") { int member = 0; std::string n; ls >> member >> n; fld.party.members.at(std::size_t(member)).name = n; }
                     else if (word == "var") { int b = 0, i = 0, v = 0; ls >> b >> i >> v; fld.state.set_variable(b, i, v); }
                     else if (word == "flag") { int b = 0, i = 0, v = 0; ls >> b >> i >> v; fld.state.control_flag(b, i, v); }
+                    else if (word == "ms") ls >> play_ms;
+                    else if (word == "fr") ls >> frame883;
+                    else if (word == "vol") { ls >> volume; if (menu) menu->volume = volume; }
+                    else if (word == "member") { int slot = 0, id = 0; ls >> slot >> id; fld.put_member(slot, id); }
+                    else if (word == "item") { int id = 0, n = 0; ls >> id >> n; prog.add_item(id, n); }
+                    else if (word == "gil") { int n = 0; ls >> n; fld.party.gil[std::size_t(fld.party.item_side)] = n; }
+                    else if (word == "unlock") { int job = 0; ls >> job; prog.unlock_job(job); }
+                    else if (word == "job") { int m = 0, job = 0; ls >> m >> job; prog.change_job(fld.party.members.at(std::size_t(m)), job, true); }
+                    else if (word == "joblv") { int m = 0, job = 0, lv = 0; ls >> m >> job >> lv; fld.party.members.at(std::size_t(m)).job_level.at(std::size_t(job)) = lv; }
+                    else if (word == "status") { int m = 0; ls >> m; prog.job_status(fld.party.members.at(std::size_t(m)), false); }
+                    else if (word == "set") {                               // a member's plain value
+                        int m = 0, v = 0; std::string what; ls >> m >> what >> v;
+                        auto& w = fld.party.members.at(std::size_t(m));
+                        if (what == "hp") w.hp = v; else if (what == "mp") w.mp = v; else if (what == "cond") w.condition = v;
+                        else if (what == "hero") w.hero = v; else if (what == "exp") w.exp = v;
+                    }
+                    else if (word == "waiting") { int id = 0, on = 0; ls >> id >> on; auto& b = fld.party.f1005.at(std::size_t(id / 8)); b = on ? (b | 1 << id % 8) : (b & ~(1 << id % 8)); }
+                    else if (word == "naming") { int m = 0; std::string title; ls >> m >> title; fld.request_name_input(m, title, fld.party.members.at(std::size_t(m)).name); }
+                    else if (word == "chooser") { int sides = 0; ls >> sides; fld.request_party_chooser(sides); }
+                    else if (word == "shopmagic") { int id = 0; ls >> id; auto& b = fld.party.side_magic[std::size_t(fld.party.item_side)].at(std::size_t(id / 8)); b = std::uint8_t(b | 1 << id % 8); }
                 }
-                if (fld.ui_request()) { if (fld.ui_request()->kind == mfield::Field::battle) fld.finish_battle(0); else fld.finish_ui(); }
-                const bool ok = fld.update(in);
+                bool ok = true;
+                if (in_menu) {                                              // the main loop runs class_5 instead of the field
+                    menu->play_seconds = play_ms / 1000; menu->frame = frame883;
+                    if (menu->want == mmenu::Want::title) break;            // the game was left
+                    if (menu->want != mmenu::Want::none) menu->resume(false);   // the save screen is the shell's
+                    if (!menu->update(in)) { in_menu = false; fld.finish_ui(); ok = fld.update(in); }   // method_86, then the field's frame
+                    if (menu->want == mmenu::Want::suspend) menu->resume(true);   // the jar writes the suspend save inside the frame
+                    volume = menu->volume;
+                } else {
+                    if (fld.ui_request()) { if (fld.ui_request()->kind == mfield::Field::battle) fld.finish_battle(0); else fld.finish_ui(); }
+                    ok = fld.update(in);
+                    if (menus && fld.volume_key() && (in.pressed & mfield::keys::soft1)) { volume = (volume + 1) % 4; if (menu) menu->volume = volume; }   // the main loop's volume key
+                    if (menus && fld.ui_request() && fld.ui_request()->kind != mfield::Field::battle && fld.ui_request()->kind < mfield::Field::save) {
+                        if (!menu) { menu = std::make_unique<mmenu::Menu>(fld, images); menu->volume = volume; }   // class_5's statics live on
+                        menu->open(*fld.ui_request());
+                        in_menu = true;
+                    }
+                }
+                texts.clear();
+                if (in_menu) {                                              // the paint asks the field things: every frame, as the jar
+                    menu->frame = frame883 - 1;                             // the counter moves after the paint
+                    menu->play_seconds = play_ms / 1000;
+                    mui::Painter::text_log = &texts;
+                    menu->draw(shot, font);
+                    mui::Painter::text_log = nullptr;
+                }
                 observed << "{\"k\":" << k;
-                for (const auto& [name, values] : fld.observe()) {
-                    observed << ",\"" << name << "\":[";
-                    for (std::size_t i = 0; i < values.size(); ++i) observed << (i ? "," : "") << values[i];
+                const auto put = [&](const std::string& prefix, const std::vector<std::pair<std::string, std::vector<int>>>& all) {
+                    for (const auto& [name, values] : all) {
+                        observed << ",\"" << prefix << name << "\":[";
+                        for (std::size_t i = 0; i < values.size(); ++i) observed << (i ? "," : "") << values[i];
+                        observed << ']';
+                    }
+                };
+                put("", fld.observe());
+                if (in_menu) {
+                    put("c5.", menu->observe());
+                    observed << ",\"text\":[";
+                    for (std::size_t i = 0; i < texts.size(); ++i) {
+                        observed << (i ? "," : "") << "[\"";
+                        for (char ch : texts[i].text) {
+                            if (ch == '"' || ch == '\\') observed << '\\' << ch;
+                            else if (static_cast<unsigned char>(ch) < 0x20) { char u[8]; std::snprintf(u, sizeof u, "\\u%04x", ch); observed << u; }
+                            else observed << ch;
+                        }
+                        observed << "\"," << texts[i].x << ',' << texts[i].y << ',' << std::int32_t(texts[i].colour) << ']';
+                    }
                     observed << ']';
+                    observed << ",\"se\":[";
+                    for (std::size_t i = 0; i < menu->sound_requests.size(); ++i) observed << (i ? "," : "") << '[' << menu->sound_requests[i].first << ',' << menu->sound_requests[i].second << ']';
+                    observed << ']';
+                    menu->sound_requests.clear();
                 }
                 observed << ",\"error\":\"" << fld.error() << "\"}\n";
                 fld.sound_requests.clear();
-                if (draw_all) fld.draw(shot, font);                         // the canvas keeps its picture between frames
+                if (!in_menu && draw_all) fld.draw(shot, font);                    // the canvas keeps its picture between frames
                 if (shoot && !frames.empty()) {
                     char name[64]; std::snprintf(name, sizeof name, "n%05d.bmp", k);
                     bmp(frames / name, shot);

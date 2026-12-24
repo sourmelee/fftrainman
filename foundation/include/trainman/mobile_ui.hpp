@@ -39,6 +39,10 @@ public:
     void system(int x, int y, int sx, int sy, int w, int h, int attr = 0, int alpha = 255); // btl_system region
     void record(int index, int dx = 0, int dy = 0);                                      // method_957 / 958
     bool has_jar() const { return jar_.icon_all != nullptr; }
+    // Diagnostics (verify_menu.py): when set, every string drawn is noted with its left edge,
+    // top row and colour, to be compared with the original's drawString calls.
+    struct TextDraw { std::string text; int x = 0, y = 0; std::uint32_t colour = 0; };
+    static std::vector<TextDraw>* text_log;
 private:
     Image& img_;
     mfx::Canvas cv_;

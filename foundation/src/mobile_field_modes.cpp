@@ -40,7 +40,7 @@ bool Field::update(const Input& in) {
             previous_mode_ = mode_; mode_ = mode_request_; mode_owner_ = owner_request_;
             if (group && (mode_ & ~0xFFFF) == 0x30000) state.set_variable(0, c(40), mode_ & 0xFFFF);
         }
-        soft_keys();
+        soft_keys();                                                        // the label pass opens the frame (method_180, label1176)
         switch (mode_ & ~0xFFFF) {
         case 0x10000: {                                                     // 65536..65539: load a map
             if (!pending_) fail("map_load_without_target");
@@ -121,12 +121,14 @@ bool Field::update(const Input& in) {
 
 void Field::soft_keys() {                                                   // the label pass: method_1060(left, right)
     softkeys_ = {0, 0};
+    volume_key_ = (mode_ & ~0xFFFF) == 0x60000;                             // class_20.method_863: soft key 1 is the volume key
     if ((mode_ & ~0xFFFF) != 0x20000 || frame_ <= 0) return;
     if (mode_ == 0x20000) {
         if (menu_enabled() && charas_[0].w[29] != 4 && !blocking_event()) softkeys_[1] = 4;
         if (!flag(2048) && filter_event(29) && charas_[0].w[30] == 1) softkeys_[0] = 17;   // method_422
     } else if (mode_ == 131329) softkeys_[1] = (choice_[1] & 1) ? 1 : 0;
     else if (mode_ == 131330) softkeys_[1] = 1;
+    volume_key_ = softkeys_[0] == 0;
 }
 
 bool Field::floor_damage() const {                                          // method_419
@@ -320,6 +322,35 @@ int Field::bag_input() {                                                    // m
     return -1;
 }
 
+// ------------------------------------------------------------------------------- for the menu
+bool Field::exit_allowed() const {                                          // method_415, class_20.method_1118 / 1119 (boot section 9)
+    if (!flag(256)) return false;
+    const Bytes b = chapter_.section(9);
+    std::size_t p = 4;
+    const auto u = [&](int size) { int v = 0; for (int k = 0; k < size && p < b.size(); ++k) v = v << 8 | b[p++]; return size == 1 ? int(std::int8_t(v)) : size == 2 ? int(std::int16_t(v)) : v; };
+    const int count_size = u(1), id_size = u(1), rows_size = u(1), groups = u(1);
+    for (int g = 0; g < groups; ++g)
+        for (int n = u(count_size), k = 0; k < n; ++k) {
+            const int id = u(id_size);
+            u(rows_size);
+            if (id == dungeon_[0]) return true;
+        }
+    return false;
+}
+void Field::use_event(int event) {
+    state.control_flag(0, c(35), 1);
+    state.control_flag(0, c(37) + event, 1);
+    run_filter(24);
+    if (const int i = event_index(c16(12) | c(23)); i >= 0) push_frame(i, 0, events_[std::size_t(i)].kind() == 5, i, 0);
+}
+void Field::put_member(int slot, int member) { const Member* m = party.at(slot); set_slot(slot, member, m ? m->row : 0); }
+void Field::swap_members(int a, int b) {
+    if (a < 0 || a >= 5 || b < 0 || b >= 5) return;
+    const int first = party.member_at(a), second = party.member_at(b);
+    set_slot(a, -1, 0); set_slot(b, -1, 0);
+    put_member(a, second); put_member(b, first);
+}
+
 // ------------------------------------------------------------------------------- queries
 std::int32_t Field::item_query(int id, int group, int sel) const {          // method_411
     if (id < 0 || id >= 640) return 0;
@@ -502,6 +533,12 @@ void Field::extra_command(const Bytes& c) {
         wait(6, 0, 131330, true);
         break;
     }
+    case 0x14:                                                              // who waits outside the party (method_282 / 283)
+        party.f1005 = {};
+        for (int k = 0; k < c.at(1); ++k) set_bit(party.f1005, c.at(std::size_t(2 + k)) < 20 ? c.at(std::size_t(2 + k)) : -1, true);
+        break;
+    case 0x15: set_bit(party.f1005, c.at(1) < 20 ? c.at(1) : -1, c.at(2) == 1); break;   // method_284
+    case 0x16: screen(party_swap, 196609); next_ui_->args[0] = c.at(1); break;           // the party chooser (class_5.method_125; method_867 is never 0)
     case 0x4f: {                                                            // a shop (method_280)
         screen(shop, 196610);
         next_ui_->magic_shop = c.at(1) != 0;

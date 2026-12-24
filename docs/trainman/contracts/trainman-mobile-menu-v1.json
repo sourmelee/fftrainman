@@ -1,0 +1,481 @@
+{
+ "contract": "trainman/mobile-menu-v1",
+ "edition": "Final Fantasy Legends Mobile (DoJa), Chapter 1 dump (app-data version 6)",
+ "oracle_revision": "ead8b2c51698c78e43f06dcc869d0515239a8cd4",
+ "inputs": {
+  "Final_Fantasy_Legends.jar": "83bca60ee71ab558e5b700f1abf6971b2e2bd87675ac911bf31e40410a811eb7",
+  "Scratchpads/Chapter1.sp": "147e1b14ec10355b8162ead14d78e732742ec841fe58077503236a38afbf73e0"
+ },
+ "tool": "tools/trainman/verify_menu.py",
+ "scope": "class_5 (the menus) with class_20's list helpers and dialog, as run by the main loop: main menu, jobs, abilities, items, magic, equipment, status, formation, options, help, suspend, shops (items, arms, magic), party chooser, name entry. New Game in the jar, a quiet map, the party prepared by the same operations on both sides, then a key script or a seeded random walk that reopens the screen whenever it closes.",
+ "compared_each_update": [
+  "class_5 registers 91..95, 97, 98, 100, 105..109, 111..116, 118, 120..123, 128, 131, 137, 144..147",
+  "class_20 lists 914..919 (once class_5 has written them), 1003, 1004, 1021, 1048; the dialog 1052, 1053, 1055, 1058, 1059",
+  "options (903, 974..978), gil 999, party slots 998, the bag 1007 / 1008",
+  "each party member: HP, MP, condition, job, row, hero points, hand flags 206, equipment 181, totals 212, ability slots 232",
+  "the field's state as trainman/mobile-field-runtime-v2 and the java.util.Random draw count",
+  "every string drawn (the jar's display list): text, left edge, baseline, colour",
+  "every pixel of the 240 x 320 screen outside the strings",
+  "the sound each of channels 1 and 2 started"
+ ],
+ "totals": {
+  "runs": 22,
+  "updates": 66423,
+  "compared": 66409,
+  "menu_frames": 64494,
+  "pictures_compared": 63995,
+  "runs_with_differences": 0
+ },
+ "frames_by_screen": {
+  "abilities": 3160,
+  "equipment": 7740,
+  "formation": 1879,
+  "help": 824,
+  "items": 16847,
+  "jobs": 2318,
+  "magic": 2525,
+  "main": 5998,
+  "name entry": 3829,
+  "options": 831,
+  "party chooser": 4109,
+  "shop": 12675,
+  "status": 1123,
+  "suspend": 137
+ },
+ "setups": {
+  "A": "member 1 1; member 2 2; member 3 3; unlock 2; unlock 3; unlock 5; unlock 6; item 420 5; item 423 2; item 426 3; item 432 4; item 435 1; item 437 3; item 1 1; item 20 2; item 21 1; item 70 1; item 215 1; item 235 1; item 255 2; item 295 1; item 315 1; item 335 1; item 355 1; item 395 1; gil 5000; job 0 5; joblv 0 5 6; status 0; shopmagic 1; shopmagic 3; shopmagic 7; shopmagic 9; job 1 2; joblv 1 2 5; status 1; set 0 hp 20; set 1 hp 10; set 2 cond 1; set 0 hero 2",
+  "B": "member 1 1; member 2 2; member 3 3; unlock 2; unlock 3; unlock 5; unlock 6; item 420 5; item 423 2; item 426 3; item 432 4; item 435 1; item 437 3; item 1 1; item 20 2; item 21 1; item 70 1; item 215 1; item 235 1; item 255 2; item 295 1; item 315 1; item 335 1; item 355 1; item 395 1; gil 5000; job 0 5; joblv 0 5 6; status 0; shopmagic 1; shopmagic 3; shopmagic 7; shopmagic 9; job 1 2; joblv 1 2 5; status 1; set 0 hp 20; set 1 hp 10; set 2 cond 1; set 0 hero 2; waiting 5 1; waiting 6 1; waiting 7 1; waiting 1 1",
+  "C": "member 1 1; member 2 2; member 3 3; member 4 5; unlock 2; unlock 3; unlock 4; unlock 5; unlock 6; unlock 7; unlock 8; unlock 9; unlock 10; unlock 11; unlock 12; unlock 13; unlock 14; unlock 15; unlock 16; unlock 17; unlock 18; item 1 1; item 2 2; item 3 3; item 4 4; item 5 5; item 6 6; item 7 7; item 8 1; item 9 2; item 10 3; item 11 4; item 12 5; item 20 6; item 21 7; item 22 1; item 23 2; item 24 3; item 25 4; item 26 5; item 27 6; item 28 7; item 29 1; item 30 2; item 70 3; item 71 4; item 72 5; item 73 6; item 215 7; item 216 1; item 217 2; item 218 3; item 235 4; item 236 5; item 237 6; item 238 7; item 255 1; item 256 2; item 257 3; item 275 4; item 276 5; item 277 6; item 295 7; item 296 1; item 297 2; item 298 3; item 315 4; item 316 5; item 317 6; item 318 7; item 335 1; item 336 2; item 337 3; item 338 4; item 355 5; item 356 6; item 370 7; item 371 1; item 382 2; item 383 3; item 395 4; item 420 9; item 421 10; item 422 11; item 423 3; item 424 4; item 425 5; item 426 6; item 427 7; item 428 8; item 429 9; item 430 10; item 431 11; item 432 3; item 433 4; item 434 5; item 435 6; item 436 7; item 437 8; item 438 9; item 439 10; item 440 11; item 441 3; item 420 99; item 21 98; gil 123456; shopmagic 1; shopmagic 2; shopmagic 3; shopmagic 4; shopmagic 5; shopmagic 6; shopmagic 7; shopmagic 8; shopmagic 9; shopmagic 10; shopmagic 11; shopmagic 12; shopmagic 25; shopmagic 26; shopmagic 27; shopmagic 28; shopmagic 29; shopmagic 30; shopmagic 31; shopmagic 32; shopmagic 33; shopmagic 34; shopmagic 35; shopmagic 36; joblv 0 2 20; joblv 0 5 10; joblv 0 6 7; job 0 2; status 0; joblv 1 6 8; job 1 6; status 1; joblv 2 3 12; job 2 3; status 2; joblv 3 5 9; job 3 5; status 3; joblv 5 8 6; job 5 8; status 5; set 1 hp 0; set 1 cond 128; set 2 hp 5; set 3 cond 65; set 0 hero 5; set 5 hero 3; set 5 cond 32"
+ },
+ "runs": [
+  {
+   "name": "abil_c",
+   "map": 100,
+   "setup": "C",
+   "script": "",
+   "fuzz": "106:900",
+   "reopen": "soft2 wait*3 up select wait select",
+   "updates": 4119,
+   "compared": 4119,
+   "menu_frames": 4051,
+   "frames_by_screen": {
+    "abilities": 1341,
+    "equipment": 1416,
+    "items": 440,
+    "jobs": 35,
+    "magic": 133,
+    "main": 604,
+    "options": 22,
+    "status": 31,
+    "suspend": 10
+   },
+   "left_for_title": null,
+   "differing": {}
+  },
+  {
+   "name": "any_a",
+   "map": 100,
+   "setup": "A",
+   "script": "",
+   "fuzz": "101:1200",
+   "reopen": "soft2",
+   "updates": 5148,
+   "compared": 5148,
+   "menu_frames": 5086,
+   "frames_by_screen": {
+    "equipment": 109,
+    "items": 4352,
+    "magic": 369,
+    "main": 241
+   },
+   "left_for_title": null,
+   "differing": {}
+  },
+  {
+   "name": "any_b",
+   "map": 100,
+   "setup": "B",
+   "script": "",
+   "fuzz": "102:1200",
+   "reopen": "soft2",
+   "updates": 5069,
+   "compared": 5069,
+   "menu_frames": 5001,
+   "frames_by_screen": {
+    "equipment": 1195,
+    "items": 3114,
+    "magic": 4,
+    "main": 468,
+    "status": 201
+   },
+   "left_for_title": null,
+   "differing": {}
+  },
+  {
+   "name": "any_c",
+   "map": 100,
+   "setup": "C",
+   "script": "",
+   "fuzz": "103:1200",
+   "reopen": "soft2",
+   "updates": 5149,
+   "compared": 5149,
+   "menu_frames": 5069,
+   "frames_by_screen": {
+    "formation": 228,
+    "items": 4370,
+    "magic": 12,
+    "main": 386,
+    "options": 36,
+    "status": 4,
+    "suspend": 6
+   },
+   "left_for_title": null,
+   "differing": {}
+  },
+  {
+   "name": "chooser1",
+   "map": 100,
+   "setup": "B",
+   "script": "wait*4",
+   "fuzz": "120:300",
+   "reopen": "@chooser 1",
+   "updates": 1302,
+   "compared": 1302,
+   "menu_frames": 1234,
+   "frames_by_screen": {
+    "party chooser": 1209
+   },
+   "left_for_title": null,
+   "differing": {}
+  },
+  {
+   "name": "chooser2",
+   "map": 100,
+   "setup": "B",
+   "script": "wait*4",
+   "fuzz": "119:700",
+   "reopen": "@chooser 2",
+   "updates": 3077,
+   "compared": 3077,
+   "menu_frames": 2967,
+   "frames_by_screen": {
+    "party chooser": 2900
+   },
+   "left_for_title": null,
+   "differing": {}
+  },
+  {
+   "name": "equip_c",
+   "map": 100,
+   "setup": "C",
+   "script": "",
+   "fuzz": "109:900",
+   "reopen": "soft2 wait*3 down down select wait down select",
+   "updates": 4210,
+   "compared": 4210,
+   "menu_frames": 4130,
+   "frames_by_screen": {
+    "equipment": 3008,
+    "magic": 113,
+    "main": 835,
+    "status": 147
+   },
+   "left_for_title": null,
+   "differing": {}
+  },
+  {
+   "name": "help_a",
+   "map": 100,
+   "setup": "A",
+   "script": "",
+   "fuzz": "113:300",
+   "reopen": "soft2 wait*3 down*5 select wait up up select",
+   "updates": 1455,
+   "compared": 1455,
+   "menu_frames": 1405,
+   "frames_by_screen": {
+    "help": 824,
+    "jobs": 8,
+    "main": 206,
+    "options": 360
+   },
+   "left_for_title": null,
+   "differing": {}
+  },
+  {
+   "name": "items_c",
+   "map": 100,
+   "setup": "C",
+   "script": "",
+   "fuzz": "107:900",
+   "reopen": "soft2 wait*3 select wait select",
+   "updates": 3948,
+   "compared": 3948,
+   "menu_frames": 3898,
+   "frames_by_screen": {
+    "abilities": 366,
+    "items": 3403,
+    "main": 122
+   },
+   "left_for_title": null,
+   "differing": {}
+  },
+  {
+   "name": "jobs_a",
+   "map": 100,
+   "setup": "A",
+   "script": "",
+   "fuzz": "104:800",
+   "reopen": "soft2 wait*3 up up select wait select",
+   "updates": 3572,
+   "compared": 3572,
+   "menu_frames": 3516,
+   "frames_by_screen": {
+    "abilities": 593,
+    "equipment": 743,
+    "jobs": 1244,
+    "magic": 30,
+    "main": 672,
+    "status": 223
+   },
+   "left_for_title": null,
+   "differing": {}
+  },
+  {
+   "name": "jobs_c",
+   "map": 100,
+   "setup": "C",
+   "script": "",
+   "fuzz": "105:900",
+   "reopen": "soft2 wait*3 up up select wait down select",
+   "updates": 4033,
+   "compared": 4033,
+   "menu_frames": 3971,
+   "frames_by_screen": {
+    "abilities": 734,
+    "equipment": 926,
+    "items": 677,
+    "jobs": 1031,
+    "main": 588
+   },
+   "left_for_title": null,
+   "differing": {}
+  },
+  {
+   "name": "magic_c",
+   "map": 100,
+   "setup": "C",
+   "script": "",
+   "fuzz": "108:900",
+   "reopen": "soft2 wait*3 down select wait select",
+   "updates": 4011,
+   "compared": 4011,
+   "menu_frames": 3946,
+   "frames_by_screen": {
+    "abilities": 126,
+    "equipment": 141,
+    "formation": 460,
+    "items": 413,
+    "magic": 1864,
+    "main": 875,
+    "options": 38,
+    "status": 12
+   },
+   "left_for_title": null,
+   "differing": {}
+  },
+  {
+   "name": "main",
+   "map": 100,
+   "setup": "A",
+   "script": "soft2 wait*4 down*3 up select wait*3 soft2 wait*3 soft2 wait*8",
+   "fuzz": null,
+   "reopen": null,
+   "updates": 110,
+   "compared": 110,
+   "menu_frames": 39,
+   "frames_by_screen": {
+    "main": 37
+   },
+   "left_for_title": null,
+   "differing": {}
+  },
+  {
+   "name": "name",
+   "map": 100,
+   "setup": "C",
+   "script": "wait*4",
+   "fuzz": "121:900",
+   "reopen": "@naming 2 なまえをきめてください",
+   "updates": 3926,
+   "compared": 3926,
+   "menu_frames": 3882,
+   "frames_by_screen": {
+    "name entry": 3829
+   },
+   "left_for_title": null,
+   "differing": {}
+  },
+  {
+   "name": "options_a",
+   "map": 100,
+   "setup": "A",
+   "script": "",
+   "fuzz": "112:500",
+   "reopen": "soft2 wait*3 down*5 select",
+   "updates": 186,
+   "compared": 179,
+   "menu_frames": 137,
+   "frames_by_screen": {
+    "main": 54,
+    "options": 11,
+    "suspend": 79
+   },
+   "left_for_title": 178,
+   "differing": {}
+  },
+  {
+   "name": "order_c",
+   "map": 100,
+   "setup": "C",
+   "script": "",
+   "fuzz": "111:400",
+   "reopen": "soft2 wait*3 down*4 select",
+   "updates": 1934,
+   "compared": 1934,
+   "menu_frames": 1875,
+   "frames_by_screen": {
+    "equipment": 202,
+    "formation": 691,
+    "main": 544,
+    "options": 364,
+    "status": 51,
+    "suspend": 10
+   },
+   "left_for_title": null,
+   "differing": {}
+  },
+  {
+   "name": "shop_arms",
+   "map": 503,
+   "setup": "C",
+   "script": "up~30 wait*3 down wait*7 right wait*7 right wait*7 right wait*7 right wait*7 up wait*5 select wait*8",
+   "fuzz": "116:900",
+   "reopen": "select",
+   "updates": 4078,
+   "compared": 4078,
+   "menu_frames": 3869,
+   "frames_by_screen": {
+    "shop": 3834
+   },
+   "left_for_title": null,
+   "differing": {}
+  },
+  {
+   "name": "shop_items",
+   "map": 507,
+   "setup": "C",
+   "script": "up~40 wait*2 select wait*6",
+   "fuzz": "115:900",
+   "reopen": "select",
+   "updates": 4063,
+   "compared": 4063,
+   "menu_frames": 3861,
+   "frames_by_screen": {
+    "shop": 3802
+   },
+   "left_for_title": null,
+   "differing": {}
+  },
+  {
+   "name": "shop_magic",
+   "map": 2304,
+   "setup": "C",
+   "script": "up~30 wait*3 right wait*7 up wait*5 select wait*8",
+   "fuzz": "117:700",
+   "reopen": "select",
+   "updates": 3201,
+   "compared": 3201,
+   "menu_frames": 3028,
+   "frames_by_screen": {
+    "shop": 2989
+   },
+   "left_for_title": null,
+   "differing": {}
+  },
+  {
+   "name": "shop_magic2",
+   "map": 2304,
+   "setup": "A",
+   "script": "up~30 wait*3 left wait*7 left wait*7 up wait*5 select wait*8",
+   "fuzz": "118:500",
+   "reopen": "select",
+   "updates": 2303,
+   "compared": 2303,
+   "menu_frames": 2099,
+   "frames_by_screen": {
+    "shop": 2050
+   },
+   "left_for_title": null,
+   "differing": {}
+  },
+  {
+   "name": "status_c",
+   "map": 100,
+   "setup": "C",
+   "script": "",
+   "fuzz": "110:300",
+   "reopen": "soft2 wait*3 down*3 select wait select",
+   "updates": 1425,
+   "compared": 1425,
+   "menu_frames": 1375,
+   "frames_by_screen": {
+    "formation": 500,
+    "items": 78,
+    "main": 336,
+    "status": 454
+   },
+   "left_for_title": null,
+   "differing": {}
+  },
+  {
+   "name": "suspend_a",
+   "map": 100,
+   "setup": "A",
+   "script": "",
+   "fuzz": "114:200",
+   "reopen": "soft2 wait*3 down*6 select",
+   "updates": 104,
+   "compared": 97,
+   "menu_frames": 55,
+   "frames_by_screen": {
+    "main": 30,
+    "suspend": 32
+   },
+   "left_for_title": 96,
+   "differing": {}
+  }
+ ],
+ "also_run": "the field regressions of trainman/mobile-field-runtime-v2 with this build: the opening (2,399 updates) and the four tours (19,985 updates), no differences",
+ "rng": "java.util.Random reseeded on both sides when the field first runs; the draw count is compared on field frames",
+ "timing": "one record per main-loop frame in which the field or class_5 ran; the same held / pressed / repeat key masks (class_20 885, 886, 888), frame counter 883 and play time 973 are fed to the native side",
+ "found_and_fixed": [
+  "the menu's closing frame also runs the field's frame",
+  "the paint must run every frame (the main menu's save test runs a field filter event)",
+  "jobs screen: the job figures are not freed by soft key 2 (the jar's build)",
+  "a sheet the chapter lacks is chpk entry 2 (method_646); the animation loads only with the picture",
+  "party chooser (the jar's build): soft key 2 repaints, the status opens on its first page, left / right turn its pages",
+  "the volume key of the options (method_863), stepping after the paint",
+  "the frame counter moves after the paint; the play time shown is the frame's starting one"
+ ],
+ "limitations": [
+  "glyph shapes are FFTrainman's font; strings are compared by text, place and colour",
+  "the save row and the suspend save hand over to the shell: the suspend save is taken as written inside the frame, the jar's save screen is closed at once",
+  "the comparison stops when the native menu asks for the title; the jar's screen change (method_1013) is not ported",
+  "the party chooser and the name entry are opened by class_5.method_125 / method_127 with the mode request on both sides (no Chapter 1 script opens the chooser)",
+  "item and spell field events (method_458) are started but their scripts were not followed",
+  "soft key labels are not drawn and not compared",
+  "FFOracle JVM oracle: desktop JVM, stub DoJa graphics and sound, virtual clock"
+ ]
+}

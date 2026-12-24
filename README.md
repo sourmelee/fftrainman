@@ -1,8 +1,8 @@
-# FFTrainman v0.0.28
+# FFTrainman v0.0.29
 
 Independent preservation engine for Final Fantasy Legends Mobile (DoJa).
 It reads your own recovered JAR and scratchpads natively and offers a walkable field
-prototype with a title screen, native saves and a native port of the Mobile field engine. New Game runs Chapter 1's own scripts to free play on the 3D world map; battles play to their end with Fight, spells and items, including victory, treasure and level-ups; the chapter's own music and sound effects play; menus are not implemented yet. Verification is scoped per contract.
+prototype with a title screen, native saves and a native port of the Mobile field engine. New Game runs Chapter 1's own scripts to free play on the 3D world map; battles play to their end with Fight, spells and items, including victory, treasure and level-ups; the chapter's own music and sound effects play; the original's menus, shops and name entry run natively. Verification is scoped per contract.
 
 **Continuing development? Start with [HANDOFF.md](HANDOFF.md).** Changes: [CHANGELOG.md](CHANGELOG.md).
 
@@ -37,8 +37,9 @@ On the prepared Windows checkout (built with SDL2, see [BUILD.md](docs/trainman/
 - `Run FFTrainman Field.cmd` opens the older offline-prepared Chapter3 forest scene with
   the read-only field menu.
 
-Arrow keys/WASD move; Enter/Z inspect; Tab/X/Esc opens the menu (Chapter3 scene);
-F10 closes. Details and limits: [field prototype](docs/trainman/FIELD_PROTOTYPE.md),
+Arrow keys/WASD move; Enter/Z confirm and talk; X or Backspace is the phone's right soft key (the
+menu, cancel); C the left soft key (volume, save points, sorting); Q and E the phone's 1 and 3
+(previous / next member, page); Esc or Tab opens FFTrainman's pause menu; F11 full screen; F10 closes. Details and limits: [field prototype](docs/trainman/FIELD_PROTOTYPE.md),
 [field menu](docs/trainman/MENU.md), [field events](docs/trainman/FIELD_EVENTS.md).
 
 ## What exists
@@ -48,7 +49,8 @@ F10 closes. Details and limits: [field prototype](docs/trainman/FIELD_PROTOTYPE.
 | Containers | JAR/JAM/SP inspection with bounded ZIP/DEFLATE | M-ASSET, [IMPORTER.md](docs/trainman/IMPORTER.md) |
 | Asset decoding | Maps, chip attributes, tilesets, `ic`/GIF/BMP pictures, field animations, character sets, field/system text, CP932, tags — native C++ | M-ASSET, zero mismatches against FFOracle on all six dumps, [NATIVE_ASSETS.md](docs/trainman/NATIVE_ASSETS.md) |
 | Field | Native scene from any 2D map; provisional collision; 8 event opcodes | M-ASSET scene; 7 opcodes M-VERIFIED in narrow scope |
-| Menu | Read-only party, items, equipment, status, config (Chapter3 snapshot) | Values read by original routines; UI is ENHANCEMENT |
+| Menus and shops | The original's main menu, jobs, abilities, items, magic, equipment, status, formation, options, help, shops, party chooser and name entry, in the game | M-VERIFIED frame by frame against the jar, [MOBILE_MENU.md](docs/trainman/MOBILE_MENU.md) |
+| Older field menu (`fftrainman_field`) | Read-only party, items, equipment, status, config (Chapter3 snapshot) | Values read by original routines; UI is ENHANCEMENT |
 | RNG | DoJa Rand | M-VERIFIED, [RNG_VERIFICATION.md](docs/trainman/RNG_VERIFICATION.md) |
 | Audio | The chapter's own snd.dat in the game: the jar's sound class (requests, volumes, fades) and a streaming MFi player with seamless loops; title, field scripts and battles; volume option. Timbre: two-operator FM per GM family (an approximation) | Battle sound calls M-VERIFIED (319 jar events); MFi layout M-ASSET; timbre unverified, [AUDIO.md](docs/trainman/AUDIO.md) |
 | Party state | Members, jobs, equipment, abilities and New Game from the chapter's own data | New Game M-VERIFIED against the original jar, [PARTY_STATE.md](docs/trainman/PARTY_STATE.md) |

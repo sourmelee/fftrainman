@@ -10,6 +10,7 @@
 #include "trainman/mobile_battle.hpp"
 #include "trainman/mobile_effects.hpp"
 #include "trainman/mobile_field.hpp"
+#include "trainman/mobile_menu.hpp"
 #include "trainman/mobile_sound.hpp"
 #include "trainman/mobile_synth.hpp"
 #include "trainman/native_scene.hpp"
@@ -97,7 +98,7 @@ std::filesystem::path default_font() {
 }
 
 
-enum class Mode { title, options, load, save, pause, play, name, battle, notice };
+enum class Mode { title, options, load, save, pause, play, menu, battle, notice };
 enum class Key { up, down, left, right, confirm, back };
 
 std::string local_time(std::uint64_t seconds) {
@@ -172,12 +173,14 @@ private:
     Mode after_slots_ = Mode::title;               // where the slot picker came from
     int cursor_ = 0;
     bool running_ = true, focused_ = true, show_help_ = true;
-    std::string notice_, toast_, name_;
+    std::string notice_, toast_;
     unsigned toast_ticks_ = 0;
     std::vector<std::optional<save::Game>> slot_cache_;
     std::vector<bool> slot_damaged_;
 
     std::unique_ptr<mfield::Field> world_;
+    std::unique_ptr<mmenu::Menu> menu_;            // class_5: its registers live as long as the game (after world_: it refers to it)
+    unsigned frames_ = 0;                          // class_20.field_883: the main loop's frame counter
     std::uint32_t pressed_ = 0;                    // DoJa keys pressed since the last update
     unsigned play_ticks_ = 0;
     std::string last_error_;
@@ -197,7 +200,7 @@ private:
     void refresh_slots();
     std::string slot_label(int slot) const;
 
-    void go_title() { sound_.request_bgm(1); mode_ = Mode::title; after_slots_ = Mode::title; cursor_ = 0; title_menu_ = false; title_ticks_ = 0; battle_.reset(); world_.reset(); SDL_StopTextInput(); }
+    void go_title() { sound_.request_bgm(1); mode_ = Mode::title; after_slots_ = Mode::title; cursor_ = 0; title_menu_ = false; title_ticks_ = 0; battle_.reset(); menu_.reset(); world_.reset(); }
     void show_notice(const std::string& text) { notice_ = text; mode_ = Mode::notice; }
     std::unique_ptr<mfield::Field> make_world();
     void new_game();
@@ -210,7 +213,6 @@ private:
     void press_options(Key);
     void press_slots(Key);
     void press_pause(Key);
-    void press_name(Key);
     void press_battle(Key);
     std::uint32_t held_keys() const;
     void tick();
@@ -234,7 +236,7 @@ private:
     void draw_slots();
     void draw_pause();
     void draw_world();
-    void draw_name();
+    void draw_menu();
     void draw_battle();
     void draw_notice();
     void write_report() const;
@@ -343,18 +345,21 @@ void App::new_game() {
     // Chapter start map: boot section 0 detail field_943, which is 0 in all six dumps; the
     // header entry places the player (layer -1).
     try {
+        menu_.reset();
         world_ = make_world();
         sound_.request_bgm(0);                                            // leave the title's music
         world_->request_map(0, -1, 0, 0, 0);
         play_ticks_ = 0;
         mode_ = Mode::play;
     } catch (const std::exception& e) {
+        menu_.reset();
         world_.reset();
         show_notice(std::string(tr("ニューゲームを開始できません: ", "Cannot start a new game: ")) + e.what());
     }
 }
 void App::start_prototype() {
     try {
+        menu_.reset();
         world_ = make_world();
         sound_.request_bgm(0);
         world_->party.slots[std::size_t(world_->party.side)][0] = prototype_member;
@@ -373,6 +378,7 @@ void App::load_slot(int slot) {
         return;
     }
     try {
+        menu_.reset();
         world_ = make_world();
         sound_.request_bgm(0);
         world_->state = game->events;
@@ -404,6 +410,7 @@ void App::write_slot(int slot) {
     if (written) toast_ = tr("セーブしました", "Game saved");
     else toast_ = std::string(tr("セーブできません: ", "Cannot save: ")) + error;
     toast_ticks_ = 45;
+    if (after_slots_ == Mode::menu && menu_) { menu_->resume(written); mode_ = Mode::menu; return; }   // the menu's save row
     if (world_->ui_request()) world_->finish_ui(written);
     mode_ = Mode::play;
 }
@@ -455,7 +462,8 @@ void App::press_slots(Key key) {
     else if (key == Key::down) cursor_ = (cursor_ + 1) % count;
     else if (key == Key::back || (key == Key::confirm && cursor_ == save::slot_count)) {
         mode_ = after_slots_; cursor_ = 1;
-        if (mode_ == Mode::play && world_ && world_->ui_request()) world_->finish_ui(false);
+        if (mode_ == Mode::menu && menu_) menu_->resume(false);
+        else if (mode_ == Mode::play && world_ && world_->ui_request()) world_->finish_ui(false);
     } else if (key == Key::confirm) {
         if (mode_ == Mode::load) load_slot(cursor_);
         else write_slot(cursor_);
@@ -477,12 +485,6 @@ void App::press_pause(Key key) {
         }
     }
 }
-void App::press_name(Key key) {
-    if (key != Key::confirm) return;
-    SDL_StopTextInput();
-    world_->finish_name(name_.empty() ? world_->ui_request()->initial : name_);
-    mode_ = Mode::play;
-}
 void App::press_battle(Key key) {
     if (!battle_) return;
     if (!battle_->waiting_for_command()) {                          // the battle reads the DoJa keys itself
@@ -503,9 +505,8 @@ void App::press(Key key) {
     case Mode::options: press_options(key); break;
     case Mode::load: case Mode::save: press_slots(key); break;
     case Mode::pause: press_pause(key); break;
-    case Mode::name: press_name(key); break;
     case Mode::battle: press_battle(key); break;
-    case Mode::play: {
+    case Mode::play: case Mode::menu: {
         static const std::uint32_t masks[6] = {mfield::keys::up, mfield::keys::down, mfield::keys::left, mfield::keys::right,
                                                mfield::keys::confirm, mfield::keys::soft2};
         pressed_ |= masks[int(key)];
@@ -526,6 +527,8 @@ std::uint32_t App::held_keys() const {
     if (k[SDL_SCANCODE_RETURN] || k[SDL_SCANCODE_Z] || k[SDL_SCANCODE_SPACE]) held |= mfield::keys::confirm;
     if (k[SDL_SCANCODE_X] || k[SDL_SCANCODE_BACKSPACE]) held |= mfield::keys::soft2;
     if (k[SDL_SCANCODE_C] || k[SDL_SCANCODE_TAB]) held |= mfield::keys::soft1;
+    if (k[SDL_SCANCODE_Q]) held |= 1u << 1;                                // the phone's 1 and 3: previous / next member, page
+    if (k[SDL_SCANCODE_E]) held |= 1u << 3;
     return held;
 }
 void App::take_sounds(int kind, int id, int frames) {
@@ -551,6 +554,10 @@ void App::pump_sound() {
         for (const auto& r : battle_->sound_requests) take_sounds(r.first, r.second, 0);
         battle_->sound_requests.clear();
     }
+    if (menu_) {
+        for (const auto& r : menu_->sound_requests) take_sounds(r.first, r.second, 0);
+        menu_->sound_requests.clear();
+    }
     if (mode_ == Mode::play) sound_.fade_step();                          // class_10's field frame: method_31
     sound_.frame();                                                       // the main loop: method_33
     if (world_) world_->bgm_playing = sound_.bgm_playing();
@@ -566,6 +573,7 @@ void App::pump_sound() {
 void App::tick() {
     tick_game();
     pump_sound();
+    ++frames_;
 }
 void App::tick_game() {
     if (toast_ticks_) --toast_ticks_;
@@ -596,12 +604,33 @@ void App::tick_game() {
         }
         return;
     }
-    if (mode_ != Mode::play || !world_) return;
+    if ((mode_ != Mode::play && mode_ != Mode::menu) || !world_) return;
     mfield::Input in;
     in.pressed = pressed_;
     in.held = (cfg_.smoke ? 0u : held_keys()) | pressed_;
     in.repeat = repeat_.step(in.held, in.pressed);
     pressed_ = 0;
+    if (mode_ == Mode::menu) {                                            // the main loop runs class_5 instead of the field
+        if (!menu_) { mode_ = Mode::play; return; }
+        menu_->play_seconds = play_ticks_ / 15;
+        menu_->frame = int(frames_);
+        const bool open = menu_->update(in);
+        ++play_ticks_;
+        if (menu_->volume_changed) { menu_->volume_changed = false; options_.volume = menu_->volume; apply_volume(); persist_options(); }
+        switch (menu_->want) {
+        case mmenu::Want::save: case mmenu::Want::suspend:                // the jar's save screens -> FFTrainman's slots (ENHANCEMENT)
+            refresh_slots(); after_slots_ = Mode::menu; mode_ = Mode::save; cursor_ = 0;
+            return;
+        case mmenu::Want::title:
+            pump_sound();
+            go_title();
+            return;
+        default: break;
+        }
+        if (open) return;
+        world_->finish_ui();                                              // method_86; the field's frame follows in the same loop pass
+        mode_ = Mode::play;
+    }
     if (!world_->update(in)) {
         last_error_ = world_->error();
         show_notice(std::string(tr("このイベントはまだ実行できません: ", "This event cannot run yet: ")) + world_->error() +
@@ -609,12 +638,22 @@ void App::tick_game() {
         return;
     }
     ++play_ticks_;
+    if (world_->volume_key() && (in.pressed & mfield::keys::soft1)) {      // the phone's volume key (class_20's main loop)
+        options_.volume = (std::clamp(options_.volume, 0, 3) + 1) % 4;
+        apply_volume(); persist_options();
+        toast_ = std::string(tr("音量: ", "Volume: ")) + std::to_string(std::array<int, 4>{0, 33, 66, 100}[std::size_t(options_.volume)]); toast_ticks_ = 20;
+    }
     if (world_->ui_request()) open_screen();
 }
 void App::open_screen() {
     const auto ui = *world_->ui_request();
     switch (ui.kind) {
-    case mfield::Field::name_input: name_.clear(); mode_ = Mode::name; if (!cfg_.smoke) SDL_StartTextInput(); break;
+    case mfield::Field::menu: case mfield::Field::party_swap: case mfield::Field::shop: case mfield::Field::name_input: case mfield::Field::help:
+        if (!menu_) menu_ = std::make_unique<mmenu::Menu>(*world_, jar_images());
+        menu_->volume = std::clamp(options_.volume, 0, 3);
+        menu_->open(ui);                                                  // class_5.method_85; its first frame is the next one
+        mode_ = Mode::menu;
+        break;
     case mfield::Field::battle:
         cursor_ = 0; mode_ = Mode::battle;
         battle_ = std::make_unique<mbattle::Battle>(*chapter_, world_->tables(), world_->party, world_->rng(), jar_images());
@@ -628,9 +667,7 @@ void App::open_screen() {
         sound_.request_bgm(0);
         go_title();
         break;
-    default:                                                              // class_5's other screens are not ported yet
-        toast_ = tr("このメニューは移植中です", "This menu is not ported yet"); toast_ticks_ = 45;
-        world_->finish_ui();
+    default: world_->finish_ui();
     }
 }
 
@@ -725,16 +762,14 @@ void App::draw_pause() {
         draw_panel(tr("矢印: 移動  Enter/Z: 決定・調べる\nX: キャンセル  Esc: このメニュー\nF11: 全画面  F10: 終了",
                       "Arrows: move  Enter/Z: confirm, talk\nX: cancel  Esc: this menu\nF11: fullscreen  F10: quit"), 52, 0, 224, false);
 }
-void App::draw_name() {                                                    // ENHANCEMENT: the class_5 naming screen is not ported
-    draw_world();
-    const auto& ui = world_->ui_request();
-    const std::string title = ui ? ui->title : std::string();
-    const std::string prompt = title.empty() ? tr("なまえを入力", "Enter a name") : title;
-    const unsigned height = unsigned(std::min<std::size_t>(font_.wrap(prompt).size(), 6) * 14 + 10);
-    draw_panel(prompt, height, 0, 40, true);
-    const int y = 40 + int(height) + 6;
-    draw_panel((name_.empty() ? (ui ? ui->initial : std::string()) : name_) + "_", 24, 0, y, true);
-    draw_panel(tr("文字を入力  Backspace: けす\nEnter: 決定 (空ならそのまま)", "Type a name  Backspace: delete\nEnter: accept (empty keeps the default)"), 38, 0, y + 30, false);
+void App::draw_menu() {                                                    // class_5.method_135
+    if (!menu_) { draw_world(); return; }
+    menu_->frame = int(frames_);
+    menu_->draw(screen_, font_);
+    drawn_ = {};
+    if (!frame_) frame_ = Texture(checked(SDL_CreateTexture(r_, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, 240, 320)), SDL_DestroyTexture);
+    checked(SDL_UpdateTexture(frame_.get(), nullptr, screen_.pixels.data(), 240 * 4));
+    checked(SDL_RenderCopy(r_, frame_.get(), nullptr, nullptr));
 }
 void App::draw_battle() {
     if (!battle_) { draw_world(); return; }
@@ -779,7 +814,7 @@ void App::render() {
     case Mode::load: case Mode::save: draw_slots(); break;
     case Mode::pause: draw_pause(); break;
     case Mode::play: draw_world(); break;
-    case Mode::name: draw_name(); break;
+    case Mode::menu: draw_menu(); break;
     case Mode::battle: draw_battle(); break;
     case Mode::notice: draw_notice(); break;
     }
@@ -797,26 +832,12 @@ void App::handle(const SDL_Event& event) {
         if (event.window.event == SDL_WINDOWEVENT_FOCUS_LOST) focused_ = false;
         if (event.window.event == SDL_WINDOWEVENT_FOCUS_GAINED) focused_ = true;
     }
-    if (event.type == SDL_TEXTINPUT && mode_ == Mode::name) {
-        int count = 0;
-        for (unsigned char ch : name_) if ((ch & 0xC0) != 0x80) ++count;
-        const std::string add = event.text.text;
-        if (count < 8 && add.find_first_of("\r\n\t") == std::string::npos) name_ += add;
-        return;
-    }
     if (event.type != SDL_KEYDOWN) return;
     const auto key = event.key.keysym.sym;
-    if (mode_ == Mode::name) {
-        if (key == SDLK_BACKSPACE) {
-            while (!name_.empty() && (static_cast<unsigned char>(name_.back()) & 0xC0) == 0x80) name_.pop_back();
-            if (!name_.empty()) name_.pop_back();
-        } else if (key == SDLK_RETURN || key == SDLK_KP_ENTER) press(Key::confirm);
-        return;
-    }
     const bool direction_key = key == SDLK_UP || key == SDLK_DOWN || key == SDLK_LEFT || key == SDLK_RIGHT ||
                                key == SDLK_w || key == SDLK_a || key == SDLK_s || key == SDLK_d;
     // Key repeat scrolls menus and option values; in play the held-key poll drives walking.
-    if (event.key.repeat && !(direction_key && mode_ != Mode::play)) return;
+    if (event.key.repeat && !(direction_key && mode_ != Mode::play && mode_ != Mode::menu)) return;
     if (key == SDLK_F10) { running_ = false; return; }
     if (key == SDLK_F11) {
         options_.fullscreen = !(SDL_GetWindowFlags(window_) & SDL_WINDOW_FULLSCREEN_DESKTOP);
@@ -831,7 +852,9 @@ void App::handle(const SDL_Event& event) {
     case SDLK_RIGHT: case SDLK_d: press(Key::right); break;
     case SDLK_RETURN: case SDLK_z: case SDLK_SPACE: press(Key::confirm); break;
     case SDLK_ESCAPE: case SDLK_BACKSPACE: case SDLK_x: press(Key::back); break;
-    case SDLK_c: if (mode_ == Mode::play) pressed_ |= mfield::keys::soft1; break;   // the left soft key
+    case SDLK_c: if (mode_ == Mode::play || mode_ == Mode::menu) pressed_ |= mfield::keys::soft1; break;   // the left soft key
+    case SDLK_q: if (mode_ == Mode::menu) pressed_ |= 1u << 1; break;      // the phone's 1: previous member / page
+    case SDLK_e: if (mode_ == Mode::menu) pressed_ |= 1u << 3; break;      // the phone's 3: next member / page
     default: break;
     }
 }
@@ -839,7 +862,7 @@ void App::handle(const SDL_Event& event) {
 void App::write_report() const {
     if (cfg_.report.empty()) return;
     std::ofstream out(cfg_.report);
-    static const char* names[] = {"title", "options", "load", "save", "pause", "play", "name", "battle", "notice"};
+    static const char* names[] = {"title", "options", "load", "save", "pause", "play", "menu", "battle", "notice"};
     out << "{\n  \"mode\": \"" << names[int(mode_)] << "\", \"cursor\": " << cursor_ << ", \"play_ticks\": " << play_ticks_
         << ",\n  \"map\": " << (world_ ? world_->map_id() : -1)
         << ", \"x\": " << (world_ ? world_->player().w[3] : -1) << ", \"y\": " << (world_ ? world_->player().w[4] : -1)

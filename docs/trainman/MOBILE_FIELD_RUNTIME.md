@@ -85,7 +85,11 @@ at the next update, so every hand-over takes the original's number of frames.
 | 1048576.. | The chapter's end: back to the title |
 
 `Field::ui_request()` names the screen a mode wants; the shell reports the end with `finish_ui`,
-`finish_name` or `finish_battle`.
+`finish_name` or `finish_battle`. Since 0.0.29 the menu, shop, party chooser, name entry and help run
+natively ([MOBILE_MENU.md](MOBILE_MENU.md)); the frame that closes them also runs the field's 200704 frame,
+as the jar's loop does. The label pass at the head of the frame (`label1176`) also decides whether soft
+key 1 is the volume key this frame (`class_20.method_863`: free play without the save label, and the
+393216 group); `Field::volume_key()` reports it.
 
 ## Charas (HIGH; `method_213`..`method_263`)
 
@@ -112,7 +116,8 @@ Since 0.0.27 also 0x02 map name, 0x06 timer, 0x08 item, 0x09 equip, 0x0d / 0x0e 
 party, 0x25 / 0x26 field effects (`mfx::Engine`, `field_281`), 0x2f cell patch, 0x30 gil window, 0x31, 0x39, 0x3a,
 0x3b / 0x3c choices, 0x3e hand over an item, 0x4f shop, 0x51 save, 0x53 / 0x61 gate, 0x54 chapter end, 0x55, 0x5c,
 0x6d job, 0x70 menu rows, 0x71 side, 0x73 hero points, 0x76 help, 0x78, 0x79 rename, 0x7a chara patch, 0x7b, 0x7c.
-Chapter 1 uses no other opcode. Commands that change flags, variables, items or the party re-evaluate the appear
+Since 0.0.29 also 0x14 / 0x15 (who waits outside the party, `class_20.field_1005`) and 0x16 (the party chooser), read
+from the decompile; no dumped Chapter 1 script runs them. Chapter 1 uses no other opcode. Commands that change flags, variables, items or the party re-evaluate the appear
 conditions at once when the map uses that kind of condition (`method_486`). Palette ops 0x27-0x29 run since 0.0.26 ([PALETTE.md](PALETTE.md)); audio 0x34-0x38 since 0.0.21 ([AUDIO.md](AUDIO.md)).
 Any other opcode stops the field with `opcode_0xNN_not_implemented` (the shell shows it).
 
@@ -181,8 +186,7 @@ drawn screen-aligned at the projected scale (MEDIUM).
 
 ## Not done
 
-Battles; menus (field menu, shops, choices 0x3b/0x3c, item select); the jar font and window
-bitmap; audio; palette effects; animated chips; the battle-return map reload; shadows on
+(State of 0.0.13; battles, menus, choices, audio, palette effects and animated chips are done since.) The jar font; shadows on
 billboards; encounter rolls beyond what scripts do (common
 event 262 runs, its `StartBattle` reaches the hand-off). No differential run against FFOracle's
 `world_map.py` / `field_screen.py` vectors yet — the next verification step.

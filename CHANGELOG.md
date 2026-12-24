@@ -7,6 +7,28 @@ canonical version is `VERSION` (mirrored in `CMakeLists.txt` and
 
 ## [Unreleased]
 
+## [0.0.29] - 2026-12-24
+
+### Added
+- The original's menus (`mobile_menu.cpp`, `mobile_menu_draw.cpp`; class_5 with class_20's lists and
+  dialog): main menu, jobs, abilities, items, magic, equipment, status, formation, options, help, shops,
+  the party chooser and the name entry. `fftrainman_game` opens them for the field's requests.
+- `tools/trainman/verify_menu.py`: the jar's menus and the native ones side by side — registers, party,
+  bag, every string drawn (text, place, colour), every pixel outside the glyphs, the sounds; key scripts
+  or seeded random walks. Contract `trainman/mobile-menu-v1`, doc `MOBILE_MENU.md`, synthetic contracts
+  `trainman_mobile_menu_contracts`.
+- Field opcodes 0x14 / 0x15 (who waits outside the party) and 0x16 (the party chooser).
+- The phone's volume key: soft key 1 (C) in the field when no save label shows, and in the options.
+  Q and E are the phone's 1 and 3 (previous / next member, page) in the menus.
+
+### Changed
+- The save row and the suspend save of the menu open FFTrainman's slot screen; the options' last row
+  returns to the title. The typed name prompt is replaced by the original's kana table.
+- A menu's closing frame also runs the field's frame, as the jar's main loop does.
+
+### Removed
+- The "not ported yet" notice for menu, shop, help and party requests.
+
 ## [0.0.28] - 2026-12-22
 
 ### Changed

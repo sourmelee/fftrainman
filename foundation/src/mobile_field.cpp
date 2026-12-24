@@ -146,6 +146,11 @@ Field::~Field() = default;
 
 Text Field::fetch(int bank, int id) const {
     Text t = text_ ? text_(bank, id) : Text{};
+    t.text = expand(t.text); t.speaker = expand(t.speaker);
+    return t;
+}
+std::string Field::expand(const std::string& s) const {
+    if (!doja::assets::has_tags(s)) return s;
     auto resolve = [](const std::string& tag, long n, const void* ctx) -> std::string {   // class_20.method_1047
         const Field& f = *static_cast<const Field*>(ctx);
         const auto name = [n](const auto& list) { return n >= 0 && std::size_t(n) < list.size() ? list[std::size_t(n)].name : std::string(); };
@@ -159,9 +164,7 @@ Text Field::fetch(int bank, int id) const {
         if (tag == "mag") return name(f.tables().magic);
         return std::string();
     };
-    for (std::string* s : {&t.text, &t.speaker})
-        try { if (doja::assets::has_tags(*s)) *s = doja::assets::expand_tags(*s, resolve, this); } catch (const std::exception&) {}
-    return t;
+    try { return doja::assets::expand_tags(s, resolve, this); } catch (const std::exception&) { return s; }
 }
 bool Field::can_save() const {
     if (!loaded() || pending_ || ui_ || next_ui_ || mode_ != 0x20000 || mode_request_ != 0x20000 || (message_[0] != 0 && message_[0] != 4) || fade_[0] != 0 || busy(charas_[0])) return false;

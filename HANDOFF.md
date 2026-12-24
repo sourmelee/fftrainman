@@ -1,7 +1,7 @@
 # FFTrainman handoff
 
-Entry point for anyone continuing FFTrainman, human or agent. Updated 2026-12-22
-for **0.0.28**. Original code is now GPL-3.0-or-later. See [NOTICE.md](NOTICE.md). Rules for changes are in [AGENTS.md](AGENTS.md).
+Entry point for anyone continuing FFTrainman, human or agent. Updated 2026-12-24
+for **0.0.29**. Original code is now GPL-3.0-or-later. See [NOTICE.md](NOTICE.md). Rules for changes are in [AGENTS.md](AGENTS.md).
 
 ## Reviewed field reference contract
 
@@ -47,12 +47,12 @@ jar-verified through its JVM oracle. Nothing in FFSeraph or FFOracle is edited f
 | Mobile field runtime (`mobile_field.cpp`) | Native port of `class_10`: event scheduler with call stacks and waits, ~45 opcodes, map loads and changes, charas (player, wander, command lists, collision), message window, fades, shake, far backdrops, 3D view (op 0x42), party add/remove, name input and battle hand-offs | HIGH/MEDIUM per [MOBILE_FIELD_RUNTIME.md](docs/trainman/MOBILE_FIELD_RUNTIME.md); not M-VERIFIED |
 | Events (older `field_events`, used by `fftrainman_field`) | 8 opcodes (0x00 0x04 0x32 0x36 0x3D 0x3F 0x57 0x6B) | 7 opcodes M-VERIFIED (narrow) |
 | Dialogue | Field and system text; `<chaN>` resolved from `chara_set` names | MEDIUM for names |
-| Menu | Read-only, Chapter3 save-slot snapshot prepared through Python + JVM | Values HIGH, UI ENHANCEMENT |
+| Menus and shops (`mobile_menu.cpp`) | Native port of `class_5`: main menu, jobs, abilities, items, magic, equipment, status, formation, options, help, shops, party chooser, name entry, the dialog; in the game | **M-VERIFIED** frame by frame against the jar (state, strings, pixels outside glyphs, sounds); [MOBILE_MENU.md](docs/trainman/MOBILE_MENU.md) |
+| Older read-only menu (`fftrainman_field`) | Chapter3 save-slot snapshot prepared through Python + JVM | Values HIGH, UI ENHANCEMENT |
 | RNG | DoJa Rand | M-VERIFIED |
 | Audio | In the game: class_1 port + streaming MFi player (FM approximation); title, field, battles. [AUDIO.md](docs/trainman/AUDIO.md) | Battle sound calls **M-VERIFIED** (JVM oracle); field opcodes synthetic; timbre unverified |
 | Title, New Game, saves, options | `fftrainman_game`: title with original logo; New Game runs Chapter 1 natively through the 3D airship flight, the forest, Falgabard and three name inputs to free play on the 3D world map; 3 native save slots (format v2, party included); options; pause menu | Runtime as above; UI/save format ENHANCEMENT |
 | 3D renderer | Ground sphere, view cone, fog, billboards (FFOracle `world_map.py` geometry); software affine raster | Geometry HIGH (FFOracle JVM numbers), raster MEDIUM |
-| Battle, menus, audio in the game | Battles run to the first command / action, then a labelled debug "continue as if won"; menus and audio not started | — |
 
 Default first playable target: **Chapter 1** (Prologue/Dawn dump, app-data version 6),
 starting from Lux Village (map 500). In Lux Village 11 of 21 villager scripts run on
@@ -86,6 +86,7 @@ Inputs live outside the repository: `..\Mobile\Final_Fantasy_Legends.jar` and
 | Native scene vs offline preparer | `python -B tools/trainman/verify_native_scene.py --oracle ../FFOracle --mobile ../Mobile --field-app <build>/fftrainman_field --output local/native-scene` | + Pillow, SDL2 build |
 | New Game party vs the original jar | `python -B tools/trainman/verify_party.py --oracle <clean FFOracle at the pin> --mobile ../Mobile --probe <build>/trainman_party_probe --output local/party` | + JDK 11+, the research decompile folder (for the jar index) |
 | Mobile field run on a real dump | `<build>/trainman_mobile_field_probe ../Mobile/Scratchpads/Chapter1.sp ../Mobile/Final_Fantasy_Legends.jar <font.ttf> 0 4000` (env `TRAINMAN_SKIP_BATTLES=1`, `TRAINMAN_FIELD_TRACE=1`; optional `key_every frames_dir frame_every` for BMP frames) | retail inputs |
+| Menus and shops vs the original jar | `python -B tools/trainman/verify_menu.py --oracle ../FFOracle --game ../Mobile --native <build>/trainman_mobile_field_probe --font <font.ttf> --out local/menu --fuzz 1:400` (`--script`, `--setup`, `--map`, `--reopen`; see its docstring) | + JDK, Pillow, the research decompile folder |
 | RNG, field events, import, audio | see RNG_VERIFICATION, FIELD_EVENTS, IMPORTER, AUDIO, MFI_* in `docs/trainman/` | + JDK for JVM comparisons |
 
 FFOracle pin: `ead8b2c51698c78e43f06dcc869d0515239a8cd4` (`PIN` in
@@ -105,6 +106,23 @@ dirty checkout; use a separate clean clone if the active one has edits.
 - Order: visible bugs, then battles, then audio as a native MFi/MLD synthesizer (snd.dat).
 - Tags cannot be pushed from Claude's environment: releases need a tag pushed by Jack.
 
+## Latest results (0.0.29)
+
+- The original's menus run natively: main menu, jobs, abilities, items, magic, equipment, status,
+  formation, options, help, shops (items, arms, magic), the party chooser and the name entry.
+  They equal the jar on every compared frame (contract `trainman/mobile-menu-v1`,
+  `tools/trainman/verify_menu.py`): registers, party, bag, every string's text / place / colour,
+  every pixel outside the glyphs, the sounds. Seeded random walks cover each screen.
+- The jar's build is newer than the research decompile; three small class_5 differences were found
+  and follow the jar (MOBILE_MENU.md).
+- The save row and the suspend save open FFTrainman's slot screen; "title" returns to the title.
+  Soft key 1 (C) is the volume key in the field and the options; Q / E are the phone's 1 / 3.
+- Field: opcodes 0x14..0x16 (waiting members, the party chooser), the closing frame of a menu also
+  runs the field (as the jar's loop does).
+- Not ported: the screen change between states (`class_20.method_1013`, bars / fades), soft key
+  labels, the jar's own save screens.
+- Next: play Chapter 1 through natively (map 2902 is its end) and fix what stops; battle op 61.
+
 ## Repository changes (0.0.28)
 
 - FFOracle moved to `sourmelee/FFOracle` with the same commit ids; clone it to `../FFOracle`. Pass
@@ -112,7 +130,7 @@ dirty checkout; use a separate clean clone if the active one has edits.
   against. Inherited FFSeraph evidence scripts still name `../Python`, the frozen old checkout.
 - Inherited captures with game graphics left the tree (earlier commits still contain them).
 
-## Latest results (0.0.27)
+## Results (0.0.27)
 
 - The field equals the original jar on every update of New Game's opening and of a tour through all 163
   Chapter 1 maps (about 22,400 updates: charas, events, variables, messages, RNG;
@@ -120,7 +138,6 @@ dirty checkout; use a separate clean clone if the active one has edits.
   jar's pixels outside text glyphs.
 - Every opcode Chapter 1 uses is ported, with the mode machine, choices, field effects, transitions,
   damage floors and the minimap. The oracle needs keys held *and* released (BATTLE.md, "Jar ground truth").
-- Next: class_5 (the menu, shops, name entry, help); until then the shell closes those screens with a notice.
 
 ## Results (0.0.26)
 

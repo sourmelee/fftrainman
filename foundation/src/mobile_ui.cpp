@@ -24,6 +24,7 @@ void Painter::line(int x0, int y0, int x1, int y1) {
     }
 }
 int Painter::width(const std::string& s) const { return int(font_.measure(s)); }
+std::vector<Painter::TextDraw>* Painter::text_log = nullptr;
 void Painter::text(const std::string& s, int x, int y, int flags) {
     if (s.empty()) return;
     if (flags & 2) x -= width(s) >> 1;
@@ -31,6 +32,7 @@ void Painter::text(const std::string& s, int x, int y, int flags) {
     if (flags & 16) y -= kHeight >> 1;
     else if (flags & 32) y -= kHeight;
     (void)kAscent;                                      // the jar draws at baseline y + ascent
+    if (text_log) text_log->push_back({s, x, y, colour_ | 0xFF000000u});
     auto& cache = glyph_cache();
     auto it = cache.find(s);
     if (it == cache.end()) {
