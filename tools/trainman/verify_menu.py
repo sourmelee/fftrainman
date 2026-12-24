@@ -105,6 +105,8 @@ def record(a, rec, out):
             now = jvm.get(F("class_20.field_993") + [v[0], mf[171]], depth=1)
             call("class_5.method_127", now.get("value", now) if isinstance(now, dict) else now, v[0], v[1]); call("class_10.method_191", 196611)
         elif op == "chooser": call("class_5.method_125", v[0]); call("class_10.method_191", 196609)
+        elif op == "return":                                                 # the place Teleport leads to (op 0x5e)
+            for i, value in enumerate(v[:4]): jvm.set(F("class_20.field_1011") + [i], value)
         elif op == "shopmagic":
             side = g("class_20.field_1006"); cur = g("class_20.field_1000")[side][v[0] // 8]
             jvm.set(F("class_20.field_1000") + [side, v[0] // 8], ((cur | 1 << v[0] % 8) + 128) % 256 - 128)

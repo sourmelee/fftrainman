@@ -7,6 +7,17 @@ canonical version is `VERSION` (mirrored in `CMakeLists.txt` and
 
 ## [Unreleased]
 
+## [0.0.31] - 2026-12-24
+
+### Added
+- Evidence: the field events of items and spells against the jar — tent and cottage on the world
+  map, Teleport in a dungeon, and three refusals; 2,360 updates, no difference
+  (`trainman-mobile-menu-v1.json`, MOBILE_MENU.md). `verify_menu.py` setup word `return MAP X Y LAYER`
+  (the return point, `class_20.field_1011`).
+- `trainman_story_probe --teleport N`: at a dead end with a return point set the explorer starts the
+  Teleport spell's field event. Ten orders reach the end of Chapter 1 without `--avoid`; four of them
+  leave the pocket of map 1804 this way.
+
 ## [0.0.30] - 2026-12-24
 
 ### Added

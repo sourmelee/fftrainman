@@ -66,6 +66,12 @@ The battles fled are formations 69, 70, 76, 98, 122, 123, 128, 132 and 133. They
 that weapons cannot hurt (monster 22: defence 255, damage taken 1 %, 32 HP), which is the game's
 data, not a fault: the party's attacks land and do 0.
 
+### With Teleport instead of `--avoid` (0.0.31)
+
+`--heal --level 30 --sustain --teleport 3 --order 0..9`: all ten reach the chapter's end again
+(46,770,662 frames, 40,208 battles, nothing skipped). Orders 2, 4, 6 and 8 enter the pocket of map 1804
+and leave it by Teleport once each.
+
 ## What it found
 
 - **An enemy with a death script never died** (battle port). Formations 154 and 159 could not be
@@ -80,9 +86,11 @@ data, not a fault: the party's attacks land and do 0.
 - **Map 1804 from the second world map.** Event 8 of map 2 (96,22; a closed valley that only the
   airship reaches) sends the party to map 1804 at 11,45. From there 73 cells can be walked and no
   event can be reached: the pocket is walled off by the chips' closed sides. The return point
-  (op 0x5e, `class_20.field_1011`) is then map 2 at 96,23, so the original presumably expects
-  Teleport or an exit item there. Not compared with the jar; `--avoid 2:8` keeps the explorer out.
-  Without it, order 2 ends there ("dead end") after 1,887,385 frames.
+  (op 0x5e, `class_20.field_1011`) is then map 2 at 96,23: the way out is Teleport. With
+  `--teleport 3` the explorer starts the Teleport spell's field event at such a dead end, as a
+  player casting it would, and plays on (below). Teleport from map 1804 equals the jar
+  ([MOBILE_MENU.md](MOBILE_MENU.md)). Without `--teleport` or `--avoid 2:8`, order 2 ends there
+  ("dead end") after 1,887,385 frames.
 - Maps 3000, 3001 and 3002 (entered from map 2517, event 6) were reached by no order.
 - Without cheats the explorer loses early (formation 29 on map 702 after 32,323 frames): Fight
   alone, at the starting levels and with the starting equipment, is not enough.
@@ -95,4 +103,4 @@ frame. `TRAINMAN_STORY_TRACE_AT=tick` (and `TRAINMAN_STORY_TRACE_N=frames`) prin
 commands the field ran in those frames. `TRAINMAN_STORY_BATTLE_LOG=formation` prints each change of
 HP, state and phase in that formation's battles. `TRAINMAN_STORY_AROUND=1` prints the cells around
 the player at the end (reached cells, attributes, open sides). `--avoid MAP:EVENT` keeps the
-explorer from one event.
+explorer from one event; `--teleport N` lets it start field use event N at a dead end.

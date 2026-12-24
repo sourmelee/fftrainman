@@ -112,7 +112,16 @@ Not compared, or different by design:
 - The screen change after "title" (`class_20.method_1013`: bars closing over 8 frames) is not
   ported; the comparison stops when the native menu asks for the title.
 - Soft key labels (`method_1060`) are not drawn.
-- Item and spell field events (`method_458`: tent, cottage, Teleport) are started but their
-  scripts were not followed in these runs.
 - Opcodes 0x14 / 0x15 (who waits outside the party) and 0x16 (the chooser) are ported from the
   decompile; no dumped Chapter 1 script runs them.
+
+## Field events of items and spells (0.0.31)
+
+An item or spell with a field event (`method_458`; items 435 tent and 436 cottage, spell 12
+Teleport) closes the menu and starts the field's use event. Six runs follow that through the
+closing frame and the event's script on the field: tent and cottage on the world map (the event
+runs 148 frames), Teleport in a dungeon with a return point (43 frames, then the map change to the
+world map), and the three refusals (tent in a dungeon, Teleport without a return point, item 441).
+2,360 updates, no difference (field state, party, bag, RNG draws; pictures in the menu frames).
+`verify_menu.py` got the setup word `return MAP X Y LAYER` for the return point
+(`class_20.field_1011`, op 0x5e). Not run: save-point maps, use while riding a vehicle.

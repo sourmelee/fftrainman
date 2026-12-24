@@ -474,8 +474,62 @@
   "the save row and the suspend save hand over to the shell: the suspend save is taken as written inside the frame, the jar's save screen is closed at once",
   "the comparison stops when the native menu asks for the title; the jar's screen change (method_1013) is not ported",
   "the party chooser and the name entry are opened by class_5.method_125 / method_127 with the mode request on both sides (no Chapter 1 script opens the chooser)",
-  "item and spell field events (method_458) are started but their scripts were not followed",
+  "item and spell field events: tent, cottage and Teleport were followed through their scripts (see field_events_of_items_and_spells); other maps and conditions (save points, vehicles) were not",
   "soft key labels are not drawn and not compared",
   "FFOracle JVM oracle: desktop JVM, stub DoJa graphics and sound, virtual clock"
- ]
+ ],
+ "field_events_of_items_and_spells": {
+  "added": "0.0.31",
+  "scope": "an item or spell with a field event (class_5.method_458 -> the field's use event) is used from the menu; the comparison goes on through the closing frame and the event's script on the field (field state, party, bag, RNG draws each update; pictures in menu frames)",
+  "setup": "setup A with spell 12 (Teleport) known, MP 99, items 436 and 441 added; for the dungeon runs the return point class_20.field_1011 = [1, 96, 23, 0] (verify_menu.py setup word: return MAP X Y LAYER)",
+  "runs": [
+   {
+    "name": "tent on the world map",
+    "map": 1,
+    "script": "soft2 wait*3 select wait*3 down wait down wait select wait*3 select wait*150 select wait*30 select wait*30 select wait*150",
+    "updates": 467,
+    "result": "menu closes, the event runs 148 frames, party restored; no difference"
+   },
+   {
+    "name": "cottage on the world map",
+    "map": 1,
+    "script": "soft2 wait*3 select wait*3 down wait down wait right wait select wait*3 select wait*160 select wait*30 select wait*30 select wait*120",
+    "updates": 452,
+    "result": "menu closes, the event runs 148 frames; no difference"
+   },
+   {
+    "name": "Teleport in a dungeon",
+    "map": 1804,
+    "script": "soft2 wait*3 down select wait*3 select wait*3 select wait*4 down wait*3 down wait*3 down wait*3 right wait*3 right wait*3 select wait*60 select wait*40 select wait*300",
+    "updates": 540,
+    "result": "menu closes, the event runs 43 frames and leads to map 1; no difference"
+   },
+   {
+    "name": "tent in a dungeon (refused)",
+    "map": 1804,
+    "script": "soft2 wait*3 select wait*3 down wait down wait select wait*3 select wait*30 soft2 wait*5 soft2 wait*5 soft2 wait*30",
+    "updates": 177,
+    "result": "stays in the list; no difference"
+   },
+   {
+    "name": "Teleport on the world map, no return point (refused)",
+    "map": 1,
+    "script": "as Teleport in a dungeon, then soft2 three times",
+    "updates": 318,
+    "result": "stays in the spell list; no difference"
+   },
+   {
+    "name": "item 441 on the world map (refused)",
+    "map": 1,
+    "script": "soft2 wait*3 select wait*3 down wait down wait down wait select wait*3 select wait*100 ...",
+    "updates": 406,
+    "result": "stays in the list; no difference"
+   }
+  ],
+  "totals": {
+   "runs": 6,
+   "updates": 2360,
+   "differing": 0
+  }
+ }
 }

@@ -99,6 +99,7 @@ int main(int argc, char** argv) {
                     else if (word == "waiting") { int id = 0, on = 0; ls >> id >> on; auto& b = fld.party.f1005.at(std::size_t(id / 8)); b = on ? (b | 1 << id % 8) : (b & ~(1 << id % 8)); }
                     else if (word == "naming") { int m = 0; std::string title; ls >> m >> title; fld.request_name_input(m, title, fld.party.members.at(std::size_t(m)).name); }
                     else if (word == "chooser") { int sides = 0; ls >> sides; fld.request_party_chooser(sides); }
+                    else if (word == "return") { auto& d = fld.dungeon(); for (int& v : d) ls >> v; }   // class_20.field_1011 (op 0x5e)
                     else if (word == "shopmagic") { int id = 0; ls >> id; auto& b = fld.party.side_magic[std::size_t(fld.party.item_side)].at(std::size_t(id / 8)); b = std::uint8_t(b | 1 << id % 8); }
                 }
                 bool ok = true;

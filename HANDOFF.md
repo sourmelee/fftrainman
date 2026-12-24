@@ -1,7 +1,7 @@
 # FFTrainman handoff
 
 Entry point for anyone continuing FFTrainman, human or agent. Updated 2026-12-24
-for **0.0.30**. Original code is now GPL-3.0-or-later. See [NOTICE.md](NOTICE.md). Rules for changes are in [AGENTS.md](AGENTS.md).
+for **0.0.31**. Original code is now GPL-3.0-or-later. See [NOTICE.md](NOTICE.md). Rules for changes are in [AGENTS.md](AGENTS.md).
 
 ## Reviewed field reference contract
 
@@ -88,7 +88,7 @@ Inputs live outside the repository: `..\Mobile\Final_Fantasy_Legends.jar` and
 | New Game party vs the original jar | `python -B tools/trainman/verify_party.py --oracle <clean FFOracle at the pin> --mobile ../Mobile --probe <build>/trainman_party_probe --output local/party` | + JDK 11+, the research decompile folder (for the jar index) |
 | Mobile field run on a real dump | `<build>/trainman_mobile_field_probe ../Mobile/Scratchpads/Chapter1.sp ../Mobile/Final_Fantasy_Legends.jar <font.ttf> 0 4000` (env `TRAINMAN_SKIP_BATTLES=1`, `TRAINMAN_FIELD_TRACE=1`; optional `key_every frames_dir frame_every` for BMP frames) | retail inputs |
 | Menus and shops vs the original jar | `python -B tools/trainman/verify_menu.py --oracle ../FFOracle --game ../Mobile --native <build>/trainman_mobile_field_probe --font <font.ttf> --out local/menu --fuzz 1:400` (`--script`, `--setup`, `--map`, `--reopen`; see its docstring) | + JDK, Pillow, the research decompile folder |
-| Chapter 1 played through natively | `<build>/trainman_story_probe ../Mobile/Scratchpads/Chapter1.sp ../Mobile/Final_Fantasy_Legends.jar --heal --level 30 --sustain --avoid 2:8` (8 s to about a minute; `--order S` for another route) |
+| Chapter 1 played through natively | `<build>/trainman_story_probe ../Mobile/Scratchpads/Chapter1.sp ../Mobile/Final_Fantasy_Legends.jar --heal --level 30 --sustain --teleport 3` (8 s to about a minute; `--order S` for another route) |
 | RNG, field events, import, audio | see RNG_VERIFICATION, FIELD_EVENTS, IMPORTER, AUDIO, MFI_* in `docs/trainman/` | + JDK for JVM comparisons |
 
 FFOracle pin: `ead8b2c51698c78e43f06dcc869d0515239a8cd4` (`PIN` in
@@ -108,7 +108,17 @@ dirty checkout; use a separate clean clone if the active one has edits.
 - Order: visible bugs, then battles, then audio as a native MFi/MLD synthesizer (snd.dat).
 - Tags cannot be pushed from Claude's environment: releases need a tag pushed by Jack.
 
-## Latest results (0.0.30)
+## Latest results (0.0.31)
+
+- Items and spells with a field event equal the jar through the closing frame and the event's
+  script: tent, cottage (world map), Teleport (dungeon with a return point) and three refusals;
+  2,360 updates, no difference (MOBILE_MENU.md).
+- The explorer can leave a dead end by Teleport (`--teleport 3`): ten orders reach the end of
+  Chapter 1 without `--avoid`; the pocket of map 1804 is left by Teleport in four of them.
+- Next: the screen change `class_20.method_1013` (bars and fades between field, menu, battle and
+  title), soft key labels, battle op 61 (guest, Chapter 5), then the other chapters with the probe.
+
+## Results (0.0.30)
 
 - Chapter 1 plays natively from New Game to its end (map 2902) with `trainman_story_probe`, an
   explorer that walks to events, answers choices, fights every battle with the battle port and
@@ -121,13 +131,10 @@ dirty checkout; use a separate clean clone if the active one has edits.
 - It is a probe, not a proof: it shows that nothing stops, not that every frame equals the jar
   (that is what the field, menu and battle comparisons do). Its cheats are levels, healing after
   battles and full HP during them; equipment, magic and items are not used.
-- Open: map 1804 entered from the second world map (event 8, reached by airship) puts the party at
-  11,45 in a closed pocket of 73 cells without events; the return point (op 0x5e) is set to map 2 at
-  96,23, so the original presumably expects Teleport or an exit item there. Not compared with the
-  jar. Maps 3000..3002 (from map 2517, event 6) were not reached by any order.
+- Map 1804 entered from the second world map (event 8, reached by airship) puts the party at 11,45
+  in a closed pocket of 73 cells without events; the return point (op 0x5e) is map 2 at 96,23 and
+  Teleport is the way out (0.0.31). Maps 3000..3002 (from map 2517, event 6) were not reached.
 - Without cheats the explorer loses early (formation 29 on map 702): it only uses Fight.
-- Next: the screen change `class_20.method_1013`, soft key labels, the field events of items and
-  spells (tent, cottage, Teleport) against the jar, battle op 61 (guest).
 
 ## Results (0.0.29)
 

@@ -1,5 +1,5 @@
 // trainman_story_probe Chapter.sp game.jar [--ticks N] [--quiet N] [--level N] [--heal] [--sustain]
-//                      [--order S] [--avoid MAP:EVENT]... [--seed S] [--map ID] [--skip-battles]
+//                      [--order S] [--avoid MAP:EVENT]... [--teleport EVENT] [--seed S] [--map ID] [--skip-battles]
 //                      [--carry-on] [--battle-limit N] [--flee-after N] [--trace]
 // Plays the chapter natively from New Game with a simple explorer in place of a player, to find
 // what stops it. The field runs its scripts; battles are fought by the battle port; name entries
@@ -26,6 +26,8 @@
 // party after each battle; --sustain keeps living members at full HP during a battle; --carry-on
 // takes a lost battle, or one not ended within --battle-limit frames, as won and lists it;
 // --skip-battles takes every battle as won. --avoid keeps the explorer from one event.
+// --teleport N: at a dead end with a return point set, start field use event N (the Teleport
+// spell's, 3 in Chapter 1) as a player casting it would.
 // Environment: TRAINMAN_STORY_STEPS=1|2 (with --trace: each step, each frame),
 // TRAINMAN_STORY_TRACE_AT=tick and TRAINMAN_STORY_TRACE_N=frames (the script commands run),
 // TRAINMAN_STORY_BATTLE_LOG=formation (each change of HP, state and phase),
@@ -274,12 +276,12 @@ struct Bot {
 }  // namespace
 
 int main(int argc, char** argv) {
-    if (argc < 3) { std::cerr << "usage: trainman_story_probe Chapter.sp game.jar [--ticks N] [--quiet N] [--level N] [--heal] [--sustain] [--order S] [--avoid MAP:EVENT] [--seed S] [--map ID] [--skip-battles] [--carry-on] [--battle-limit N] [--flee-after N] [--trace]\n"; return 2; }
+    if (argc < 3) { std::cerr << "usage: trainman_story_probe Chapter.sp game.jar [--ticks N] [--quiet N] [--level N] [--heal] [--sustain] [--order S] [--avoid MAP:EVENT] [--teleport EVENT] [--seed S] [--map ID] [--skip-battles] [--carry-on] [--battle-limit N] [--flee-after N] [--trace]\n"; return 2; }
     long ticks = 20000000, quiet_limit = 1500000;
     int level = 0, start_map = 0;
     std::uint64_t seed = 1;
     bool heal = false, skip_battles = false, trace = false, carry_on = false, sustain = false;
-    long order = 0;
+    long order = 0, teleport = -1;
     std::set<std::pair<int, int>> avoid;
     long battle_limit = 40000, flee_after = 1500;
     long trace_at = std::getenv("TRAINMAN_STORY_TRACE_AT") ? std::atol(std::getenv("TRAINMAN_STORY_TRACE_AT")) : -1;
@@ -293,7 +295,7 @@ int main(int argc, char** argv) {
         else if (a == "--quiet") quiet_limit = value();
         else if (a == "--carry-on") carry_on = true; else if (a == "--battle-limit") battle_limit = value();
         else if (a == "--avoid" && i + 1 < argc) { const std::string v = argv[++i]; const auto c = v.find(':'); avoid.insert({std::atoi(v.c_str()), std::atoi(v.c_str() + (c == std::string::npos ? v.size() : c + 1))}); }
-        else if (a == "--order") order = value();
+        else if (a == "--order") order = value(); else if (a == "--teleport") teleport = value();
         else if (a == "--sustain") sustain = true; else if (a == "--flee-after") flee_after = value();
         else { std::cerr << "unknown option " << a << '\n'; return 2; }
     }
@@ -330,7 +332,7 @@ int main(int argc, char** argv) {
         std::uint64_t last_story = 0;
         std::set<int> maps;
         std::set<std::uint64_t> stories;
-        std::map<int, int> formations, lost, endless, fled;
+        std::map<int, int> formations, lost, endless, fled, teleports;
         std::map<std::string, std::set<int>> unported;      // what the battle port skipped, by formation
         int last_enemy_hp = -1, unhurt = 0, flee_ticks = 0;
         bool fleeing = false, flee_failed = false;
@@ -476,6 +478,12 @@ int main(int argc, char** argv) {
                 last_story = s; bot.refused.clear();
                 if (stories.insert(s).second) { quiet = 0; if (trace) std::cout << "tick " << t << " story state " << stories.size() << " on map " << fld.map_id() << '\n'; }
             }
+            if (bot.alone > 40 && teleport >= 0 && fld.dungeon()[0] > 0 && mode == 131072 && fld.next_mode() == 131072 && teleports[fld.map_id()] < 20) {
+                ++teleports[fld.map_id()];                                    // as a player casting Teleport would: the spell's field event
+                if (trace) std::cout << "tick " << t << " dead end on map " << fld.map_id() << " at " << fld.player().w[3] << ',' << fld.player().w[4] << ": Teleport\n";
+                fld.use_event(int(teleport));
+                bot.alone = 0; bot.have_plan = false;
+            }
             if (bot.alone > 3000) { verdict = "dead end: nothing can be reached on map " + std::to_string(fld.map_id()) + " from " + std::to_string(fld.player().w[3]) + "," + std::to_string(fld.player().w[4]); break; }
             if (++quiet > quiet_limit) { verdict = "nothing new for " + std::to_string(quiet_limit) + " frames on map " + std::to_string(fld.map_id()); break; }
         }
@@ -517,6 +525,8 @@ int main(int argc, char** argv) {
         for (const auto& [id, n] : formations) std::cout << ' ' << id << 'x' << n;
         std::cout << "\nbattle port skipped:";
         for (const auto& [what, where] : unported) { std::cout << " [" << what << ':'; for (int id : where) std::cout << ' ' << id; std::cout << ']'; }
+        std::cout << "\nleft by Teleport (map x times):";
+        for (const auto& [id, n] : teleports) std::cout << ' ' << id << 'x' << n;
         std::cout << "\nfled from:";
         for (const auto& [id, n] : fled) std::cout << ' ' << id << 'x' << n;
         std::cout << "\nlost (taken as won):";

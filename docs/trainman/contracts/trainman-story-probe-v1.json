@@ -194,7 +194,125 @@
   "Shows that the native engine does not stop; does not compare frames with the original.",
   "Cheats: levels raised to the chapter's cap, party restored after each battle, living members kept at full HP in battle.",
   "The explorer only uses Fight and escape; equipment, magic, items, menus, shops and saving are not exercised.",
-  "Map 1804 entered from map 2 (event 8) is a pocket without events; whether the original strands the party there too (Teleport expected) is not compared.",
+  "Map 1804 entered from map 2 (event 8) is a pocket without events; with --teleport 3 the explorer leaves it by the Teleport event and plays on. Teleport from map 1804 equals the jar (trainman-mobile-menu-v1.json, field_events_of_items_and_spells); that the original also puts the party at 11,45 is read from the script, not compared.",
   "Maps 3000..3002 were not reached."
- ]
+ ],
+ "teleport_runs": {
+  "added": "0.0.31",
+  "command": "trainman_story_probe Chapter1.sp Final_Fantasy_Legends.jar --heal --level 30 --sustain --teleport 3 --order N (no --avoid)",
+  "note": "at a dead end with a return point set the explorer starts field use event 3, the Teleport spell's (spell 12, field_160 = 4), as a player casting it would; no MP is taken",
+  "runs": [
+   {
+    "order": 0,
+    "verdict": "the chapter's end",
+    "frames": 1991336,
+    "maps_seen": 160,
+    "battles": 2487,
+    "won": 2420,
+    "left_by_teleport": "",
+    "battle_port_skipped": ""
+   },
+   {
+    "order": 1,
+    "verdict": "the chapter's end",
+    "frames": 2757878,
+    "maps_seen": 158,
+    "battles": 3122,
+    "won": 2992,
+    "left_by_teleport": "",
+    "battle_port_skipped": ""
+   },
+   {
+    "order": 2,
+    "verdict": "the chapter's end",
+    "frames": 4866568,
+    "maps_seen": 153,
+    "battles": 3911,
+    "won": 3794,
+    "left_by_teleport": "1804x1",
+    "battle_port_skipped": ""
+   },
+   {
+    "order": 3,
+    "verdict": "the chapter's end",
+    "frames": 5341828,
+    "maps_seen": 159,
+    "battles": 4925,
+    "won": 4704,
+    "left_by_teleport": "",
+    "battle_port_skipped": ""
+   },
+   {
+    "order": 4,
+    "verdict": "the chapter's end",
+    "frames": 8472384,
+    "maps_seen": 157,
+    "battles": 7119,
+    "won": 6827,
+    "left_by_teleport": "1804x1",
+    "battle_port_skipped": ""
+   },
+   {
+    "order": 5,
+    "verdict": "the chapter's end",
+    "frames": 2693642,
+    "maps_seen": 156,
+    "battles": 2350,
+    "won": 2284,
+    "left_by_teleport": "",
+    "battle_port_skipped": ""
+   },
+   {
+    "order": 6,
+    "verdict": "the chapter's end",
+    "frames": 5141732,
+    "maps_seen": 160,
+    "battles": 4699,
+    "won": 4515,
+    "left_by_teleport": "1804x1",
+    "battle_port_skipped": ""
+   },
+   {
+    "order": 7,
+    "verdict": "the chapter's end",
+    "frames": 5366318,
+    "maps_seen": 156,
+    "battles": 3267,
+    "won": 3165,
+    "left_by_teleport": "",
+    "battle_port_skipped": ""
+   },
+   {
+    "order": 8,
+    "verdict": "the chapter's end",
+    "frames": 5770030,
+    "maps_seen": 160,
+    "battles": 4163,
+    "won": 3970,
+    "left_by_teleport": "1804x1",
+    "battle_port_skipped": ""
+   },
+   {
+    "order": 9,
+    "verdict": "the chapter's end",
+    "frames": 4368946,
+    "maps_seen": 156,
+    "battles": 4165,
+    "won": 3973,
+    "left_by_teleport": "",
+    "battle_port_skipped": ""
+   }
+  ],
+  "totals": {
+   "frames": 46770662,
+   "battles": 40208,
+   "won": 38644,
+   "orders_that_used_teleport": [
+    2,
+    4,
+    6,
+    8
+   ]
+  }
+ }
 }
