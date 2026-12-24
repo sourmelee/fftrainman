@@ -761,7 +761,7 @@ bool Battle::script_run() {
             if (fr->v[1] != 100) {
                 Actor& o = actors.at(std::size_t(fr->v[3]));
                 if (fr->v[0] == 0 && fr->v[1] != 1 && fr->v[1] != 0 && (o.f722 & 1024) == 0 && (f609 & 512) == 0) start_turn(o);
-                if (fr->v[1] == 3) { unported("death script end"); o.f724 &= -513; }   // method_667 (layer 3)
+                if (fr->v[1] == 3) { kill(o, false); o.f724 &= -513; }             // the death script is over: method_667
             }
             return end_frame();
         }

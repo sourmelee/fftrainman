@@ -141,6 +141,19 @@ public:
     void request_name_input(int member, const std::string& title, const std::string& initial) {   // as opcode 0x6c, for the comparison tools
         UiRequest r; r.kind = name_input; r.member = member; r.title = title; r.initial = initial; next_ui_ = r; set_mode_request(196611, 0);
     }
+    // For tools that play the game (trainman_story_probe): the map's events that appear now, what
+    // a step of the player from a cell would meet (method_263: 0 free, 1 wall, 2 someone), the
+    // cell and layer a step leads to (maps that wrap, cells that change the layer), and the open choice.
+    struct Spot { int id = 0, kind = 0, layer = 0, x = 0, y = 0, w = 1, h = 1; bool region = false; };
+    std::vector<Spot> spots() const;
+    int step_blocked(int layer, int x, int y, int dir) const;
+    std::array<int, 3> step_cell(int layer, int x, int y, int dir) const;   // x, y and the layer the cell puts one on (method_234)
+    std::pair<int, int> size() const { return {width_, height_}; }
+    int next_mode() const { return mode_request_; }                   // field_314: the mode the next update enters
+    int choice_count() const { return choice_[3]; }
+    int cell_attribute(int layer, int x, int y) const { return attribute(layer, x, y); }   // method_270
+    int cell_ways(int layer, int x, int y) const { return chip(layer, x, y)[1]; }        // the chip's open sides (bits up, down, left, right)
+    int choice_cursor() const { return choice_[2]; }
     bool volume_key() const { return volume_key_; }                   // class_20.field_902: soft key 1 changes the volume this frame
     int menu_rows = -1;                                               // class_5.field_96: rows a script may switch off (op 0x70)
     bool can_menu() const { return softkeys_[1] == 4; }              // the soft key labels (method_1060) this frame

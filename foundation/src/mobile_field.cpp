@@ -450,6 +450,35 @@ const Event* Field::region_event(int layer, int x, int y) const {           // m
     return nullptr;
 }
 
+// ------------------------------------------------------------------------------- for tools
+std::vector<Field::Spot> Field::spots() const {
+    std::vector<Spot> out;
+    for (int i = 0; i < map_count_; ++i) {
+        const Event& e = events_[std::size_t(i)];
+        if (!appears(e)) continue;
+        const int p = event_cell(e);
+        Spot s{e.id(), e.kind(), p >> 20 & 15, p & 255, unpack_y(p), 1, 1, e.rec[7] != 0};
+        if (s.region) { s.w = std::max<int>(e.rec[4], 1); s.h = std::max<int>(e.rec[5], 1); }
+        else {                                              // a chara: only one that is shown
+            bool shown = false;
+            for (const auto& ch : charas_) if (ch.w[0] == e.id() && (ch.w[18] & 2048)) shown = true;
+            if (!shown) continue;
+        }
+        out.push_back(s);
+    }
+    return out;
+}
+int Field::step_blocked(int layer, int x, int y, int dir) const {
+    if (charas_.empty()) return 1;
+    Chara& player = const_cast<Chara&>(charas_[0]);          // method_263 only reads it
+    return blocked(player, layer, x, y, step_x[dir & 3], step_y[dir & 3]);
+}
+std::array<int, 3> Field::step_cell(int layer, int x, int y, int dir) const {
+    const int nx = wrap_x(layer, x, step_x[dir & 3]), ny = wrap_y(layer, y, step_y[dir & 3]);
+    if (nx < 0 || ny < 0 || nx >= width_ || ny >= height_) return {nx, ny, layer};
+    return {nx, ny, layer_at(layer, nx, ny)};
+}
+
 // ------------------------------------------------------------------------------- charas
 Chara* Field::find_chara(int id) {
     for (auto& ch : charas_) if (ch.w[0] == id) return &ch;

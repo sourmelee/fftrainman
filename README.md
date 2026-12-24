@@ -1,4 +1,4 @@
-# FFTrainman v0.0.29
+# FFTrainman v0.0.30
 
 Independent preservation engine for Final Fantasy Legends Mobile (DoJa).
 It reads your own recovered JAR and scratchpads natively and offers a walkable field
@@ -50,6 +50,7 @@ menu, cancel); C the left soft key (volume, save points, sorting); Q and E the p
 | Asset decoding | Maps, chip attributes, tilesets, `ic`/GIF/BMP pictures, field animations, character sets, field/system text, CP932, tags — native C++ | M-ASSET, zero mismatches against FFOracle on all six dumps, [NATIVE_ASSETS.md](docs/trainman/NATIVE_ASSETS.md) |
 | Field | Native scene from any 2D map; provisional collision; 8 event opcodes | M-ASSET scene; 7 opcodes M-VERIFIED in narrow scope |
 | Menus and shops | The original's main menu, jobs, abilities, items, magic, equipment, status, formation, options, help, shops, party chooser and name entry, in the game | M-VERIFIED frame by frame against the jar, [MOBILE_MENU.md](docs/trainman/MOBILE_MENU.md) |
+| Chapter 1 playthrough | `trainman_story_probe`: an explorer plays Chapter 1 natively from New Game to its end, every battle fought by the battle port | Ten exploration orders reach the end (39.2 million frames, 160 of 163 maps, 36,077 battles); shows that nothing stops, not frame equality, [STORY_PROBE.md](docs/trainman/STORY_PROBE.md) |
 | Older field menu (`fftrainman_field`) | Read-only party, items, equipment, status, config (Chapter3 snapshot) | Values read by original routines; UI is ENHANCEMENT |
 | RNG | DoJa Rand | M-VERIFIED, [RNG_VERIFICATION.md](docs/trainman/RNG_VERIFICATION.md) |
 | Audio | The chapter's own snd.dat in the game: the jar's sound class (requests, volumes, fades) and a streaming MFi player with seamless loops; title, field scripts and battles; volume option. Timbre: two-operator FM per GM family (an approximation) | Battle sound calls M-VERIFIED (319 jar events); MFi layout M-ASSET; timbre unverified, [AUDIO.md](docs/trainman/AUDIO.md) |

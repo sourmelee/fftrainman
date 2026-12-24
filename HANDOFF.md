@@ -1,7 +1,7 @@
 # FFTrainman handoff
 
 Entry point for anyone continuing FFTrainman, human or agent. Updated 2026-12-24
-for **0.0.29**. Original code is now GPL-3.0-or-later. See [NOTICE.md](NOTICE.md). Rules for changes are in [AGENTS.md](AGENTS.md).
+for **0.0.30**. Original code is now GPL-3.0-or-later. See [NOTICE.md](NOTICE.md). Rules for changes are in [AGENTS.md](AGENTS.md).
 
 ## Reviewed field reference contract
 
@@ -48,6 +48,7 @@ jar-verified through its JVM oracle. Nothing in FFSeraph or FFOracle is edited f
 | Events (older `field_events`, used by `fftrainman_field`) | 8 opcodes (0x00 0x04 0x32 0x36 0x3D 0x3F 0x57 0x6B) | 7 opcodes M-VERIFIED (narrow) |
 | Dialogue | Field and system text; `<chaN>` resolved from `chara_set` names | MEDIUM for names |
 | Menus and shops (`mobile_menu.cpp`) | Native port of `class_5`: main menu, jobs, abilities, items, magic, equipment, status, formation, options, help, shops, party chooser, name entry, the dialog; in the game | **M-VERIFIED** frame by frame against the jar (state, strings, pixels outside glyphs, sounds); [MOBILE_MENU.md](docs/trainman/MOBILE_MENU.md) |
+| Chapter 1 playthrough (`story_probe.cpp`) | An explorer plays Chapter 1 from New Game to its end with the real field and battle code; ten orders, 39.2 million frames, 36,077 battles, nothing stops | Probe (no frame comparison), [STORY_PROBE.md](docs/trainman/STORY_PROBE.md) |
 | Older read-only menu (`fftrainman_field`) | Chapter3 save-slot snapshot prepared through Python + JVM | Values HIGH, UI ENHANCEMENT |
 | RNG | DoJa Rand | M-VERIFIED |
 | Audio | In the game: class_1 port + streaming MFi player (FM approximation); title, field, battles. [AUDIO.md](docs/trainman/AUDIO.md) | Battle sound calls **M-VERIFIED** (JVM oracle); field opcodes synthetic; timbre unverified |
@@ -87,6 +88,7 @@ Inputs live outside the repository: `..\Mobile\Final_Fantasy_Legends.jar` and
 | New Game party vs the original jar | `python -B tools/trainman/verify_party.py --oracle <clean FFOracle at the pin> --mobile ../Mobile --probe <build>/trainman_party_probe --output local/party` | + JDK 11+, the research decompile folder (for the jar index) |
 | Mobile field run on a real dump | `<build>/trainman_mobile_field_probe ../Mobile/Scratchpads/Chapter1.sp ../Mobile/Final_Fantasy_Legends.jar <font.ttf> 0 4000` (env `TRAINMAN_SKIP_BATTLES=1`, `TRAINMAN_FIELD_TRACE=1`; optional `key_every frames_dir frame_every` for BMP frames) | retail inputs |
 | Menus and shops vs the original jar | `python -B tools/trainman/verify_menu.py --oracle ../FFOracle --game ../Mobile --native <build>/trainman_mobile_field_probe --font <font.ttf> --out local/menu --fuzz 1:400` (`--script`, `--setup`, `--map`, `--reopen`; see its docstring) | + JDK, Pillow, the research decompile folder |
+| Chapter 1 played through natively | `<build>/trainman_story_probe ../Mobile/Scratchpads/Chapter1.sp ../Mobile/Final_Fantasy_Legends.jar --heal --level 30 --sustain --avoid 2:8` (8 s to about a minute; `--order S` for another route) |
 | RNG, field events, import, audio | see RNG_VERIFICATION, FIELD_EVENTS, IMPORTER, AUDIO, MFI_* in `docs/trainman/` | + JDK for JVM comparisons |
 
 FFOracle pin: `ead8b2c51698c78e43f06dcc869d0515239a8cd4` (`PIN` in
@@ -106,7 +108,28 @@ dirty checkout; use a separate clean clone if the active one has edits.
 - Order: visible bugs, then battles, then audio as a native MFi/MLD synthesizer (snd.dat).
 - Tags cannot be pushed from Claude's environment: releases need a tag pushed by Jack.
 
-## Latest results (0.0.29)
+## Latest results (0.0.30)
+
+- Chapter 1 plays natively from New Game to its end (map 2902) with `trainman_story_probe`, an
+  explorer that walks to events, answers choices, fights every battle with the battle port and
+  flees what weapons cannot hurt. Ten exploration orders (`--order 0..9 --heal --level 30 --sustain
+  --avoid 2:8`) all reach the end: 39,188,288 frames, 160 of 163 maps, 36,077 battles (34,742 won,
+  1,335 fled), no field error, no battle error, nothing skipped by the battle port
+  (docs/trainman/STORY_PROBE.md, contracts/trainman-story-probe-v1.json).
+- Found and fixed with it: an enemy with a death script never died (script op 255 in mode 3 must
+  run `method_667`); formations 154 and 159 could not be won. Checked against the jar.
+- It is a probe, not a proof: it shows that nothing stops, not that every frame equals the jar
+  (that is what the field, menu and battle comparisons do). Its cheats are levels, healing after
+  battles and full HP during them; equipment, magic and items are not used.
+- Open: map 1804 entered from the second world map (event 8, reached by airship) puts the party at
+  11,45 in a closed pocket of 73 cells without events; the return point (op 0x5e) is set to map 2 at
+  96,23, so the original presumably expects Teleport or an exit item there. Not compared with the
+  jar. Maps 3000..3002 (from map 2517, event 6) were not reached by any order.
+- Without cheats the explorer loses early (formation 29 on map 702): it only uses Fight.
+- Next: the screen change `class_20.method_1013`, soft key labels, the field events of items and
+  spells (tent, cottage, Teleport) against the jar, battle op 61 (guest).
+
+## Results (0.0.29)
 
 - The original's menus run natively: main menu, jobs, abilities, items, magic, equipment, status,
   formation, options, help, shops (items, arms, magic), the party chooser and the name entry.
@@ -121,7 +144,6 @@ dirty checkout; use a separate clean clone if the active one has edits.
   runs the field (as the jar's loop does).
 - Not ported: the screen change between states (`class_20.method_1013`, bars / fades), soft key
   labels, the jar's own save screens.
-- Next: play Chapter 1 through natively (map 2902 is its end) and fix what stops; battle op 61.
 
 ## Repository changes (0.0.28)
 

@@ -1,0 +1,529 @@
+// trainman_story_probe Chapter.sp game.jar [--ticks N] [--quiet N] [--level N] [--heal] [--sustain]
+//                      [--order S] [--avoid MAP:EVENT]... [--seed S] [--map ID] [--skip-battles]
+//                      [--carry-on] [--battle-limit N] [--flee-after N] [--trace]
+// Plays the chapter natively from New Game with a simple explorer in place of a player, to find
+// what stops it. The field runs its scripts; battles are fought by the battle port; name entries
+// keep their defaults and shops are left at once.
+//
+// On the field the explorer walks to whatever event of the map it has tried least in the current
+// state (the story's flags and variables, the party, the map's own flags): talk, bump, step in,
+// stand in, confirm in, or "select on the spot" (leaving a vehicle). Aboard something that flies
+// or sails, with nothing on its own layer in reach, it presses select beside what lies below, to
+// land. It answers choices in turn. Now and then it takes any of the least tried instead of the
+// first, since a fixed order can circle for ever; --order S gives another order.
+//
+// In battle it confirms Fight on every turn. An enemy that eight attacks in a row have not hurt
+// is passed over for another target; with no such target left, or nothing hurt for --flee-after
+// frames, it holds the escape keys (and cancels an open target choice) for a while.
+//
+// It reports each new map, each battle and its end, and stops at the chapter's end, at an error
+// of the field or the battle, at a dead end (nothing on the map can be reached), or when nothing
+// new has happened for --quiet frames; it then prints where it stands, what it tried, the
+// formations met, what the battle port skipped and which battles it fled.
+//
+// Diagnostic only: the output holds ids and numbers, no game text. Cheats, so that weak play does
+// not hide a stop in the engine: --level raises every member's level first; --heal restores the
+// party after each battle; --sustain keeps living members at full HP during a battle; --carry-on
+// takes a lost battle, or one not ended within --battle-limit frames, as won and lists it;
+// --skip-battles takes every battle as won. --avoid keeps the explorer from one event.
+// Environment: TRAINMAN_STORY_STEPS=1|2 (with --trace: each step, each frame),
+// TRAINMAN_STORY_TRACE_AT=tick and TRAINMAN_STORY_TRACE_N=frames (the script commands run),
+// TRAINMAN_STORY_BATTLE_LOG=formation (each change of HP, state and phase),
+// TRAINMAN_STORY_AROUND=1 (the cells around the player at the end).
+#include "trainman/mobile_battle.hpp"
+#include "trainman/mobile_menu.hpp"
+#include <algorithm>
+#include <array>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <deque>
+#include <filesystem>
+#include <iostream>
+#include <map>
+#include <memory>
+#include <set>
+#include <string>
+#include <tuple>
+#include <utility>
+#include <vector>
+
+using namespace trainman;
+
+namespace {
+constexpr std::uint32_t dir_key[4] = {mfield::keys::up, mfield::keys::down, mfield::keys::left, mfield::keys::right};
+
+struct Plan {
+    int id = -1, kind = 0;
+    std::vector<int> path;                  // directions to the standing cell
+    int face = -1;                          // then: face this way (talk / bump), -1 = nothing
+    bool confirm = false;                   // then: press select
+    int waited = 0;
+};
+
+struct Bot {
+    mfield::Field& f;
+    std::map<std::tuple<int, std::uint64_t, int>, int> tried;      // (map, story, event) -> times
+    std::map<std::pair<int, int>, int> tried_ever;                 // (map, event) -> times
+    std::map<std::tuple<int, std::uint64_t, int>, int> answered;   // (map, story, options) -> next answer
+    std::set<std::pair<int, int>> avoid;                           // (map, event): never tried (--avoid)
+    std::set<std::pair<int, int>> refused;                         // (map, event): the last try could not be walked
+    Plan plan;
+    bool have_plan = false;
+    int stand_ticks = 0, last_x = -1, last_y = -1;
+    int choice_goal = -1;
+    int verbose = 0, rest = 0, alone = 0;
+    std::uint64_t plan_state = 0;
+    long order = 0;
+
+    explicit Bot(mfield::Field& field) : f(field) {}
+    std::uint64_t random_ = 0x2545F4914F6CDD1Dull;
+    std::uint32_t next_random() { random_ ^= random_ << 13; random_ ^= random_ >> 7; random_ ^= random_ << 17; return std::uint32_t(random_ >> 24); }
+    std::uint64_t story() const {                                  // the flags and variables that outlive a map
+        std::uint64_t h = 1469598103934665603ull;
+        const auto mix = [&](std::uint64_t v) { h = (h ^ v) * 1099511628211ull; };
+        for (int bank : {1, 3, 4}) for (auto w : f.state.flags[std::size_t(bank)]) mix(w);
+        for (int bank : {1, 4}) for (auto v : f.state.variables[std::size_t(bank)]) mix(std::uint32_t(v));
+        for (int k = 0; k < 5; ++k) mix(std::uint64_t(f.party.member_at(k) + 1));
+        return h;
+    }
+    std::uint64_t local() const {                                  // the story plus the map's own flags (a puzzle's state)
+        std::uint64_t h = story();
+        for (auto w : f.state.flags[2]) h = (h ^ w) * 1099511628211ull;
+        return h;
+    }
+    // Breadth-first over the cells (layer, x, y) the player can walk now; from[] holds the step
+    // that reached a cell and prev[] the cell it came from. Cells of step-on regions are entered
+    // only as the last step (they would start their event).
+    static constexpr int layers = 4;
+    void reach(std::vector<int>& from, std::vector<int>& prev, std::vector<int>& dist) const {
+        const auto [w, h] = f.size();
+        const int n = w * h * layers;
+        from.assign(std::size_t(n), -2); prev.assign(std::size_t(n), -1); dist.assign(std::size_t(n), -1);
+        const auto& p = f.player().w;
+        if (p[2] < 0 || p[2] >= layers || p[3] < 0 || p[4] < 0 || p[3] >= w || p[4] >= h) return;
+        std::vector<char> trap(std::size_t(n), 0);
+        for (const auto& s : f.spots())
+            if ((s.kind == 6 || s.kind == 7) && s.layer >= 0 && s.layer < layers)
+                for (int y = std::max(s.y, 0); y < s.y + s.h && y < h; ++y)
+                    for (int x = std::max(s.x, 0); x < s.x + s.w && x < w; ++x) trap[std::size_t((s.layer * h + y) * w + x)] = 1;
+        std::deque<int> q{(p[2] * h + p[4]) * w + p[3]};
+        from[std::size_t(q.front())] = -1; dist[std::size_t(q.front())] = 0;
+        while (!q.empty()) {
+            const int c = q.front(); q.pop_front();
+            const int x = c % w, y = c / w % h, L = c / (w * h);
+            for (int d = 0; d < 4; ++d) {
+                if (f.step_blocked(L, x, y, d) != 0) continue;
+                const auto to = f.step_cell(L, x, y, d);
+                if (to[0] < 0 || to[1] < 0 || to[0] >= w || to[1] >= h || to[2] < 0 || to[2] >= layers) continue;
+                const int k = (to[2] * h + to[1]) * w + to[0];
+                if (from[std::size_t(k)] != -2) continue;
+                from[std::size_t(k)] = d; prev[std::size_t(k)] = c; dist[std::size_t(k)] = dist[std::size_t(c)] + 1;
+                if (!trap[std::size_t(k)]) q.push_back(k);
+            }
+        }
+    }
+    std::vector<int> path_to(const std::vector<int>& from, const std::vector<int>& prev, int cell) const {
+        std::vector<int> out;
+        for (int c = cell; c >= 0 && from[std::size_t(c)] >= 0; c = prev[std::size_t(c)]) out.push_back(from[std::size_t(c)]);
+        std::reverse(out.begin(), out.end());
+        return out;
+    }
+    bool choose() {
+        const auto [w, h] = f.size();
+        if (w <= 0 || h <= 0) return false;
+        std::vector<int> from, prev, dist;
+        reach(from, prev, dist);
+        const auto& p = f.player().w;
+        const std::uint64_t st = local();
+        const int map = f.map_id();
+        struct Cand { int score, ever, d; Plan plan; };
+        std::vector<Cand> cands;
+        for (const auto& s : f.spots()) {
+            if (s.kind != 1 && s.kind != 2 && s.kind != 6 && s.kind != 7 && s.kind != 8) continue;
+            if (s.layer < 0 || s.layer >= layers) continue;
+            if (avoid.count({map, s.id})) continue;
+            const auto inside = [&](int x, int y) { return x >= s.x && x < s.x + s.w && y >= s.y && y < s.y + s.h; };
+            int best = -1, best_d = 1 << 30, face = -1;
+            if (s.kind == 1 || s.kind == 2) {                                 // stand beside it on its layer, facing it
+                for (int y = 0; y < h; ++y)
+                    for (int x = 0; x < w; ++x) {
+                        const int c = (s.layer * h + y) * w + x;
+                        if (dist[std::size_t(c)] < 0 || dist[std::size_t(c)] >= best_d) continue;
+                        for (int d = 0; d < 4; ++d) {
+                            auto to = f.step_cell(s.layer, x, y, d);
+                            if (s.kind == 1 && !inside(to[0], to[1]) && to[0] >= 0 && to[1] >= 0 && to[0] < w && to[1] < h && (f.cell_attribute(s.layer, to[0], to[1]) & 32))
+                                to = f.step_cell(s.layer, to[0], to[1], d);   // across a counter
+                            if (inside(to[0], to[1])) { best = c; best_d = dist[std::size_t(c)]; face = d; }
+                        }
+                    }
+            } else {                                                          // a region: stand in it
+                for (int y = std::max(s.y, 0); y < s.y + s.h && y < h; ++y)
+                    for (int x = std::max(s.x, 0); x < s.x + s.w && x < w; ++x) {
+                        const int c = (s.layer * h + y) * w + x, d = dist[std::size_t(c)];
+                        if (d < 0 || d >= best_d) continue;
+                        if (d == 0 && s.kind == 6) continue;                  // a step into it is needed
+                        best = c; best_d = d;
+                    }
+            }
+            if (best < 0) continue;
+            Plan pl;
+            pl.id = s.id; pl.kind = s.kind; pl.path = path_to(from, prev, best); pl.face = face; pl.confirm = s.kind == 1 || s.kind == 8;
+            const auto it = tried.find({map, st, s.id});
+            const auto ev = tried_ever.find({map, s.id});
+            cands.push_back({it == tried.end() ? 0 : it->second, ev == tried_ever.end() ? 0 : ev->second, best_d, pl});
+        }
+        const bool adrift = cands.empty();                                    // nothing on the player's layer can be reached
+        for (const auto& s : f.spots()) {                                     // then (the player flies or sails): select beside what is on another layer, to land
+            if (!adrift) break;
+            if (avoid.count({map, s.id})) continue;
+            if (s.layer == p[2] || s.layer < 0 || (s.kind != 1 && s.kind != 2 && s.kind != 6 && s.kind != 7 && s.kind != 8)) continue;
+            if (p[2] < 0 || p[2] >= layers) break;
+            int best = -1, best_d = 1 << 30;
+            for (int y = std::max(s.y - 1, 0); y <= s.y + s.h && y < h; ++y)
+                for (int x = std::max(s.x - 1, 0); x <= s.x + s.w && x < w; ++x) {
+                    const int c = (p[2] * h + y) * w + x, d = dist[std::size_t(c)];
+                    if (d >= 0 && d < best_d) { best = c; best_d = d; }
+                }
+            if (best < 0) continue;
+            Plan pl;
+            pl.id = -2 - s.id; pl.kind = 8; pl.path = path_to(from, prev, best); pl.confirm = true;
+            const auto it = tried.find({map, st, pl.id});
+            const auto ev = tried_ever.find({map, pl.id});
+            cands.push_back({it == tried.end() ? 0 : it->second, ev == tried_ever.end() ? 0 : ev->second, best_d, pl});
+        }
+        {                                                                     // "press select where you stand" (leaving a vehicle, hidden things)
+            Plan pl; pl.id = -1; pl.kind = 8; pl.confirm = true;
+            const auto it = tried.find({map, st, -1});
+            const auto ev = tried_ever.find({map, -1});
+            cands.push_back({(it == tried.end() ? 0 : it->second) + 1, ev == tried_ever.end() ? 0 : ev->second, 0, pl});
+        }
+        if (order)                                                            // another order among equals (--order)
+            for (auto& c : cands) c.d = int((std::uint64_t(order) * 0x9E3779B97F4A7C15ull ^ std::uint64_t(map * 131 + c.plan.id + 7) * 0xC2B2AE3D27D4EB4Full) >> 40);
+        for (auto& c : cands) if (refused.count({map, c.plan.id})) c.score += 1000;
+        if (cands.size() > 1 && std::all_of(cands.begin(), cands.end(), [](const Cand& c) { return c.score >= 1000 || c.plan.id == -1; })) {
+            refused.clear();                                                  // everything was refused: select on the spot comes first
+            for (auto& c : cands) if (c.plan.id == -1) c.score = -1;
+        }
+        std::sort(cands.begin(), cands.end(), [](const Cand& a, const Cand& b) { return std::tie(a.score, a.ever, a.d) < std::tie(b.score, b.ever, b.d); });
+        plan = cands.front().plan;
+        if (next_random() % 4 == 0) {                                         // now and then any of the least tried: a fixed order can circle for ever
+            std::size_t n = 0;
+            while (n < cands.size() && cands[n].score == cands.front().score) ++n;
+            plan = cands[next_random() % n].plan;
+        }
+        have_plan = true;
+        if (verbose) {
+            std::cout << "  plan on map " << map << " from " << p[3] << ',' << p[4] << " L" << p[2] << ": event " << plan.id << " kind " << plan.kind << " steps " << plan.path.size() << " face " << plan.face << " (of";
+            for (const auto& c : cands) std::cout << ' ' << c.plan.id << ':' << c.score << '/' << c.d;
+            std::cout << ")\n";
+        }
+        plan_state = st;
+        alone = cands.size() == 1 ? alone + 1 : 0;                            // only "select on the spot" is left
+        ++tried[{map, st, plan.id}];
+        ++tried_ever[{map, plan.id}];
+        return true;
+    }
+    // The keys of one free-play frame.
+    mfield::Input free_frame() {
+        mfield::Input in;
+        const auto& p = f.player().w;
+        if (p[30] != 1) { stand_ticks = 0; return in; }                       // walking
+        if (rest > 0) { --rest; return in; }
+        if (++stand_ticks > 24) {                                             // the step is not taken: the field refuses it
+            if (have_plan) refused.insert({f.map_id(), plan.id});
+            have_plan = false; stand_ticks = 0;
+        }
+        if (!have_plan && !choose()) return in;
+        if (!plan.path.empty()) {
+            const int d = plan.path.front();
+            if (p[3] != last_x || p[4] != last_y) { last_x = p[3]; last_y = p[4]; }
+            const int b = f.step_blocked(p[2], p[3], p[4], d);
+            if (b == 1) {                                                     // the way changed
+                if (verbose > 1) { const auto to = f.step_cell(p[2], p[3], p[4], d); std::cout << "    way changed: step " << d << " from " << p[3] << ',' << p[4] << " L" << p[2] << " to " << to[0] << ',' << to[1] << " attr " << f.cell_attribute(p[2], to[0], to[1]) << " here " << f.cell_attribute(p[2], p[3], p[4]) << " charas:"; for (const auto& sp : f.spots()) if (!sp.region) std::cout << ' ' << sp.id << '@' << sp.x << ',' << sp.y; std::cout << '\n'; }
+                have_plan = false; return in;
+            }
+            if (b == 2) { if (++plan.waited > 30) have_plan = false; return in; }
+            in.held = in.pressed = dir_key[d];
+            if (verbose > 1) std::cout << "    step " << d << " from " << p[3] << ',' << p[4] << " left " << plan.path.size() << " stand " << stand_ticks << '\n';
+            pending_step = d; step_from = {p[3], p[4]}; step_to = f.step_cell(p[2], p[3], p[4], d);
+            return in;
+        }
+        if (plan.face >= 0 && (p[23] & 3) != plan.face && plan.waited < 6) { ++plan.waited; in.held = in.pressed = dir_key[plan.face]; return in; }
+        if (plan.kind == 2) { if (plan.waited++ < 8) in.held = in.pressed = dir_key[plan.face]; else have_plan = false; return in; }
+        if (plan.confirm) { in.held = in.pressed = mfield::keys::confirm; rest = 6; }   // the event starts a few frames later
+        have_plan = false;
+        return in;
+    }
+    int pending_step = -1;
+    std::pair<int, int> step_from{-1, -1};
+    std::array<int, 3> step_to{};
+    void after_frame() {                                                      // a finished step leaves the path
+        const auto& p = f.player().w;
+        if (pending_step >= 0 && (p[3] != step_from.first || p[4] != step_from.second)) {
+            if (p[3] != step_to[0] || p[4] != step_to[1]) {                   // an event moved the player, not the key: not tried
+                if (verbose) std::cout << "    moved: from " << step_from.first << ',' << step_from.second << " step " << pending_step << " expected " << step_to[0] << ',' << step_to[1] << " at " << p[3] << ',' << p[4] << " L" << p[2] << '\n';
+                if (have_plan) { --tried[{f.map_id(), plan_state, plan.id}]; --tried_ever[{f.map_id(), plan.id}]; }
+                have_plan = false;
+            }
+            else if (have_plan && !plan.path.empty()) plan.path.erase(plan.path.begin());
+            pending_step = -1; stand_ticks = 0;
+        }
+    }
+};
+}  // namespace
+
+int main(int argc, char** argv) {
+    if (argc < 3) { std::cerr << "usage: trainman_story_probe Chapter.sp game.jar [--ticks N] [--quiet N] [--level N] [--heal] [--sustain] [--order S] [--avoid MAP:EVENT] [--seed S] [--map ID] [--skip-battles] [--carry-on] [--battle-limit N] [--flee-after N] [--trace]\n"; return 2; }
+    long ticks = 20000000, quiet_limit = 1500000;
+    int level = 0, start_map = 0;
+    std::uint64_t seed = 1;
+    bool heal = false, skip_battles = false, trace = false, carry_on = false, sustain = false;
+    long order = 0;
+    std::set<std::pair<int, int>> avoid;
+    long battle_limit = 40000, flee_after = 1500;
+    long trace_at = std::getenv("TRAINMAN_STORY_TRACE_AT") ? std::atol(std::getenv("TRAINMAN_STORY_TRACE_AT")) : -1;
+    const long trace_n = std::getenv("TRAINMAN_STORY_TRACE_N") ? std::atol(std::getenv("TRAINMAN_STORY_TRACE_N")) : 2;
+    for (int i = 3; i < argc; ++i) {
+        const std::string a = argv[i];
+        const auto value = [&] { return i + 1 < argc ? std::atol(argv[++i]) : 0L; };
+        if (a == "--ticks") ticks = value(); else if (a == "--level") level = int(value()); else if (a == "--heal") heal = true;
+        else if (a == "--seed") seed = std::uint64_t(value()); else if (a == "--map") start_map = int(value());
+        else if (a == "--skip-battles") skip_battles = true; else if (a == "--trace") trace = true;
+        else if (a == "--quiet") quiet_limit = value();
+        else if (a == "--carry-on") carry_on = true; else if (a == "--battle-limit") battle_limit = value();
+        else if (a == "--avoid" && i + 1 < argc) { const std::string v = argv[++i]; const auto c = v.find(':'); avoid.insert({std::atoi(v.c_str()), std::atoi(v.c_str() + (c == std::string::npos ? v.size() : c + 1))}); }
+        else if (a == "--order") order = value();
+        else if (a == "--sustain") sustain = true; else if (a == "--flee-after") flee_after = value();
+        else { std::cerr << "unknown option " << a << '\n'; return 2; }
+    }
+    try {
+        const doja::assets::Chapter chapter(doja::read_scratchpad(doja::read_local_file(std::filesystem::u8path(argv[1]), 800064)));
+        std::vector<std::string> sys;
+        for (const auto& m : doja::read_zip(doja::read_local_file(std::filesystem::u8path(argv[2]), 8 << 20)))
+            if (m.name == "sysmes.dat" && m.valid) sys = doja::assets::system_messages(m.data);
+        const auto names = doja::assets::field_names(chapter);
+        mfield::Field fld(chapter, [&](int bank, int id) {
+            mfield::Text t;
+            if (bank == 0 && id >= 0 && std::size_t(id) < names.size()) { t.text = names[std::size_t(id)].first; t.speaker = names[std::size_t(id)].second; }
+            else if (bank == 1 && id >= 0 && std::size_t(id) < sys.size()) t.text = sys[std::size_t(id)];
+            return t;
+        }, seed);
+        fld.new_game();
+        const mui::JarImages images{nullptr, nullptr, &sys};
+        fld.set_images(images);
+        mparty::Progression prog(fld.tables(), fld.party);
+        if (level > 0)
+            for (auto& m : fld.party.members) {
+                m.level = std::min(std::max(level - 1, 0), fld.party.max_level - 1);
+                m.exp = prog.level_row(m.level, 3);
+                prog.job_status(m, false);
+                m.hp = m.totals[0]; m.mp = m.totals[1];
+            }
+        fld.request_map(start_map, -1, 0, 0, 0);
+        Bot bot(fld);
+        bot.avoid = avoid; bot.order = order; bot.random_ += std::uint64_t(order) * 0x9E3779B97F4A7C15ull;
+        bot.verbose = trace ? (std::getenv("TRAINMAN_STORY_STEPS") ? 1 + std::max(1, std::atoi(std::getenv("TRAINMAN_STORY_STEPS"))) : 1) : 0;
+        std::unique_ptr<mbattle::Battle> battle;
+        int last_map = -1, battles = 0, won = 0, names_given = 0, shops = 0, formation = 0;
+        long quiet = 0, battle_ticks = 0;
+        std::uint64_t last_story = 0;
+        std::set<int> maps;
+        std::set<std::uint64_t> stories;
+        std::map<int, int> formations, lost, endless, fled;
+        std::map<std::string, std::set<int>> unported;      // what the battle port skipped, by formation
+        int last_enemy_hp = -1, unhurt = 0, flee_ticks = 0;
+        bool fleeing = false, flee_failed = false;
+        std::array<int, 13> aimed{}, hp_seen{};
+        int turn = 0;
+        std::string verdict = "ticks used up";
+        const auto restore = [&] {
+            for (int k = 0; k < 5; ++k) if (auto* m = fld.party.at(k)) { m->condition = 0; m->hp = m->totals[0]; m->mp = m->totals[1]; }
+        };
+        const auto show_battle = [&](long at) {
+            std::cout << "  battle " << formation << " frame " << at << " state " << battle->state() << " phase " << battle->phase() << ':';
+            for (const auto& a : battle->actors) if (a.f683) std::cout << " [" << a.f684 << " id " << a.f686 << " hp " << a.f694 << '/' << a.f693 << " st " << a.f721 << ']';
+            if (!battle->unported().empty()) { std::cout << " unported:"; for (const auto& u : battle->unported()) std::cout << ' ' << u; }
+            std::cout << '\n';
+        };
+        const int battle_log = std::getenv("TRAINMAN_STORY_BATTLE_LOG") ? std::atoi(std::getenv("TRAINMAN_STORY_BATTLE_LOG")) : -1;
+        std::array<int, 13> seen_hp{};
+        int seen_state = -1, seen_phase = -1;
+        long t = 0;
+        bool ended = false;
+        for (; t < ticks; ++t) {
+            if (battle) {
+                ++battle_ticks;
+                if (trace && battle_ticks % 400 == 1) show_battle(battle_ticks);
+                // Fight on every turn. An enemy that eight attacks in a row have not hurt (one
+                // that weapons cannot hurt) is passed over for another target; with none left, or
+                // when nothing has been hurt for a long while, the escape keys are held instead
+                // (3 / 9, class_20.method_1057(520)) and an open target choice is cancelled.
+                int enemy_hp = 0, fresh = 0;
+                for (std::size_t k = 5; k < battle->actors.size(); ++k) {
+                    const auto& a = battle->actors[k];
+                    if (!a.f683) continue;
+                    enemy_hp += a.f694;
+                    if (a.f694 < hp_seen[k]) aimed[k] = 0;
+                    hp_seen[k] = a.f694;
+                    if (a.f694 > 0 && aimed[k] < 8) ++fresh;
+                }
+                if (enemy_hp != last_enemy_hp) { last_enemy_hp = enemy_hp; unhurt = 0; fleeing = false; } else ++unhurt;
+                if (battle->phase() != 2 || enemy_hp <= 0) fleeing = false;   // won, lost or already leaving
+                else if (!fleeing && !flee_failed && (unhurt > flee_after || fresh == 0)) { fleeing = true; flee_ticks = 0; }
+                if (fleeing && ++flee_ticks > 900) { fleeing = false; flee_failed = true; aimed.fill(0); }   // escape is not allowed here
+                std::uint32_t press = 0;
+                if (battle_ticks % 4 == 0) {
+                    const auto* target = battle->f573 ? battle->f576 : nullptr;
+                    if (fleeing) press = battle->f573 ? mfield::keys::soft2 : 0u;
+                    else if (target && target->f687 == 1 && aimed[std::size_t(target->f684)] >= 8 && fresh > 0) press = dir_key[std::size_t(++turn % 4)];
+                    else { press = mfield::keys::confirm; if (target && target->f687 == 1) ++aimed[std::size_t(target->f684)]; }
+                }
+                battle->update(press, fleeing ? 520u : 0u);
+                if (sustain)                                                  // the party cannot fall (a tool's cheat)
+                    for (std::size_t k = 0; k < 5; ++k) { auto& a = battle->actors[k]; if (a.f683 && a.f694 > 0) a.f694 = a.f693; }
+                if (battle_log == formation) {                              // every change of HP, state and phase
+                    std::string line;
+                    for (std::size_t k = 0; k < battle->actors.size(); ++k) {
+                        const auto& a = battle->actors[k];
+                        if (a.f683 && a.f694 != seen_hp[k]) { line += " [" + std::to_string(k) + " hp " + std::to_string(seen_hp[k]) + "->" + std::to_string(a.f694) + "]"; seen_hp[k] = a.f694; }
+                    }
+                    if (battle->state() != seen_state) { line += " state " + std::to_string(battle->state()); seen_state = battle->state(); }
+                    if (battle->phase() != seen_phase) { line += " phase " + std::to_string(battle->phase()); seen_phase = battle->phase(); }
+                    if (!line.empty()) std::cout << "    frame " << battle_ticks << line << '\n';
+                }
+                for (const auto& u : battle->unported()) unported[u].insert(formation);
+                if (!battle->error().empty()) { verdict = "battle error: " + battle->error() + " (formation " + std::to_string(formation) + ")"; break; }
+                if (battle->finished()) {
+                    if (battle->next_mode() == 1) {                           // the party fell
+                        show_battle(battle_ticks);
+                        if (!carry_on) { verdict = "game over in formation " + std::to_string(formation) + " on map " + std::to_string(fld.map_id()); break; }
+                        std::cout << "tick " << t << " battle " << formation << " LOST on map " << fld.map_id() << " after " << battle_ticks << " frames; taken as won\n";
+                        ++lost[formation];
+                        battle.reset();
+                        restore();
+                        fld.skip_battle();
+                        continue;
+                    }
+                    const int flags = battle->result_flags();
+                    battle.reset();
+                    if (!(flags & 1536)) ++won;
+                    if (flags & 1024) ++fled[formation];
+                    std::cout << "tick " << t << " battle " << formation << " ended flags " << flags << " after " << battle_ticks << " frames\n";
+                    fld.finish_battle(flags);
+                    if (heal) restore();
+                } else if (battle->waiting_for_command()) {
+                    verdict = "battle stopped on something unported (formation " + std::to_string(formation) + ")"; break;
+                } else if (battle_ticks > battle_limit) {                    // Fight alone does not end it (an enemy only magic hurts, say)
+                    show_battle(battle_ticks);
+                    if (!carry_on) { verdict = "battle did not end (formation " + std::to_string(formation) + ")"; break; }
+                    std::cout << "tick " << t << " battle " << formation << " NOT ENDED on map " << fld.map_id() << " after " << battle_ticks << " frames; taken as won\n";
+                    ++endless[formation];
+                    battle.reset();
+                    restore();
+                    fld.skip_battle();
+                }
+                continue;
+            }
+            if (const auto& ui = fld.ui_request()) {
+                switch (ui->kind) {
+                case mfield::Field::battle:
+                    formation = ui->args[0]; ++battles; ++formations[formation];
+                    if (skip_battles) { fld.skip_battle(); break; }
+                    battle = std::make_unique<mbattle::Battle>(chapter, fld.tables(), fld.party, fld.rng(), images);
+                    battle->begin(mbattle::Start{ui->args, fld.battle_fixed_party()});
+                    battle_ticks = 0; last_enemy_hp = -1; unhurt = 0; fleeing = flee_failed = false; aimed.fill(0); hp_seen.fill(0);
+                    break;
+                case mfield::Field::name_input: ++names_given; fld.finish_name(ui->initial); break;
+                case mfield::Field::shop: ++shops; fld.finish_ui(); break;
+                case mfield::Field::save: case mfield::Field::chapter_save: fld.finish_ui(true); break;
+                case mfield::Field::chapter_end: verdict = "the chapter's end"; ended = true; break;
+                default: fld.finish_ui(); break;
+                }
+                if (ended) break;
+                if (battle) continue;
+            }
+            mfield::Input in;
+            const int mode = fld.mode();
+            if (mode == 131072 && fld.next_mode() == 131072 && fld.loaded()) in = bot.free_frame();
+            else if (mode == 131329) {                                         // a choice: the answers in turn
+                const int n = std::max(fld.choice_count(), 1);
+                if (bot.choice_goal < 0) { int& next = bot.answered[{fld.map_id(), bot.local(), n}]; bot.choice_goal = next % n; ++next; }
+                if (t % 2 == 0) in.held = in.pressed = in.repeat = fld.choice_cursor() == bot.choice_goal ? mfield::keys::confirm : mfield::keys::down;
+            } else if (mode == 131330) { if (t % 2 == 0) in.held = in.pressed = mfield::keys::soft2; }   // an item is asked for: none
+            else if (t % 2 == 0 && (mode & ~0xFFFF) != 0x30000 && fld.next_mode() != 131072)
+                in.held = in.pressed = mfield::keys::confirm;                  // messages (never into the first free frame: that would talk again)
+            if (mode != 131329) bot.choice_goal = -1;
+            if (trace_at >= 0 && t >= trace_at && t < trace_at + trace_n) {
+                fld.tracing = true; fld.trace.clear();
+                const bool ok = fld.update(in);
+                std::cout << "trace tick " << t << " keys " << in.held << " at " << fld.player().w[3] << ',' << fld.player().w[4] << " L" << fld.player().w[2] << ':';
+                for (const auto& line : fld.trace) std::cout << ' ' << line;
+                std::cout << " | flags0 " << fld.state.flags[0][0] << " tmp " << fld.state.variable(2, 0) << ' ' << fld.state.variable(2, 1) << ' ' << fld.state.variable(2, 2) << ' ' << fld.state.variable(2, 3) << '\n';
+                fld.tracing = false;
+                if (!ok) { verdict = "field error: " + fld.error(); break; }
+            } else
+            if (!fld.update(in)) { verdict = "field error: " + fld.error() + " (map " + std::to_string(fld.map_id()) + ")"; break; }
+            if (bot.verbose > 2) std::cout << "      t " << t << " keys " << in.held << " mode " << mode << " -> at " << fld.player().w[3] << ',' << fld.player().w[4] << " w30 " << fld.player().w[30] << " dir " << fld.player().w[23] << " pend " << bot.pending_step << '\n';
+            bot.after_frame();
+            if (fld.map_id() != last_map) {
+                last_map = fld.map_id();
+                if (maps.insert(last_map).second) quiet = 0;                // a map never seen before
+                bot.have_plan = false;
+                if (trace || quiet == 0) std::cout << "tick " << t << " map " << last_map << " at " << fld.player().w[3] << ',' << fld.player().w[4] << " (" << maps.size() << " maps seen)\n";
+            }
+            if (const std::uint64_t s = bot.story(); s != last_story) {
+                last_story = s; bot.refused.clear();
+                if (stories.insert(s).second) { quiet = 0; if (trace) std::cout << "tick " << t << " story state " << stories.size() << " on map " << fld.map_id() << '\n'; }
+            }
+            if (bot.alone > 3000) { verdict = "dead end: nothing can be reached on map " + std::to_string(fld.map_id()) + " from " + std::to_string(fld.player().w[3]) + "," + std::to_string(fld.player().w[4]); break; }
+            if (++quiet > quiet_limit) { verdict = "nothing new for " + std::to_string(quiet_limit) + " frames on map " + std::to_string(fld.map_id()); break; }
+        }
+        std::cout << "story states " << stories.size() << "\n";
+        std::cout << "stopped at tick " << t << ": " << verdict << "\nmap " << fld.map_id() << " player " << fld.player().w[3] << ',' << fld.player().w[4]
+                  << " mode " << fld.mode() << "; maps seen " << maps.size() << "; battles " << battles << " (won " << won << "); names " << names_given
+                  << "; shops " << shops << "\nparty:";
+        for (int k = 0; k < 5; ++k) if (const auto* m = fld.party.at(k)) std::cout << " [" << m->id << " L" << m->level + 1 << " hp " << m->hp << '/' << m->totals[0] << ']';
+        std::cout << "\nreturn point (op 0x5e, class_20.field_1011): " << fld.dungeon()[0] << ' ' << fld.dungeon()[1] << ' ' << fld.dungeon()[2] << ' ' << fld.dungeon()[3];
+        std::cout << "\ntried on this map (event: times):";
+        for (const auto& [key, n] : bot.tried_ever) if (key.first == fld.map_id()) std::cout << ' ' << key.second << ':' << n;
+        {
+            std::vector<int> from, prev, dist;
+            bot.reach(from, prev, dist);
+            std::cout << "\nlayer " << fld.player().w[2] << " facing " << (fld.player().w[23] & 3) << " state " << fld.player().w[30] << "; cells in reach " << std::count_if(dist.begin(), dist.end(), [](int d) { return d >= 0; })
+                      << "; steps open here:";
+            for (int d = 0; d < 4; ++d) std::cout << ' ' << fld.step_blocked(fld.player().w[2], fld.player().w[3], fld.player().w[4], d);
+            if (std::getenv("TRAINMAN_STORY_AROUND")) {                       // the cells around the player: + reached, else the attribute's low bits
+                const auto [w, h] = fld.size();
+                const int px = fld.player().w[3], py = fld.player().w[4];
+                for (int L = 0; L < 2; ++L) {
+                    std::cout << "\nlayer " << L << " around " << px << ',' << py << ':';
+                    for (int y = std::max(py - 9, 0); y <= py + 9 && y < h; ++y) {
+                        std::cout << "\n  ";
+                        for (int x = std::max(px - 14, 0); x <= px + 14 && x < w; ++x) {
+                            const int a = fld.cell_attribute(L, x, y);
+                            const bool reached = dist[std::size_t((L * h + y) * w + x)] >= 0;
+                            std::cout << (x == px && y == py && L == fld.player().w[2] ? '@' : reached ? '+' : "0123456789abcdef"[a & 15]);
+                        }
+                        std::cout << "   ";                                   // and each chip's open sides
+                        for (int x = std::max(px - 14, 0); x <= px + 14 && x < w; ++x) std::cout << "0123456789abcdef"[fld.cell_ways(L, x, y) & 15];
+                    }
+                }
+            }
+        }
+        std::cout << "\nspots now (id/kind@x,y size layer):";
+        for (const auto& s : fld.spots()) std::cout << ' ' << s.id << "/k" << s.kind << '@' << s.x << ',' << s.y << ' ' << s.w << 'x' << s.h << " L" << s.layer;
+        std::cout << "\nformations:";
+        for (const auto& [id, n] : formations) std::cout << ' ' << id << 'x' << n;
+        std::cout << "\nbattle port skipped:";
+        for (const auto& [what, where] : unported) { std::cout << " [" << what << ':'; for (int id : where) std::cout << ' ' << id; std::cout << ']'; }
+        std::cout << "\nfled from:";
+        for (const auto& [id, n] : fled) std::cout << ' ' << id << 'x' << n;
+        std::cout << "\nlost (taken as won):";
+        for (const auto& [id, n] : lost) std::cout << ' ' << id << 'x' << n;
+        std::cout << "\nnot ended (taken as won):";
+        for (const auto& [id, n] : endless) std::cout << ' ' << id << 'x' << n;
+        std::cout << '\n';
+        return verdict == "the chapter's end" ? 0 : 1;
+    } catch (const std::exception& e) { std::cout << "error " << e.what() << '\n'; return 1; }
+}

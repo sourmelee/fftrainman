@@ -352,3 +352,16 @@ local, not committed):
   `form.bin`, background `field_601/602`, BGM `field_603`, flags `field_604/607`), field mode 262144
   (transition), `class_20.method_1013(4, 3, 3)`, battle mode 4 runs `class_16.method_553` each frame;
   afterwards the field reloads the map with load mode 3 (`method_189`) and queues trigger (8, 0).
+
+## Death scripts (0.0.30)
+
+An actor whose monster has a death hook (`method_781(3, ...)`) is not killed when its HP reach 0:
+`method_667` sets `field_723` bit 28 and the script runs in mode 3. When that script ends (op 255 /
+254) the jar calls `method_667(actor, false)` — the kill without the hook — and clears `field_724`
+bit 9. The port had named this "death script end" and skipped it, so such enemies stayed at 0 HP and
+the battle never ended (formations 154 and 159 of Chapter 1; found by `trainman_story_probe`). Fixed
+in `mobile_battle_vm.cpp`. Evidence: `verify_battle.py --formation 159 --frames 600` with the party's
+HP poked to 9999 at frame 1 and both monsters' HP to 1 at frame 270, select every 4 frames: the first
+monster's death script, its death and the victory equal the jar on all 440 frames (VM state, pixels,
+sounds; the battle ends at frame 439). Before the fix the same run differed from frame 379 on. The
+earlier comparison runs (27 runs, 132 to 1,200 frames) still show no difference.

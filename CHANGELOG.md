@@ -7,6 +7,24 @@ canonical version is `VERSION` (mirrored in `CMakeLists.txt` and
 
 ## [Unreleased]
 
+## [0.0.30] - 2026-12-24
+
+### Added
+- `trainman_story_probe` (`foundation/src/story_probe.cpp`): plays a chapter natively from New Game
+  with an explorer in place of a player and reports what stops it — field or battle errors, things
+  the battle port skipped, dead ends, battles not ended. Ten exploration orders play Chapter 1 from
+  New Game to its end (map 2902): 39,188,288 frames, 160 of the 163 maps, 36,077 battles fought to
+  their end (34,742 won, 1,335 fled), nothing skipped. Doc `STORY_PROBE.md`, record
+  `trainman-story-probe-v1.json`.
+- Tool queries on the field (`mobile_field.hpp`): the events that appear, what a step from a cell
+  meets and where it leads, the open choice, a cell's attribute and open sides.
+
+### Fixed
+- Battle: an enemy with a death script never died. When that script ends (script op 255 in mode 3)
+  the jar runs `method_667` without the hook; the port had left this out, so such battles (the
+  Chapter 1 bosses of formations 154 and 159) could not be won. Compared with the jar through a
+  boss's death to the end of the battle: 440 frames, no difference.
+
 ## [0.0.29] - 2026-12-24
 
 ### Added
