@@ -1145,6 +1145,12 @@ void Field::member_mp(Member* m, int value, bool absolute) {
     m->mp = std::min(std::max(target, 0), m->totals[1]);
 }
 
+std::uint32_t Field::awaited_keys() const {
+    std::uint32_t out = 0;
+    for (const auto& w : waits_) if (w[1] == 2) for (int k = 0; k < 8; ++k) if (w[2] & 1 << k) out |= wait_keys[k];
+    return out;
+}
+
 void Field::refresh_leader() {                                              // method_293 / 294
     if (charas_[0].w[18] & 32768) return;                                   // the script gave the player another look
     const int slot = party.leader_slot();

@@ -117,6 +117,7 @@ public:
     // FFTrainman's save point (ENHANCEMENT): the field is idle — free mode, no blocking event,
     // no message, fade, menu or map change pending, the player standing still.
     bool can_save() const;
+    std::uint32_t awaited_keys() const;                              // the keys a script waits for (operation 0x67), 0 = none
     std::array<int, 4>& dungeon() { return dungeon_; }              // class_20.field_1011
     // The game's single java.util.Random (class_20.field_1035), shared with the battle.
     doja::MobileRandom& rng() { return rng_; }
