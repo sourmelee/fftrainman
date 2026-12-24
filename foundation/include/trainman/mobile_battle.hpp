@@ -280,7 +280,7 @@ private:
     static constexpr std::array<int, 2> row_commands{{3, 4}};   // field_523
     std::uint32_t k885_ = 0, k886_ = 0, k888_ = 0, k889_ = 0;
     int k890_ = 0;
-    bool buffer1_ready_ = false, unported_draw_ = false;
+    bool buffer1_ready_ = false;
     void drop_action(Actor&);               // method_738
     std::array<int, 8>& action_row(Actor&); // field_796[field_797], throwing like the jar
     void end_action(Actor&);                // method_739
@@ -351,6 +351,8 @@ private:
     int status(int field);                                      // method_792
     Actor* selected();                                          // method_793
     Actor* search(int kind, int id);                            // method_794
+    Actor* free_place();                                        // method_779
+    void join(int slot, int member);                            // class_10.method_286: into the party's formation
     bool target(int mode);                                      // method_795
     void load_targets(int slot);                                // method_796
     static void attack_bits(Actor*, int bits);                  // method_797

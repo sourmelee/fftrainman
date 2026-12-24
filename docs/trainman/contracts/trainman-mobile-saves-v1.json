@@ -1,0 +1,70 @@
+{
+ "contract": "trainman/mobile-saves-v1",
+ "edition": "Final Fantasy Legends Mobile (DoJa): Chapter 1 (app-data version 6), Chapters 3, 4, 5 and Gladiator Hall dumps",
+ "oracle_revision": "ead8b2c51698c78e43f06dcc869d0515239a8cd4",
+ "source_revision": "FFTrainman 0.0.33",
+ "inputs": {
+  "Final_Fantasy_Legends.jar": "83bca60ee71ab558e5b700f1abf6971b2e2bd87675ac911bf31e40410a811eb7",
+  "Scratchpads/Chapter1.sp": "147e1b14ec10355b8162ead14d78e732742ec841fe58077503236a38afbf73e0",
+  "Scratchpads/Chapter3.sp": "1b78a67543ff365e810a05438de3fdd136790be8202a0c693a85e4aee4169123",
+  "Scratchpads/Chapter4.sp": "8dc6aea256664c34d95ce9165109b55345066abeede17703794704ebdd36ffe5",
+  "Scratchpads/Chapter5.sp": "ea0d562853d2856b0884d93cb52b568d39a327195296549df66bbcf674845f2a",
+  "Scratchpads/ChapterGladiatorHall.sp": "1fd285436ff7ff2006e14d580e3fba42234bb59a7a50653cc903eb3d6e134351"
+ },
+ "tool": "tools/trainman/verify_saves.py --fuzz 40 (native side: trainman_party_probe --load | --inherit [--raise])",
+ "scope": "the 4,450-byte save slot: class_20.method_1091 (load) with class_10.method_185, method_1093's marks + method_1090 (write) with class_10.method_183, method_1099 (a chapter started from another chapter's save) with class_10.method_184, state 122 of method_1082 (the recommended level)",
+ "jar_run": "per chapter: boot the dump in FFOracle's JVM oracle, 40 frames; per case: method_862 (New Game state) then method_1091 on the image, or field_971[0] = image, field_968 = 1, method_1099, then for the level raise field_1085 = 122, method_1082; after a load the state is written back with method_1090",
+ "cases": {
+  "images": "the 8 valid save slots of the five dumps (Chapter1:0, Chapter3:0, Chapter4:0/1, Chapter5:0/1, ChapterGladiatorHall:0/1) and 40 random slots per chapter made from them with FFOracle's encoder (seed 20261224): random members, jobs, equipment, bags, banks, marks, place",
+  "per_chapter": {
+   "Chapter1": {
+    "cases": 48,
+    "differing": 0,
+    "kinds": "load (the Prologue takes no save)"
+   },
+   "Chapter3": {
+    "cases": 140,
+    "differing": 0,
+    "kinds": "48 load, 46 inherit, 46 raise"
+   },
+   "Chapter4": {
+    "cases": 140,
+    "differing": 0,
+    "kinds": "48 load, 46 inherit, 46 raise"
+   },
+   "Chapter5": {
+    "cases": 140,
+    "differing": 0,
+    "kinds": "48 load, 46 inherit, 46 raise"
+   },
+   "ChapterGladiatorHall": {
+    "cases": 144,
+    "differing": 0,
+    "kinds": "48 load, 48 inherit, 48 raise"
+   }
+  },
+  "total": 612,
+  "differing": 0
+ },
+ "compared": "whether the image is accepted; every field of the 20 MEMBER_STATUS objects (class_7); formation of both sides, side, member count, unlocked jobs, memory pool, gil, both bags and their order, learned magic and abilities of the sides, waiting members, options, chapter marks (field_987..991), event flag banks 1, 3, 4, 5 and variable banks 1, 3, 4, timer, return point; after a load also map, layer, x, y, direction, map name, seconds, sound registers, and the image written back, byte for byte",
+ "rng": "none consumed by these routines",
+ "timing": "not applicable (no frames)",
+ "result": "612 cases, 0 differing",
+ "verdict": "M-VERIFIED (original Mobile execution under FFOracle's JVM oracle)",
+ "found": [
+  "the jar rebuilds a member's innate ability slots after reading the learned abilities (method_908 without reset); the research decompile's load does not",
+  "method_1090 in the jar build takes one more argument (false writes marker 13)",
+  "a saved job number may lie above the twenty jobs (guests: 21, 23, 24); it is kept, not clamped"
+ ],
+ "also": {
+  "field_after_load": "verify_field.py --slot: six dump slots continued (class_10.method_177, load mode 1), 2,355 updates, no difference; --inherit: seven chapter starts from another chapter's save, 16,800 updates, no difference (record trainman/later-chapters-v1)",
+  "synthetic": "trainman_mobile_saves_contracts (round trip, checksum, slots inside a dump, carry-over rules, ftsave v4 and v3)"
+ },
+ "limitations": [
+  "the oracle is a JVM with a DoJa stub, not a handset",
+  "random slots are built by FFOracle's encoder: fields it does not model keep the base slot's bytes",
+  "inherit and raise are skipped for images whose chapter number the open chapter's table lacks (the jar reads past its table)",
+  "the server transfer of saves, the jar's own slot screens and its dialogs are not ported; FFTrainman's lists are its own (ENHANCEMENT)",
+  "FFTrainman never writes a .sp file; its own saves keep the image inside ftsave v4"
+ ]
+}

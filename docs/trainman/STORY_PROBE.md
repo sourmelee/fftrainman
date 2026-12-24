@@ -1,6 +1,8 @@
-# Story probe: Chapter 1 played through natively
+# Story probe: the chapters played through natively
 
-`trainman_story_probe` plays a chapter from New Game with an explorer in place of a player. It
+`trainman_story_probe` plays a chapter from New Game (or from a save) with an explorer in place of a
+player. Chapter 1 since 0.0.30; Chapters 3, 4 and 5, each from the clear save of the one before,
+since 0.0.33. It
 exists to find what stops the native engine between the places the frame-by-frame comparisons
 cover: a script command that is missing, a battle that cannot end, a map that cannot be left.
 
@@ -10,6 +12,7 @@ original. Frame equality is the business of `verify_field.py`, `verify_menu.py` 
 
 ```
 trainman_story_probe Chapter.sp game.jar --heal --level 30 --sustain --avoid 2:8 [--order S]
+trainman_story_probe Chapter3.sp game.jar --from ch1.sav --gear --heal --sustain --save-out ch3.sav
 ```
 
 The output holds map, event and formation ids and counts, no game text.
@@ -18,7 +21,8 @@ The output holds map, event and formation ids and counts, no game text.
 
 **Field.** It looks at the events that appear on the map now and walks (breadth-first over layer,
 x, y, with the field's own step test) to the one it has tried least in the current state: talk to
-it, bump it, step into its region, stand in it or confirm in it. The state is the story's flags and
+it, bump it, step into its region, stand in it or confirm in it. Inside a region of several cells
+(stairs, a floor that carries the party on) each step to a next cell is a choice of its own. The state is the story's flags and
 variables (banks that outlive a map), the party's members and the map's own flags, so a puzzle that
 needs two things in order is tried in every order. "Select on the spot" is one more thing to try
 (it leaves a vehicle). Aboard something that flies or sails, when nothing on its layer can be
@@ -34,11 +38,20 @@ cancels an open target choice for up to 900 frames.
 
 **Cheats**, so that weak play does not hide a stop in the engine: `--level N` raises the party's
 levels (the chapter caps at 20), `--heal` restores the party after a battle, `--sustain` keeps
-living members at full HP during one. Equipment, magic and items are never used. `--carry-on`
+living members at full HP during one, `--gear` gives each member the strongest arms of the item table
+its job can wear. Magic and items are never used. A battle of more than 8,000 frames is fled from (an enemy that
+only a spell finishes, say); one that has not ended after `--battle-limit` frames (40,000) stops the run. `--carry-on`
 (a lost or unended battle counts as won) and `--skip-battles` exist for looking past a stop.
 
 **It stops** at the chapter's end, at a field or battle error, at a dead end (nothing but "select
 on the spot" for 3,000 plans), or after `--quiet` frames (1,500,000) without a new map or state.
+
+**Starting from a save.** `--from SAVE` starts the chapter the way the original does from another
+chapter's clear save (`class_20.method_1099`; [MOBILE_SAVES.md](MOBILE_SAVES.md)); `--raise` takes
+the recommended level where the original offers it; `--resume` continues the save instead. SAVE is
+`CHAPTER.sp:SLOT` (a dump's own slot) or a file written by `--save-out FILE`: the chapter's clear
+save as a 4,450-byte slot image, taken at the save the chapter's last script asks for. Such files
+hold names and progress and stay local.
 
 ## Result on Chapter 1 (0.0.30)
 
@@ -71,6 +84,34 @@ data, not a fault: the party's attacks land and do 0.
 `--heal --level 30 --sustain --teleport 3 --order 0..9`: all ten reach the chapter's end again
 (46,770,662 frames, 40,208 battles, nothing skipped). Orders 2, 4, 6 and 8 enter the pocket of map 1804
 and leave it by Teleport once each.
+
+## Chapter to chapter (0.0.33)
+
+`--gear --heal --sustain --teleport 3 --carry-on --battle-limit 12000`, each chapter from the clear
+save of the one before (`--save-out` / `--from`; Chapter 4 with `--raise`):
+
+| Chapter | Order | Frames | Maps seen | Battles | Won | Fled | End |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | 1 | 3,511,618 | 160 | 3,295 | 3,295 | 0 | reached |
+| 3 | 1 | 8,164,978 | 118 | 9,895 | 9,895 | 0 | reached |
+| 4 | 0 | 606,146 | 99 | 707 | 707 | 0 | reached |
+| 4 | 2 | 788,942 | 100 | 1,052 | 1,052 | 0 | reached |
+| 5 | 0 | 629,416 | 85 | 289 | 277 | 12 | reached |
+| 3 | 0 | 2,629,855 | 84 | 2,396 | 2,396 | 0 | not reached: nothing new for 1,500,000 frames, map 800 |
+| 5 | 6 | 1,506,445 | 17 | 3 | 3 | 0 | not reached: nothing new for 1,500,000 frames, map 106 |
+
+No field error, no battle error, no battle lost or cut short, nothing skipped by the battle port. The
+two orders that did not finish went round in known places while another order passed there; this is
+taken to be the explorer, but was not traced to its cause. Chapter 5's fled battles are formations
+33, 34, 36, 37 and 39; formation 37 holds a boss that revives itself unless a certain spell or job
+finishes it, which equals the jar.
+
+Chapter 1 again with the changed explorer (`--heal --level 30 --sustain --teleport 3`):
+orders 0, 1, 2, 3, 5 and 9 reach the end (18,816,530 frames, 15,963 battles). Orders 4, 6, 7 and 8 were
+still running, without an error, when their 420 seconds were up (128 to 133 maps seen). In 0.0.31
+all ten finished. The difference is the airship: it can no longer fly on where the original stops
+it, so the explorer needs longer to land, and each search over the second world map (31,450
+cells) is slow. That these four orders would finish has not been shown.
 
 ## What it found
 

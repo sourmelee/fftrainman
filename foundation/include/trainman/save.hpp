@@ -11,8 +11,8 @@
 // models (map, position, facing, event banks, options). Format contract ftsave-v1/ftopt-v1,
 // FFTrainman-defined (ENHANCEMENT); nothing here claims original behaviour. ftsave v2 (0.0.8)
 // added the layer, party, gil and return point; v3 (0.0.10) stores the whole GameState
-// (every MEMBER_STATUS field, both sides' slots, gil, inventories, learned bits). Older
-// versions are refused as unsupported.
+// (every MEMBER_STATUS field, both sides' slots, gil, inventories, learned bits); v4 (0.0.33)
+// adds the original slot image. v3 is still read, older versions are refused as unsupported.
 namespace trainman::save {
 using doja::Bytes;
 constexpr int slot_count = 3;
@@ -26,6 +26,11 @@ struct Game {
     // The Mobile field's persistent state: class_20 party / inventory statics, return point.
     mparty::GameState party;
     std::array<int, 4> dungeon{};
+    // v4: the same moment as the original's 4,450-byte save slot (msave::save), so that a later
+    // chapter can take the party over; and whether the save was made where the original has none
+    // (pause menu, suspend), which loads the way its suspend record does.
+    Bytes image;
+    bool anywhere = true;
 };
 Bytes encode(const Game&);
 Game decode(const Bytes&);              // throws std::runtime_error on any structural error

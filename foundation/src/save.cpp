@@ -1,4 +1,5 @@
 #include "trainman/save.hpp"
+#include "trainman/mobile_saves.hpp"
 #include <fstream>
 #include <stdexcept>
 #include <type_traits>
@@ -7,7 +8,7 @@ namespace trainman::save {
 namespace {
 constexpr char game_magic[8] = {'F', 'T', 'S', 'A', 'V', 'E', '0', '1'};
 constexpr char options_magic[8] = {'F', 'T', 'O', 'P', 'T', '0', '0', '1'};
-constexpr std::uint16_t game_version = 3, options_version = 2;   // options 1: no volume
+constexpr std::uint16_t game_version = 4, options_version = 2;   // game 3: no slot image; options 1: no volume
 constexpr std::size_t max_file = 256 * 1024;
 
 struct Writer {
@@ -142,14 +143,17 @@ Bytes encode(const Game& g) {
     Put put{w};
     visit(put, const_cast<mparty::GameState&>(g.party));
     for (int v : g.dungeon) w.i32(v);
+    w.u8(g.anywhere ? 1 : 0);
+    w.u16(unsigned(g.image.size()));
+    w.b.insert(w.b.end(), g.image.begin(), g.image.end());
     return w.finish();
 }
 Game decode(const Bytes& data) {
-    Reader r(data, game_magic, game_version);
+    Reader r(data, game_magic, game_version, 3);
     Game g;
     g.chapter_crc = r.u32();
     g.map = r.i32(); g.layer = int(r.u8()); g.x = r.i32(); g.y = r.i32();
-    if (g.layer > 1) throw std::runtime_error("save_bad_layer");
+    if (g.layer > 3) throw std::runtime_error("save_bad_layer");
     g.facing = int(r.u8());
     if (g.facing > 3) throw std::runtime_error("save_bad_facing");
     if (g.map < 0 || g.x < 0 || g.y < 0 || g.x > 4096 || g.y > 4096) throw std::runtime_error("save_bad_position");
@@ -166,6 +170,14 @@ Game decode(const Bytes& data) {
     visit(get, g.party);
     validate(g.party);
     for (int& v : g.dungeon) v = r.i32();
+    if (r.version_read >= 4) {
+        const unsigned anywhere = r.u8(), size = r.u16();
+        if (anywhere > 1 || (size != 0 && size != msave::slot_size)) throw std::runtime_error("save_bad_image");
+        g.anywhere = anywhere != 0;
+        g.image.resize(size);
+        for (auto& b : g.image) b = std::uint8_t(r.u8());
+        if (size != 0 && !msave::valid(g.image)) throw std::runtime_error("save_bad_image");
+    }
     r.end();
     return g;
 }

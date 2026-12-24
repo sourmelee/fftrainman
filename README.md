@@ -1,8 +1,8 @@
-# FFTrainman v0.0.32
+# FFTrainman v0.0.33
 
 Independent preservation engine for Final Fantasy Legends Mobile (DoJa).
 It reads your own recovered JAR and scratchpads natively and offers a walkable field
-prototype with a title screen, native saves and a native port of the Mobile field engine. New Game runs Chapter 1's own scripts to free play on the 3D world map; battles play to their end with Fight, spells and items, including victory, treasure and level-ups; the chapter's own music and sound effects play; the original's menus, shops and name entry run natively. Verification is scoped per contract.
+prototype with a title screen, native saves and a native port of the Mobile field engine. New Game runs Chapter 1's own scripts to free play on the 3D world map; Chapters 3, 4 and 5 start from the clear save of an earlier chapter, as in the original; battles play to their end with Fight, spells and items, including victory, treasure and level-ups; the chapter's own music and sound effects play; the original's menus, shops and name entry run natively. Verification is scoped per contract.
 
 **Continuing development? Start with [HANDOFF.md](HANDOFF.md).** Changes: [CHANGELOG.md](CHANGELOG.md).
 
@@ -22,7 +22,7 @@ Scene export is disabled with the option. See [the contract](HANDOFF.md#reviewed
 ## Play the prototype
 
 Ready-made Windows and Linux builds: [Releases](https://github.com/sourmelee/fftrainman/releases)
-(bring your own `Chapter1.sp` and `Final_Fantasy_Legends.jar`; see `README-RELEASE.txt` in the
+(bring your own chapter `.sp` files and `Final_Fantasy_Legends.jar`; see `README-RELEASE.txt` in the
 package). To build it yourself: [BUILDING.md](BUILDING.md).
 
 On the prepared Windows checkout (built with SDL2, see [BUILD.md](docs/trainman/BUILD.md)):
@@ -55,13 +55,12 @@ menu, cancel); C the left soft key (volume, save points, sorting); Q and E the p
 | RNG | DoJa Rand | M-VERIFIED, [RNG_VERIFICATION.md](docs/trainman/RNG_VERIFICATION.md) |
 | Audio | The chapter's own snd.dat in the game: the jar's sound class (requests, volumes, fades) and a streaming MFi player with seamless loops; title, field scripts and battles; volume option. Timbre: two-operator FM per GM family (an approximation) | Battle sound calls M-VERIFIED (319 jar events); MFi layout M-ASSET; timbre unverified, [AUDIO.md](docs/trainman/AUDIO.md) |
 | Party state | Members, jobs, equipment, abilities and New Game from the chapter's own data | New Game M-VERIFIED against the original jar, [PARTY_STATE.md](docs/trainman/PARTY_STATE.md) |
-| Mobile field runtime | The jar's frame loop and event VM with every opcode Chapter 1 uses: map changes, charas and collision, messages, choices, effects, fades, shake, far backdrops, 3D view with the minimap, party | M-VERIFIED on all 163 Chapter 1 maps, [MOBILE_FIELD_RUNTIME.md](docs/trainman/MOBILE_FIELD_RUNTIME.md) |
-| Title, New Game, saves, options | The jar's title, Chapter 1 to the world map, native save slots (v3), name entry, options; the jar's screen change (bars, fades) between title and game | Title picture and screen change M-VERIFIED; save format and options ENHANCEMENT, [TITLE_AND_SAVES.md](docs/trainman/TITLE_AND_SAVES.md) |
-| Battles (layers 1-3d) | Start, setup and screen; battle-script VM and ATB; monsters' attacks and magic, damage, palettes; the command window, targets, party Fight, spells, items, abilities and hand changes; status effects; scripted presentation (palettes, fades, effects, shakes, transforms, moves) and the bottom message; victory, treasure, level-ups, defeat and escape | M-VERIFIED, [BATTLE.md](docs/trainman/BATTLE.md) |
+| Mobile field runtime | The jar's frame loop and event VM with every opcode the six dumps use: map changes, charas and collision, messages, choices, effects, fades, shake, far backdrops, 3D view with the minimap, party | M-VERIFIED on all 163 Chapter 1 maps and on every map of Chapters 3, 4 and 5 (126, 115, 104), [MOBILE_FIELD_RUNTIME.md](docs/trainman/MOBILE_FIELD_RUNTIME.md), [LATER_CHAPTERS.md](docs/trainman/LATER_CHAPTERS.md) |
+| Original save slots, chapter to chapter | The 4,450-byte slot read and written; a chapter started from another chapter's clear save, with the recommended level; in the game: New Game in Chapters 3-5 from a clear save, Load Game from the dump's own slots | M-VERIFIED (612 cases against the jar, byte for byte); the lists are ENHANCEMENT, [MOBILE_SAVES.md](docs/trainman/MOBILE_SAVES.md) |
+| Title, New Game, saves, options | The jar's title, Chapter 1 to the world map, native save slots (v4, with the original slot image inside), name entry, options; the jar's screen change (bars, fades) between title and game | Title picture and screen change M-VERIFIED; save format and options ENHANCEMENT, [TITLE_AND_SAVES.md](docs/trainman/TITLE_AND_SAVES.md) |
+| Battles (layers 1-3d) | Start, setup and screen; battle-script VM and ATB; monsters' attacks and magic, damage, palettes; the command window, targets, party Fight, spells, items, abilities and hand changes; status effects; scripted presentation (palettes, fades, effects, shakes, transforms, moves) and the bottom message; guests joining; victory, treasure, level-ups, defeat and escape | M-VERIFIED on Chapter 1 and on battles of Chapters 3, 4, 5 and the Gladiator Hall, [BATTLE.md](docs/trainman/BATTLE.md) |
 | Palettes | class_2 fades, blends and transforms; field palette ops 0x27..0x29 on live picture slots | 400/400 jar vectors; field intro M-VERIFIED, [PALETTE.md](docs/trainman/PALETTE.md) |
 | Effect engine | Battle effects and the title logo (`btlefc.dat`, `btlanm.dat`) | Title M-VERIFIED, effect frames M-ASSET, [EFFECTS.md](docs/trainman/EFFECTS.md) |
-| Battle | In progress: damage/hit/status routines match the original jar's vectors; playable with Fight; magic, items and the victory stop with a debug continue | [BATTLE.md](docs/trainman/BATTLE.md) |
-| Menus | Not started | — |
 
 ## Ground rules
 

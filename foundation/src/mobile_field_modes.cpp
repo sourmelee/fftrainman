@@ -4,6 +4,7 @@
 // Names in comments are the decompile's; evidence: docs/trainman/MOBILE_FIELD_RUNTIME.md.
 #include "trainman/mobile_field.hpp"
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <stdexcept>
 
@@ -35,8 +36,9 @@ bool Field::update(const Input& in) {
         if (ui_ || (!loaded() && !pending_)) return true;                   // class_5 / class_16 run instead
         input_ = in;
         ++updates_;
+        bool group = false;
         if (mode_request_ != mode_) {                                       // method_194: enter the requested mode
-            const bool group = (mode_request_ & ~0xFFFF) != (mode_ & ~0xFFFF);
+            group = (mode_request_ & ~0xFFFF) != (mode_ & ~0xFFFF);
             previous_mode_ = mode_; mode_ = mode_request_; mode_owner_ = owner_request_;
             if (group && (mode_ & ~0xFFFF) == 0x30000) state.set_variable(0, c(40), mode_ & 0xFFFF);
         }
@@ -54,7 +56,7 @@ bool Field::update(const Input& in) {
             case 3: clear_vars(2); break;
             default: break;
             }
-            load_map(t);
+            load_map(t, group);
             frame_ = 0;                                                     // field_319 = 0
             if (t.mode == 2) queue(31, 0);
             state.set_variable(0, c(39), t.mode);                           // method_395(0, const[39], mode)
@@ -267,7 +269,12 @@ void Field::mode_battle() {                                                 // m
         } else set_mode_request(262146, 0);
         break;
     }
-    case 262145: if (++transition_ >= encounter_[1]) set_mode_request(262146, 0); break;
+    case 262145:
+        if (++transition_ >= encounter_[1]) set_mode_request(262146, 0);
+        star_.clear();                                                      // the star of type 2 is painted with the game's Random (method_181)
+        if (encounter_[0] == 2)
+            for (int k = 0; k < 2 * c(128); ++k) star_.push_back(rng_.rand(int(std::sqrt(128.0f) * 10.0f) / 2));
+        break;
     case 262146:
         ui_ = next_ui_ ? *next_ui_ : UiRequest{};
         ui_->kind = battle;
@@ -415,6 +422,7 @@ void Field::extra_command(const Bytes& c) {
         break;
     case 0x05: case 0x33: case 0x45: case 0x46: case 0x47: case 0x48: case 0x49: case 0x4a: case 0x4b: case 0x4c: case 0x4d: case 0x4e:
     case 0x52: case 0x56: case 0x58: case 0x59: case 0x5b: case 0x5d: case 0x5f: case 0x60: case 0x62: case 0x63: case 0x65: case 0x6a:
+    case 0x0a: case 0x0f: case 0x19: case 0x1c: case 0x1d: case 0x1e: case 0x2d: case 0x44:
         break;                                                              // no operation in the jar (0x52 opens a web page)
     case 0x06: {                                                            // the event timer
         const int what = c.at(1);
@@ -451,10 +459,33 @@ void Field::extra_command(const Bytes& c) {
         }
         break;
     }
+    case 0x0b: {                                                            // give a member an unlocked job
+        int v[2]; masked_s16(c, 1, 2, v);
+        mparty::Progression p(tables(), party);
+        if (v[0] >= 0 && v[0] < 20 && p.job_unlocked(v[1])) p.change_job(party.members[std::size_t(v[0])], v[1], true);
+        break;
+    }
+    case 0x0c: {                                                            // a member's five battle commands, as they are
+        const int who = c.at(1);
+        if (who >= 20) break;
+        Member& m = party.members[std::size_t(who)];
+        for (int k = 0; k < 5; ++k) m.f236[std::size_t(k)] = c.at(std::size_t(2 + k));
+        m.ability_selection &= 0x80;
+        break;
+    }
     case 0x0d: {                                                            // learn / forget an ability
         const int id = c.at(2), fl = c.at(3);
-        if (fl & 2) set_bit(party.side_abilities[std::size_t(party.item_side)], id, fl & 1);
-        else set_bit(member_at(c.at(1)).ability_bits, id, fl & 1);
+        mparty::Progression p(tables(), party);
+        if (id >= 128) break;
+        if (fl & 2) {                                                       // the whole side: everyone's status again
+            set_bit(party.side_abilities[std::size_t(party.item_side)], id, fl & 1);
+            for (int k = 0; k < party.member_count; ++k) p.job_status(party.members[std::size_t(k)], false);
+        } else {                                                            // one member: the job's own abilities, then the status
+            auto& m = member_at(c.at(1));
+            set_bit(m.ability_bits, id, fl & 1);
+            p.innate_slots(m, false);
+            p.job_status(m, false);
+        }
         break;
     }
     case 0x0e: {                                                            // learn / forget a spell
@@ -470,6 +501,13 @@ void Field::extra_command(const Bytes& c) {
         bool clear = true;                                                  // method_292
         for (int k = 0; k < 5; ++k) if (const Member* m = party.at(k)) clear &= !(m->condition & 192);
         if (!clear) for (int k = 0; k < 5; ++k) member_condition(party.at(k), 192, false, true);
+        break;
+    }
+    case 0x1a: {                                                            // a member's field record and picture
+        int v[3]; masked_s16(c, 1, 3, v);
+        Member& m = member_at(v[0]);
+        m.record = std::int8_t(v[1]); m.sheet = std::int8_t(v[2]);
+        if (party.slot_of(v[0]) == party.member_at(party.leader_slot())) refresh_leader();   // a slot against a member, as the jar compares them
         break;
     }
     case 0x25: effect_start(c); break;
@@ -558,6 +596,7 @@ void Field::extra_command(const Bytes& c) {
     }
     case 0x5c: { Member& m = member_at(c.at(1)); if (c.at(2)) m.ability_selection |= 128; else m.ability_selection &= ~128; break; }
     case 0x61: gate_ = {1, 1, c.at(1), c.at(2) + 2}; wait(10, 0, 327680, true); break;   // method_434
+    case 0x6f: mparty::Progression(tables(), party).merge_sides(); break;
     case 0x6d: set_bit(party.unlocked_jobs, c.at(2) < 20 ? c.at(2) : -1, c.at(3) & 1); break;
     case 0x70: {                                                            // menu rows on / off
         const int on = s16(c, 1), mask = s16(c, 3);

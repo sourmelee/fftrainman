@@ -1,4 +1,5 @@
 #pragma once
+#include "trainman/mobile_saves.hpp"
 #include "trainman/mobile_party.hpp"
 #include "trainman/mobile_ui.hpp"
 #include "trainman/field_events.hpp"
@@ -88,6 +89,15 @@ public:
     const mdata::Tables& tables() const;
     // New Game party state (class_20.method_860 + method_932), jar-verified (verify_party.py).
     void new_game();
+    int start_map() const;                                           // class_20.field_943
+    // The original's save slots (mobile_saves.hpp). slot_state: what a save of this moment holds
+    // besides the party and the event banks. continue_slot: load a slot image of this chapter and
+    // enter its map (class_10.method_177, load mode 1). start_from: begin the chapter with earlier
+    // chapters' saves (class_20.method_1099), raise = with the recommended level.
+    msave::Slot slot_state(int seconds) const;
+    bool continue_slot(const doja::Bytes& image, int* seconds = nullptr);
+    bool start_from(const std::vector<doja::Bytes>& images, bool raise = false);
+    int save_flags = 0, chapters_played = 0;                         // class_20.field_989, 991
     // Screens the field hands to the shell (modes 196608.., 262144.., 1048576..). The field stays
     // frozen until the shell reports the end with finish_ui / finish_name / finish_battle.
     enum Screen { name_input = 1, battle = 2, menu = 3, party_swap = 4, shop = 5, help = 6, save = 7, chapter_save = 8, chapter_end = 9 };
@@ -272,12 +282,14 @@ private:
     int run_filter(int constant);                               // method_461
     std::int32_t item_query(int id, int group, int sel) const;  // method_411
     std::int32_t member_query(int member, int group, int sel) const;   // method_407 target 4
+    void take(const msave::Slot&);
     int timer_flags_ = 0, timer_show_ = 0;                      // field_277, field_279
     bool gil_window_ = false;                                   // field_290
     mui::JarImages jar_{};
     std::array<int, 4> dungeon_{};
     std::array<int, 2> encounter_{0, 15};                            // field_432 [0] type, [2] frames
     int transition_ = 0;                                        // field_432[1]
+    std::vector<int> star_;                                     // this frame's draws for the star of transition type 2
     mutable std::array<Image, 2> blur_;                         // class_0's work images for the blurred transitions
     void draw_field(Image& screen, const field::PanelFont& font, bool player) const;
 
@@ -330,7 +342,7 @@ private:
     bool flag(int bits) const { return (flags_ & bits) != 0; }
     [[noreturn]] void fail(const std::string&);
 
-    void load_map(const Transition&);
+    void load_map(const Transition&, bool fresh);
     // events
     bool appears(const Event&) const;                           // method_446
     int event_index(int id) const;                              // method_450
@@ -350,6 +362,7 @@ private:
     void member_hp(Member*, int value, bool absolute);                // method_488
     void member_mp(Member*, int value, bool absolute);                // method_489
     int battle_flags_ = 0;                                      // class_16.field_608 (debug skip leaves it 0 = won)
+    std::array<int, 5> battle_slots_{};      // the party when the battle began
     int timer_ = 0;                                             // field_278
     int indirect(bool on, int v) const { return on ? state.variable(2, v) : v; }
     void masked_u8(const Bytes&, int at, int n, int* out) const;    // method_483
@@ -363,7 +376,8 @@ private:
     void set_mode(Chara&, int mode);                            // method_226
     bool step(Chara&);                                          // method_230
     bool busy(const Chara& ch) const { return ch.w[17] < ch.w[26]; }   // method_235
-    int open_dirs(Chara&, int mask);                            // method_237/238
+    int open_dirs(Chara&, int mask);
+    int open_dirs(Chara&, int layer, int x, int y, int mask);                            // method_237/238
     int pick_dir(int mask);                                     // method_239
     void next_command(Chara&);                                  // method_241
     void act(Chara&, int action);                               // method_244

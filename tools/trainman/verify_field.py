@@ -27,6 +27,9 @@ def main():
     ap.add_argument("--tour", help="FIRST:EVERY:MAP,MAP,... = enter the next map every EVERY frames (default entry)")
     ap.add_argument("--goto", action="append", default=[]); ap.add_argument("--set", action="append", default=[], help="FRAME:flag|var:bank:index:value")
     ap.add_argument("--menus", action="store_true", help="leave menus and save screens to the key script")
+    ap.add_argument("--slot", type=int, help="continue from this save slot of the chapter's dump instead of New Game (class_20.method_1094, class_10.method_177)")
+    ap.add_argument("--inherit", help="CHAPTER:SLOT = start the chapter from another dump's save (class_20.method_1099, class_10.method_176)")
+    ap.add_argument("--raise", dest="level", action="store_true", help="with --inherit: take the recommended level (load screen state 122)")
     ap.add_argument("--reuse", action="store_true", help="compare again with the recorded run")
     a = ap.parse_args()
     out = Path(a.out); out.mkdir(parents=True, exist_ok=True)
@@ -65,6 +68,11 @@ def schedule(spec, k):
     return held, new or None
 
 
+def slot_image(a, chapter, slot):
+    body = (Path(a.game) / "Scratchpads" / (chapter + ".sp")).read_bytes()[64:]
+    return body[128 + slot * 4450:128 + (slot + 1) * 4450]
+
+
 def record(a, rec, out):
     sys.path.insert(0, a.oracle)
     from ffd.mobile import jvm as J
@@ -80,9 +88,24 @@ def record(a, rec, out):
     jvm = J.MobileJVM(jar=game / "Final_Fantasy_Legends.jar")
     t = threading.Timer(3000, jvm.proc.kill); t.daemon = True; t.start()
     jvm.boot(game / "Scratchpads" / (a.chapter + ".sp"), seed=1)
-    jvm.step(180); jvm.press("select", 10); jvm.press("up", 10); jvm.press("select", 1)
     g = lambda n, d=3: jvm.get(F(n), depth=d)
-    while g("class_20.field_897") != 3 or g("class_10.field_314") != 65536:
+    M = lambda n: index["methods"][n]
+    if a.slot is not None or a.inherit:                                        # past the title's menus, as they leave the state
+        jvm.step(180); jvm.press("select", 10)
+        jvm.call(*M("class_20.method_862"))
+        if a.slot is not None:
+            if not jvm.call(*M("class_20.method_1094"), a.slot)["ret"]: raise SystemExit("the jar refused the slot")
+            jvm.call(*M("class_10.method_177")); jvm.call(*M("class_20.method_1013"), 3, 0, 3)
+        else:
+            chapter, slot = a.inherit.split(":")
+            jvm.set(F("class_20.field_971") + [0], list(slot_image(a, chapter, int(slot)))); jvm.set(F("class_20.field_968"), 1)
+            if not jvm.call(*M("class_20.method_1099"))["ret"]: raise SystemExit("the jar refused the save")
+            if a.level:
+                jvm.set(F("class_20.field_1085"), 122); jvm.set(F("class_20.field_1058"), 100); jvm.call(*M("class_20.method_1082"))
+            jvm.call(*M("class_10.method_176"), g("class_20.field_943"))
+    else:
+        jvm.step(180); jvm.press("select", 10); jvm.press("up", 10); jvm.press("select", 1)
+    while g("class_20.field_897") != 3 or g("class_10.field_314") & ~0xFFFF != 65536:
         jvm.step(1)
     jvm.rng(seed=SEED, reset_count=True)
     gotos = {int(s.split(":")[0]): [int(v) for v in s.split(":")[1].split(",")] for s in a.goto}
@@ -121,6 +144,7 @@ def record(a, rec, out):
             bgm = jvm.call(m44[0], m44[1], m44[2]).get("ret")
             held, new = schedule(a.keys, k)
             jvm.step(1, input=[[0, held, new]])
+            if bgm and not jvm.call(m44[0], m44[1], m44[2]).get("ret"): bgm = False    # the end of a track is reported at the start of the frame
             r = dict(zip(names, jvm.batch(ops)))
             r = {q: (v.get("ret", v.get("value", v)) if isinstance(v, dict) and ("ret" in v or "value" in v) else v) for q, v in r.items()}
             if r["class_20.field_897"] == 4:                                   # a battle: ended as won
@@ -200,6 +224,10 @@ def compare(a, rec, out):
     game = Path(a.game)
     env = dict(os.environ, TRAINMAN_FIELD_INPUT=str(out / "input.txt"), TRAINMAN_FIELD_OBSERVE=str(out / "native.jsonl"), TRAINMAN_FIELD_SEED=str(SEED))
     if any(r.get("shot") for r in rows): env["TRAINMAN_FIELD_DRAW"] = "1"
+    if a.slot is not None or a.inherit:
+        chapter, slot = (a.chapter, a.slot) if a.slot is not None else a.inherit.split(":")
+        (out / "start.slot").write_bytes(slot_image(a, chapter, int(slot)))
+        env["TRAINMAN_FIELD_START"] = f'{"slot" if a.slot is not None else "inherit"} {out / "start.slot"}{" raise" if a.level else ""}'
     p = subprocess.run([a.native, str(game / "Scratchpads" / (a.chapter + ".sp")), str(game / "Final_Fantasy_Legends.jar"), a.font, "0", "0", "0", str(out / "native")],
                        env=env, capture_output=True, text=True)
     print(p.stdout.strip(), p.stderr.strip())
@@ -221,7 +249,7 @@ def compare(a, rec, out):
                     d = [(i, u, v) for i, (u, v) in enumerate(zip(s[key], q.get(key, []))) if u32([u]) != u32([v])][:8] if len(x) == len(y) else (s[key][:14], q.get(key, [])[:14])
                     print(f'frame {r["k"]} map {s["350"][0]} field {key}: (index, jar, native) {d}')
     print("maps", maps)
-    json.dump({"contract": "trainman/mobile-field-runtime-v2", "keys": a.keys, "tour": a.tour, "goto": a.goto, "frames": a.frames, "seed": SEED,
+    json.dump({"contract": "trainman/mobile-field-runtime-v2", "keys": a.keys, "tour": a.tour, "goto": a.goto, "start": f"slot {a.slot}" if a.slot is not None else f"inherit {a.inherit}{' raise' if a.level else ''}" if a.inherit else "new game", "frames": a.frames, "seed": SEED,
                "updates": len(rows), "compared": min(len(rows), len(native)), "maps": maps, "differing": {k: [len(v), v[0]] for k, v in bad.items()}},
               open(out / "report.json", "w"), indent=1)
     print(f"updates {len(rows)} compared {min(len(rows), len(native))}; differing fields:", {k: (len(v), v[0]) for k, v in bad.items()} or "none")

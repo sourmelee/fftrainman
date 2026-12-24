@@ -200,6 +200,17 @@ Actor* Battle::search(int kind, int id) {                                 // met
     default: return nullptr;
     }
 }
+Actor* Battle::free_place() {                                             // method_779
+    for (int k = 0; k < 5; ++k) if (!actors[std::size_t(k)].f683) return &actors[std::size_t(k)];
+    return nullptr;
+}
+void Battle::join(int slot, int member) {                                 // class_10.method_286 / 288
+    if (slot < 0 || slot >= 5 || member < 0 || member >= 20 || g_.slot_of(member) != -1) return;
+    const auto* held = g_.at(slot);
+    const int row = held ? held->row : 0;
+    g_.slots[std::size_t(g_.side)][std::size_t(slot)] = member;
+    g_.members[std::size_t(member)].row = row;
+}
 void Battle::set_flag(int bank, int key, bool on) {                       // method_786
     Actor* a = selected();
     switch (bank) {
@@ -871,7 +882,26 @@ bool Battle::script_run() {
             if (Actor* a = selected()) queue_action(*a, 29, false);
             yield = true; go = false;
             break;
-        case 61: pc += 1; unported("guest"); break;
+        case 61: {                                                        // GUEST_JOIN: a member steps into a free place
+            const int member = u8(b, pc++);
+            Actor* a = search(1, member) ? nullptr : free_place();
+            if (!a) break;
+            join(a->f684, member);
+            party_actor(*a, member);
+            f608 |= 8192; ++f612;
+            mfx::Obj& o = *gfx[std::size_t(a->f684)].obj;
+            drop_action(*a);
+            a->f812 = 0;
+            pose(*a);
+            hide_overlay(*a);
+            a->f813 = a->f716 == 0 ? 200 : 220;                           // method_656
+            o.anchor(a->f813, a->f814);
+            o.place(a->f813 + 64, a->f814);
+            home(*a, 7, true);
+            if (f607 & 4) { o.pic.set_flag(1); gfx[std::size_t(a->f684)].overlay.set_flag(1); }
+            start_turn(*a);
+            break;
+        }
         case 104: {                                                       // COMMAND
             const int command = u8(b, pc++);
             if (Actor* a = selected()) {

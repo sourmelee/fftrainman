@@ -117,6 +117,29 @@ std::string cp932_to_utf8(const std::uint8_t* data, std::size_t size) {
     return out;
 }
 
+Bytes utf8_to_cp932(const std::string& s) {
+    static const std::vector<std::pair<std::uint32_t, unsigned>> codes = [] {      // (scalar, code); the lowest code wins
+        std::vector<std::pair<std::uint32_t, unsigned>> v;
+        for (std::size_t k = 0; k < cp932_pair_count; ++k) v.emplace_back(cp932_pairs[k][1], unsigned(cp932_pairs[k][0]));
+        std::stable_sort(v.begin(), v.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
+        return v;
+    }();
+    Bytes out;
+    for (std::size_t i = 0; i < s.size();) {
+        const unsigned b = static_cast<unsigned char>(s[i]);
+        const std::size_t n = b < 0x80 ? 1 : b >= 0xF0 ? 4 : b >= 0xE0 ? 3 : 2;
+        if (i + n > s.size()) break;
+        std::uint32_t c = n == 1 ? b : b & (0xFFu >> (n + 1));
+        for (std::size_t k = 1; k < n; ++k) c = c << 6 | (static_cast<unsigned char>(s[i + k]) & 63u);
+        i += n;
+        if (c < 0x80) { out.push_back(std::uint8_t(c)); continue; }
+        if (c >= 0xFF61 && c <= 0xFF9F) { out.push_back(std::uint8_t(c - 0xFF61 + 0xA1)); continue; }
+        const auto it = std::lower_bound(codes.begin(), codes.end(), c, [](const auto& a, std::uint32_t v) { return a.first < v; });
+        if (it != codes.end() && it->first == c) { out.push_back(std::uint8_t(it->second >> 8)); out.push_back(std::uint8_t(it->second)); }
+    }
+    return out;
+}
+
 bool has_tags(const std::string& s) { return s.find('<') != std::string::npos || s.find('>') != std::string::npos; }
 
 std::string expand_tags(const std::string& s, TagResolver resolve, const void* context) {

@@ -43,6 +43,8 @@ def main():
     parser.add_argument("--mobile", required=True)
     parser.add_argument("--probe", required=True, help="trainman_battle_probe")
     parser.add_argument("--output", required=True)
+    parser.add_argument("--chapter", default=None, help="CHAPTER:SLOT = another chapter: continue from its dump's save slot and start --formation there (class_20.method_1094, class_10.method_177, 281)")
+    parser.add_argument("--inherit", default=None, help="with --chapter CHAPTER: start it from another dump's save SOURCE:SLOT instead (class_20.method_1099)")
     parser.add_argument("--frames", type=int, default=60)
     parser.add_argument("--formation", type=int, default=None, help="replace the world-map battle's formation (method_810)")
     parser.add_argument("--bag", default="", help="put items into the jar's bag at the battle frame: id:count,...")
@@ -71,7 +73,8 @@ def main():
     if git("rev-parse", "HEAD") != PIN or git("status", "--porcelain", "--untracked-files=no"):
         parser.error("expected clean pinned FFOracle checkout")
     jar = mobile / "Final_Fantasy_Legends.jar"
-    sp = mobile / "Scratchpads" / "Chapter1.sp"
+    chapter = (args.chapter or "Chapter1").split(":")
+    sp = mobile / "Scratchpads" / f"{chapter[0]}.sp"
     inputs = [jar, sp]
 
     def hashes():
@@ -99,16 +102,34 @@ def main():
     try:
         jvm.boot(sp, seed=1)
         jvm.step(180)
-        for k in TITLE_KEYS:
-            jvm.step(10, input=[[0, None, [k]]] if k else None)
         dirs = [J.KEY_UP, J.KEY_LEFT, J.KEY_DOWN, J.KEY_RIGHT]
         walked = 0
+        if args.chapter:                                     # another chapter: from a save slot, no walk
+            M = lambda n: index["methods"][n]
+            jvm.press("select", 10)
+            jvm.call(*M("class_20.method_862"))
+            if args.inherit:
+                source, slot = args.inherit.split(":")
+                body = (mobile / "Scratchpads" / f"{source}.sp").read_bytes()[64 + 128 + int(slot) * 4450:][:4450]
+                jvm.set(F("class_20.field_971") + [0], list(body)); jvm.set(F("class_20.field_968"), 1)
+                if not jvm.call(*M("class_20.method_1099"))["ret"]: raise SystemExit("the jar refused the save")
+                jvm.call(*M("class_10.method_176"), 100)
+            else:
+                if not jvm.call(*M("class_20.method_1094"), int(chapter[1]))["ret"]: raise SystemExit("the jar refused the slot")
+                jvm.call(*M("class_10.method_177")); jvm.call(*M("class_20.method_1013"), 3, 0, 3)
+            jvm.step(30)
+            op = [0x50]
+            for v in (args.formation, 0, 0, 0, 0, 0, 0): op += [0, v >> 8 & 255, v & 255]
+            jvm.call(*M("class_10.method_281"), op); jvm.call(*M("class_10.method_192"), 262146, 0)
+        else:
+            for k in TITLE_KEYS:
+                jvm.step(10, input=[[0, None, [k]]] if k else None)
         while jvm.get(F("class_20.field_897")) != 4:
-            jvm.step(1, input=[[0, 1 << dirs[(walked // 24) % 4], None]])
+            jvm.step(1, input=None if args.chapter else [[0, 1 << dirs[(walked // 24) % 4], None]])
             walked += 1
             if walked > 5000:
                 raise SystemExit("no battle started")
-        if args.formation is not None:                    # another formation: method_810, then method_551's hook-4 check
+        if args.formation is not None and not args.chapter:   # another formation: method_810, then method_551's hook-4 check
             m810 = index["methods"]["class_16.method_810"]
             jvm.call(m810[0], m810[1], m810[2], args.formation)
             jvm.set(F("class_16.field_600"), args.formation)
@@ -136,7 +157,7 @@ def main():
         jvm.rng(seed=SEED, log=True, reset_count=True)
         # The oracle's keypad mask is sticky: the walk's last direction stays held into the battle
         # (a press of the same key then repeats after three frames, as on the phone).
-        held_mask = 1 << dirs[((walked - 1) // 24) % 4] if walked else 0
+        held_mask = 1 << dirs[((walked - 1) // 24) % 4] if walked and not args.chapter else 0
         dump = {"seed": SEED, "walked": walked, "held": held_mask,
                 "members": [to_decomp(m, fm7) for m in jvm.get(F("class_20.field_993"), depth=3)],
                 "j": {k: jvm.get(F(f"class_20.field_{k}"), depth=3) for k in (975, 976, 997, 998, 984, 985, 974, 977, 999, 986, 1006, 900, 1007, 1008)},
@@ -203,7 +224,7 @@ def main():
                     m = mem[mid]
                     job = m["field_176"]
                     vm["t"][f"m{s}"] = [m["field_177"], m["field_200"], m["field_201"], m["field_202"], m["field_203"],
-                                        m["field_197"][job], m["field_199"][job]] + list(m["field_181"])
+                                        m["field_197"][job] if job < 20 else 0, m["field_199"][job] if job < 20 else 0] + list(m["field_181"])
                 bag = [x for i, n in enumerate(jvm.get(F("class_20.field_1009"))) if n for x in (i, n)]
                 vm["t"]["bag"] = bag if bag else -1                 # id, count pairs (-1: empty)
             vm_states.append(vm)

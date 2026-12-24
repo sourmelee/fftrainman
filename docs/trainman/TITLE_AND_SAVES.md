@@ -15,7 +15,8 @@ original jar running under FFOracle's JVM oracle (limits in [EFFECTS.md](EFFECTS
 | New Game | Runs the chapter through the native Mobile field runtime (below) | Runtime HIGH/MEDIUM per [MOBILE_FIELD_RUNTIME.md](MOBILE_FIELD_RUNTIME.md) |
 | Name entry, menu, shops | The original's screens (class_5), opened when the field asks; the menu's save row and suspend save open the slots below | M-VERIFIED, [MOBILE_MENU.md](MOBILE_MENU.md); the slot screen is ENHANCEMENT |
 | Battle notice | Shown when a script starts a battle (op 0x50): debug continue or back to title | ENHANCEMENT; no battle system |
-| Load Game | Three native slots; damaged / other-chapter slots are refused | ENHANCEMENT |
+| New Game in Chapters 3, 4, 5 | A list of the clear saves this chapter can start from (native slots, the slots of the `.sp` files beside the open one), then the recommended-level question where the original asks it; last row: start without a save | Carry-over M-VERIFIED ([MOBILE_SAVES.md](MOBILE_SAVES.md)); the list is ENHANCEMENT |
+| Load Game | Three native slots and the open dump's own two save slots (read only); damaged slots are refused; a fitting clear save of another chapter starts this chapter | Dump slots M-VERIFIED; the screen is ENHANCEMENT |
 | Options | Window scale (auto, 1x-6x), fullscreen, help panel, language (ja/en) | ENHANCEMENT |
 | Pause (Esc / Tab in play) | Resume, Save (only while the field is idle), Options, Back to title | ENHANCEMENT |
 | Prototype Map | The runtime on map 500 with member 4 as a debug party | ENHANCEMENT start; runtime as New Game |
@@ -75,15 +76,21 @@ These are FFTrainman-defined files in the saves folder (`saves` beside the worki
 via the launcher, `--saves DIR` to change). They never touch the Mobile `.sp` save slots and
 are git-ignored.
 
-- `slot1.ftsave` .. `slot3.ftsave`: `FTSAVE01`, u16 version **3**, chapter CRC32 (of the `.sp`),
+- `slot1.ftsave` .. `slot3.ftsave`: `FTSAVE01`, u16 version **4** (0.0.33; v3 is still read), chapter CRC32 (of the `.sp`),
   map, layer, x, y, facing, steps, 15 Hz ticks, unix time, all five event variable and flag banks
   (sizes checked), bank 5, the whole party state (every MEMBER_STATUS field of 20 members, both
   sides' slots, gil, inventories, learned magic/abilities, unlocked jobs, memory pool, chapter
   caps; [PARTY_STATE.md](PARTY_STATE.md)), the return point (op 0x5e), trailing CRC32. Slots,
   sides, jobs, equipment and ability counts are range-checked on load. Saving is allowed from the pause menu
   while the field is idle, from the original menu's save row where the map allows it, and at the scripted save points (free mode, no blocking event, message, fade, menu or map change).
-  Loading uses the continue load (mode 2: clears flag bank 0 and variable banks 0 and 2, queues
-  trigger 31), so per-map setup such as event 261's 3D switch runs again. Older files (v1:
+  v4 adds the original's 4,450-byte slot image of the same moment (`msave::save`) and one byte that
+  says whether the save was made where the original has none. Saves made at save points, from the
+  menu's save row and at the chapter's end load through the image with load mode 1, as the original
+  loads its slot; saves from the pause menu and the suspend row load with
+  the continue load (mode 2: clears flag bank 0 and variable banks 0 and 2, queues
+  trigger 31), so per-map setup such as event 261's 3D switch runs again. The image is also what a
+  later chapter starts from; a v3 file can still be carried over when its chapter's `.sp` lies
+  beside the open one (the image is then made from the stored state). Older files (v1:
   0.0.5-0.0.7, v2: 0.0.8-0.0.9) are refused and shown as damaged. Any structural error or checksum mismatch
   marks the slot "damaged"; the file is never partly loaded.
 - `options.ftopt`: `FTOPT001`, scale, fullscreen, help panel, language, CRC32.

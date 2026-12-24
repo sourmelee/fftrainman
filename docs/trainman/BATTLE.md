@@ -22,7 +22,7 @@ FFOracle's JVM oracle (as `verify_party.py` does for New Game).
 | **Layer 3b-2a** (0.0.19): magic — cast (kind 2, `method_767`), spell (11, `method_763`: targets, reflectors, Reflect, hit checks, damage), animation (12, `method_764` / `755` / `754`, flashes, palette shimmer), scan (14, `method_768`), shakes (`method_605`..`607`), the spell-icon message (`method_593`) | done | **M-VERIFIED** ([record](contracts/trainman-mobile-battle-layer3b2a-v1.json)): three spell-casting formations, every frame exact (to a party wipe in two) |
 | **Layer 3b-2b** (0.0.22): the list screens — spells, items, hands (`method_582` states 3..6, `method_577`..`581` / `583` / `585`, `class_20.method_872` / `869`, `class_5.method_156`..`160`), item use (`method_888`) | done | **M-VERIFIED** ([record](contracts/trainman-mobile-battle-layer3b2b-v1.json)): an item, a spell and a hand swap, every frame exact |
 | **Layer 3b-3** (0.0.24): status side effects — `method_811` at status changes, the automatic command (`method_564`), `method_565`'s timed effects (regen, poisons, doom, petrification `method_729`), `method_674`'s timers (`method_663`..`665`), `method_730` cases 3 / 16 | done | **M-VERIFIED** ([record](contracts/trainman-mobile-battle-layer3b3-v1.json)): petrification, poison and its tick, confusion, sleep, paralysis, every frame exact |
-| **Layer 3b-4** (0.0.25): the remaining battle-script ops — palettes (22 / 23 / 210), fades and the background tint (24..26, `method_610`), effects (27, `method_800`), shakes (50 / 51), background (52 / 54), transform (53), party model (56), move (80), command (104), turn reset (105), attack (110), show / hide (220 / 221), event marks (250..253) — and action kinds 13 / 21 / 22 / 23 / 29 / 32 / 33 | done (op 61, a guest joining, still unported) | **M-VERIFIED** ([record](contracts/trainman-mobile-battle-layer3b4-3d-v1.json)): nine battles, among them two bosses' scripts, じばく and four party abilities, every frame exact; several ops ported but not reached (listed in the record) |
+| **Layer 3b-4** (0.0.25): the remaining battle-script ops — palettes (22 / 23 / 210), fades and the background tint (24..26, `method_610`), effects (27, `method_800`), shakes (50 / 51), background (52 / 54), transform (53), party model (56), move (80), command (104), turn reset (105), attack (110), show / hide (220 / 221), event marks (250..253) — and action kinds 13 / 21 / 22 / 23 / 29 / 32 / 33 | done (op 61, a guest joining, came in 0.0.33) | **M-VERIFIED** ([record](contracts/trainman-mobile-battle-layer3b4-3d-v1.json)): nine battles, among them two bosses' scripts, じばく and four party abilities, every frame exact; several ops ported but not reached (listed in the record) |
 | **Layer 3c** (0.0.20): victory (`method_566`: gil, EXP, level-ups, AP / job levels, the treasure window `method_556`), defeat / escape / fades (`567`..`570`), the hand-over `method_641`, fades `field_535` / `536`, key waits, the pause | done | **M-VERIFIED** ([record](contracts/trainman-mobile-battle-layer3c-v1.json)): victory, defeat, treasure and level-up battles exact to the hand-over; AP / job levels not reached |
 | **Layer 3d** (0.0.25): the bottom message (`method_595`..`597`: tags C / S / K / W / E, the key icon) | done | **M-VERIFIED** (same record): formations 156 and 155, every frame exact |
 | Effects (`class_12`), sprite objects (`class_4`), animation clocks (`class_18`) | ported in 0.0.14 ([EFFECTS.md](EFFECTS.md)); swing-layer weapon pictures pending | FFOracle `effects.py`, `anim.py` |
@@ -166,7 +166,7 @@ defeat records up to `method_641`); the title itself is FFTrainman's (ENHANCEMEN
 
 ## Layer 3b-4 and 3d (0.0.25) — `mobile_battle_script.cpp`
 
-Every battle-script op except 61 (a guest joins: Chapter 5 only) now runs. The presentation ops
+Every battle-script op except 61 (a guest joins: Chapter 5 only; ported in 0.0.33, see the end of this page) now runs. The presentation ops
 work through the existing pieces: `method_756`..`759` / `801` blend or fade an actor's palette
 slots, `method_802`..`807` pick the selected actor, the party (0..4; `method_803` takes 0..5),
 the monsters, the targets or everyone. Ops 24..26 drive `field_534` (the flash), `field_536`
@@ -365,3 +365,28 @@ HP poked to 9999 at frame 1 and both monsters' HP to 1 at frame 270, select ever
 monster's death script, its death and the victory equal the jar on all 440 frames (VM state, pixels,
 sounds; the battle ends at frame 439). Before the fix the same run differed from frame 379 on. The
 earlier comparison runs (27 runs, 132 to 1,200 frames) still show no difference.
+
+## Guests, lasting-state icons and the other chapters (0.0.33)
+
+Battles of Chapters 3, 4 and 5 and of the Gladiator Hall were compared for the first time
+(`verify_battle.py --chapter CHAPTER:SLOT` takes the party of a dump's save slot, `--inherit
+SOURCE:SLOT` the party the chapter starts with from another chapter's save). What they showed:
+
+- **A guest joins** (script op 61 and the formation's own guest rows, `method_810`): the member takes
+  the first free place (`method_779`), joins the party's formation in the row of whoever stood there
+  (`class_10.method_286` / `288`), gets its actor (`method_636`), walks in from the right
+  (`method_656`: x 200 or 220, 64 further out) and starts its turn. After the battle the field takes
+  the leader's picture again when a place up to the leader's changed. Formation 40 of Chapter 5 with
+  the script's HP condition poked: 3,000 frames equal, the guest acts (record below).
+- **Icons of lasting states in the HUD** (`c.java` 1764 and 1870 in the jar build): the clock of a
+  timed state, the raised element (records 426.. / 446.. for the first three, 522.. / 527.. for the
+  others), in the normal HUD and in the party window, with the state's name there (sysmes 287..295,
+  338). Formation 37 of Chapter 5: 962 frames to the battle's end, equal.
+- **Confusion on a member who is choosing or has chosen** gives the automatic command at once
+  (`method_564` then `method_573`); the port asked whether a command was pending after it had taken
+  the turn back, so the member stood still for a turn. Formation 40, frame 1,195.
+- **Jobs above the twenty** (guests: 21, 23, 24) have no job level, points or cap; the reads are
+  guarded where the jar's own tables end.
+
+Record: [trainman-later-chapters-v1.json](contracts/trainman-later-chapters-v1.json). The 25 earlier
+comparison runs still show no difference. `Battle::unported()` has no entry left.

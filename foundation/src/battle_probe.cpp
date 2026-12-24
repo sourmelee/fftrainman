@@ -211,7 +211,7 @@ int main(int argc, char** argv) {
                         if (mid < 0) continue;
                         const auto& m = g.members[std::size_t(mid)];
                         v << " m" << s << '=' << m.exp << ',' << m.level << ',' << m.hp << ',' << m.mp << ',' << m.condition << ','
-                          << m.job_level[std::size_t(m.job)] << ',' << m.job_points[std::size_t(m.job)];
+                          << (m.job < 20 ? m.job_level[std::size_t(m.job)] : 0) << ',' << (m.job < 20 ? m.job_points[std::size_t(m.job)] : 0);
                         for (int e : m.equip) v << ',' << e;
                     }
                     v << " bag=";

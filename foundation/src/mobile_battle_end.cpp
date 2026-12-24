@@ -55,7 +55,7 @@ bool alive(const Actor& a) { return a.f683 && (a.f721 & 192) == 0; }
 // class_20.method_925: the member's job can still gain levels (and its next level costs AP).
 static bool job_can_grow(const mdata::Tables& t, const mparty::GameState& g, const mparty::MemberStatus& m) {
     const auto& jr = t.jobs.at(std::size_t(m.job));
-    if ((jr.f255 & 1) == 0) return false;
+    if ((jr.f255 & 1) == 0 || m.job >= 20) return false;
     const int lv = m.job_level[std::size_t(m.job)];
     if (lv >= 20 || lv >= g.max_job_level || lv >= m.job_cap[std::size_t(m.job)]) return false;
     return jr.f251[std::size_t(lv)] > 0;

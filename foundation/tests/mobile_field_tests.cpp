@@ -162,6 +162,20 @@ int main() {
             run(f, 2);
             need(f.state.variable(2, 6) == 1, "0x77 resumes once the BGM has ended");
         }
+        // Operations with nothing to do go by; 0x40 goes to one of its places by chance; 0x18 with
+        // member -1 empties a slot (method_288).
+        {
+            const auto ch = chapter({{1, map(5, 5, {0, 1, 1, 0}, {when_flag(event(0, 4, {set_flag(0, 1, 1), {0x0a}, {0x1c}, {0x44}, set_var(2, 0, -1),
+                {0x18, 0x02, 1, 0, 1, 0, 0},                        // slot var(2, 1) = 0 := member var(2, 0) = -1
+                {0x40, 3, 0, 7, 0, 9, 0, 11},
+                add_var(2, 5, 1), end, add_var(2, 6, 1), end, add_var(2, 7, 1), end}), 0, 1, false)})},
+                                     {common_map, map(1, 1, {0, 0, 0, 0}, {})}});
+            auto f = make(ch);
+            f.request_map(1, -1, 0, 0, 0);
+            run(f, 3);
+            if (!f.error().empty()) std::cerr << f.error() << '\n';
+            need(f.error().empty() && f.state.variable(2, 5) + f.state.variable(2, 6) + f.state.variable(2, 7) == 1, "empty operations and the jump by chance");
+        }
         // WaitFrames n resumes after n updates; calls run common events and return.
         {
             const auto ch = chapter({{1, map(5, 5, {0, 1, 1, 0}, {when_flag(event(0, 4, {set_flag(0, 1, 1), wait_frames(3), call(300, 1), set_var(2, 2, 7), end}), 0, 1, false)})},

@@ -1,6 +1,6 @@
 # Mobile field runtime (native port of `class_10`)
 
-Audit snapshot: 2026-12-21, FFTrainman 0.0.13. Code: `foundation/include/trainman/mobile_field.hpp`,
+Audit snapshot: 2026-12-24, FFTrainman 0.0.33 (written for 0.0.13; later sections say what changed). Code: `foundation/include/trainman/mobile_field.hpp`,
 `foundation/src/mobile_field.cpp` (state, scheduler, opcodes, charas), `foundation/src/mobile_field_draw.cpp`
 (software renderer, 2D and 3D), `foundation/src/mobile_field_probe.cpp` (headless run),
 `foundation/tests/mobile_field_tests.cpp` (synthetic contracts).
@@ -11,7 +11,8 @@ below are that decompile's. Where FFOracle (pin `ead8b2c`) has a JVM-verified Mo
 ported instead and cited (`ffd/mobile/*.py`). FFSeraph (Android) code was not used for behaviour.
 Labels: HIGH = read from the decompile and consistent with FFOracle or retail data; MEDIUM =
 decompile reading only; LOW = a gap FFTrainman fills; ENHANCEMENT = FFTrainman's own design.
-**Nothing here is M-VERIFIED** (no original Mobile execution of this runtime).
+When written, nothing here was M-VERIFIED. Since 0.0.27 the runtime is compared with the jar on every
+update (Chapter 1), since 0.0.33 also on Chapters 3, 4 and 5 ([LATER_CHAPTERS.md](LATER_CHAPTERS.md)).
 
 ## Corrections to 0.0.5 (HIGH)
 
@@ -46,11 +47,15 @@ when that event's base frame is no longer waiting and its depth is ≤ 1.
 | Load mode | Used by | Clears |
 | --- | --- | --- |
 | 0 | MapChange, New Game | flag bank 2, variable banks 3 and 2 |
-| 1 | — | flag bank 0, variable banks 0 and 2 |
-| 2 | continue from a save (queues trigger 31) | flag bank 0, variable banks 0 and 2 |
+| 1 | continue from a save slot (`method_177`, 0.0.33) | flag bank 0, variable banks 0 and 2 |
+| 2 | continue from the suspend record and from FFTrainman's saves made anywhere (queues trigger 31) | flag bank 0, variable banks 0 and 2 |
 | 3 | the reload after a battle | variable bank 2 |
 
-Then variable 0[const 39] = the mode, the fade is cleared, the view is 2D. The map loader builds
+Then variable 0[const 39] = the mode, the fade is cleared, the view is 2D. The view, camera, shake,
+message, choice, text boxes, scroll, effects and loaded pictures are cleared by `method_180`'s block
+for mode 65536, which runs only when the load *begins*: when a map's first scripts ask for the next
+map at once, that load follows in the same mode and they stay (0.0.33; M-VERIFIED on Chapter 4's
+maps 709 to 705). The map loader builds
 charas for NPC records with byte 7 = 0 (position 2/3 + 54/55, layer 46, direction 51, §19
 record 40, animations 41/42, sheet s16 43 + palette 45, kind 48, speed classes 49/56, move type
 50, flags 52 | byte 6, walk class 53, motion set 57), hidden until their conditions pass
@@ -119,6 +124,11 @@ party, 0x25 / 0x26 field effects (`mfx::Engine`, `field_281`), 0x2f cell patch, 
 Since 0.0.29 also 0x14 / 0x15 (who waits outside the party, `class_20.field_1005`) and 0x16 (the party chooser), read
 from the decompile; no dumped Chapter 1 script runs them. Chapter 1 uses no other opcode. Commands that change flags, variables, items or the party re-evaluate the appear
 conditions at once when the map uses that kind of condition (`method_486`). Palette ops 0x27-0x29 run since 0.0.26 ([PALETTE.md](PALETTE.md)); audio 0x34-0x38 since 0.0.21 ([AUDIO.md](AUDIO.md)).
+Since 0.0.33, for the other chapters: 0x0b give a member an unlocked job, 0x0c a member's five battle
+commands, 0x1a a member's field record and picture, 0x40 jump to one of several places in the script by
+chance (`method_1055`), 0x6f the two sides' bags, gil and lists become one (`method_897`); 0x18 with
+member -1 empties the slot; 0x0a, 0x0f, 0x19, 0x1c, 0x1d, 0x1e, 0x2d and 0x44 do nothing in the jar
+and are passed over. Every opcode the six dumps use is ported.
 Any other opcode stops the field with `opcode_0xNN_not_implemented` (the shell shows it).
 
 References (`method_407`): targets 0, 1, 2, 3, 4 (member values, `method_401`), 5 (party values,
@@ -174,6 +184,19 @@ FFTrainman's software rasteriser — affine texture mapping (the ground primitiv
 perspective-corrected) with per-vertex fog (MEDIUM: DoJa's own rasteriser is not reproduced).
 Charas are billboards (`method_370`/`510`/`512`: view-cone test, depth push, far-edge fade),
 drawn screen-aligned at the projected scale (MEDIUM).
+
+## Found on the later chapters (0.0.33, M-VERIFIED)
+
+- Expression target 6, group 4 ("which ways are open for this chara", `method_238`): selector 1 / 2
+  asks as if the chara stood on layer 0 / 1, selectors 3..10 from the cell beside it in each
+  direction on layer 0 or 1. The port had answered every selector for the chara's own cell and
+  layer, so an airship flew on where the original stops it (Chapter 3, map 1).
+- A walking command draws its random turn when it is checked and again when it acts
+  (`method_248` / `250`): two draws from the game's Random, not one.
+- The boss transition (op 0x74 type 2) paints its star with the game's Random (`method_181`):
+  two draws per point and frame. The draws are made in the update and kept for the picture.
+- The player takes the leader's picture again after a battle in which a guest took a place up to
+  the leader's (`method_288`).
 
 ## Results (2026-12-21, Linux, Chapter 1 dump)
 

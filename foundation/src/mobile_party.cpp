@@ -375,6 +375,24 @@ void Progression::equip_status(MemberStatus& m) {                   // progressi
     }
 }
 
+void Progression::sort_bag(int side) {                              // method_883
+    static const int first[6][2] = {{0, 1}, {0, 8}, {24, 0}, {0, 4}, {15, 0}, {0, 0}};   // field_874
+    auto& have = g_.items[std::size_t(side)];
+    auto& row = g_.item_order[std::size_t(side)];
+    std::vector<std::pair<int, int>> order;                          // the keys end in the id: no two are equal
+    for (int id = 0; id < 640; ++id) {
+        if (have[std::size_t(id)] <= 0) continue;
+        if (std::size_t(id) >= t_.items.size() || t_.items[std::size_t(id)].f258 >= 25) { have[std::size_t(id)] = 0; continue; }
+        const auto& it = t_.items[std::size_t(id)];
+        int rank = 0;
+        for (int k = 5; k >= 0; --k) if (it.f258 != first[k][0] || (it.f266 & first[k][1]) != 0) rank = k;
+        const int group = it.f258 > 0 && it.f258 <= 14 ? 1 : it.f258 >= 16 && it.f258 <= 23 ? 2 : 0;
+        order.emplace_back(((group - g_.f996 + 3) % 3 << 28) + (it.f258 << 20) + (rank << 10) + id, id);
+    }
+    std::sort(order.begin(), order.end());
+    row.fill(0);
+    for (std::size_t k = 0; k < order.size(); ++k) row[k] = order[k].second;
+}
 int Progression::add_item(int id, int count) {                      // method_888
     if (id < 0 || id >= 640 || std::size_t(id) >= t_.items.size()) return count;
     auto& have = g_.items[std::size_t(g_.item_side)];
@@ -474,6 +492,16 @@ void Progression::change_job(MemberStatus& m, int job, bool unequip) {   // meth
         for (auto& e : m.equip) { add_item(e, 1); e = 0; }
     m.job = s8(job);
     job_status(m, true);
+}
+
+void Progression::merge_sides() {                                   // method_897
+    g_.gil[0] += g_.gil[1]; g_.gil[1] = 0;
+    g_.item_side = 0;
+    for (int id = 0; id < 640; ++id)
+        if (auto& n = g_.items[1][std::size_t(id)]; n > 0) { add_item(id, n); n = 0; }
+    for (int side = 0; side < 2; ++side) sort_bag(side);
+    for (std::size_t k = 0; k < g_.side_magic[0].size(); ++k) { g_.side_magic[0][k] |= g_.side_magic[1][k]; g_.side_magic[1][k] = 0; }
+    for (std::size_t k = 0; k < g_.side_abilities[0].size(); ++k) { g_.side_abilities[0][k] |= g_.side_abilities[1][k]; g_.side_abilities[1][k] = 0; }
 }
 
 bool Progression::slot_fits(const MemberStatus& m, int slot, int ability) const {   // method_911

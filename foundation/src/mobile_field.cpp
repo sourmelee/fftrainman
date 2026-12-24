@@ -176,6 +176,9 @@ void Field::finish_battle(int battle_flags) {
     if (!ui_ || ui_->kind != battle) return;
     ui_.reset();
     battle_flags_ = battle_flags;                                           // the field goes on in mode 262400
+    const auto& now = party.slots[std::size_t(party.side)];
+    for (int k = 0; k <= party.leader_slot() && k < 5; ++k)                 // a guest who joined in the battle can be the first (method_288)
+        if (now[std::size_t(k)] != battle_slots_[std::size_t(k)]) { refresh_leader(); break; }
 }
 void Field::finish_name(const std::string& name) {
     if (!ui_ || ui_->kind != name_input) return;
@@ -193,16 +196,30 @@ int Field::c16(int i) const { return std::int16_t(c(i) << 8 | c(i + 1)); }
 void Field::fail(const std::string& why) { throw std::runtime_error(why); }
 
 // ------------------------------------------------------------------------------- map load
-void Field::load_map(const Transition& t) {                                 // method_190
+// fresh = the load begins now (method_180's block for mode 65536). When a map's first scripts ask for
+// the next map at once, that load follows in the same mode and what the block clears stays.
+void Field::load_map(const Transition& t, bool fresh) {                     // method_190
     const Bytes b = doja::assets::map_bytes(chapter_, t.map);
     if (b.empty()) fail("map_missing_" + std::to_string(t.map));
     if (t.map < c16(136) || t.map > c16(138)) fail("map_out_of_range_" + std::to_string(t.map));
     const auto m = doja::assets::parse_map(b);
     header_ = b;
     map_id_ = t.map;
-    view_ = view_request_ = 0;                                              // method_502
-    tilt_ = {c(155), 0, 0, 0, 0}; zoom_ = {c16(162), 0, 0, 0, 0};             // method_499
-    shake_clear();                                                          // method_180 mode 65536: method_314
+    if (fresh) {
+        view_ = view_request_ = 0;                                          // method_502
+        tilt_ = {c(155), 0, 0, 0, 0}; zoom_ = {c16(162), 0, 0, 0, 0};         // method_499
+        shake_clear();                                                      // method_314
+        choice_ = {}; for (auto& row : choice_rows_) row = {};              // method_304
+        message_ = {}; message_[3] = 6; lines_.clear();                     // method_297
+        for (auto& box : boxes_) box = {};                                  // method_320
+        boxes_on_ = false;
+        scroll_ = {};                                                       // method_341
+        effects_reset();
+        for (auto& p : pictures_) p = {-1, 0};                              // method_212
+        picture_users_ = {};
+        for (int k = 0; k < 32; ++k) load_slot(27 + k, std::nullopt);
+        for (auto& ch : charas_) { ch.w[1] = -1; ch.w[18] &= ~32768; }
+    }
     if (!t.keep) show_name_ = b[4] != 0;
     width_ = b[9]; height_ = b[10];
     outside_ = std::int16_t(b[11] << 8 | b[12]);
@@ -277,11 +294,6 @@ void Field::load_map(const Transition& t) {                                 // m
         ch.w[18] |= 1091;
         place(ch, 0, 0, 0, 1);
     }
-    for (auto& p : pictures_) p = {-1, 0};
-    picture_users_ = {};
-    for (int k = 0; k < 32; ++k) load_slot(27 + k, std::nullopt);
-    for (auto& ch : charas_) { ch.w[1] = -1; ch.w[18] &= ~32768; }          // method_212
-    choice_ = {}; for (auto& row : choice_rows_) row = {};                  // method_304
     Chara& pl = charas_[0];
     if (!t.keep) {
         int layer = t.layer, x = t.x, y = t.y, dir = t.dir;
@@ -344,12 +356,7 @@ void Field::load_map(const Transition& t) {                                 // m
     for (std::size_t i = 0; i < waits_.size(); ++i) waits_[i][0] = int(i);
     trigger_count_ = 0;
     fade_ = {};
-    message_ = {}; message_[3] = 6; lines_.clear();                         // method_297
-    for (auto& box : boxes_) box = {};
-    boxes_on_ = false;
-    scroll_ = {};
     update_camera();
-    effects_reset();
     gil_window_ = false; timer_show_ = 0; floor_flash_ = false;
 }
 
@@ -608,17 +615,18 @@ int Field::blocked(Chara& ch, int layer, int x, int y, int dx, int dy) const {  
     }
     return r;
 }
-int Field::open_dirs(Chara& ch, int mask) {                                 // method_237 / 238
+int Field::open_dirs(Chara& ch, int mask) { return open_dirs(ch, ch.w[2], ch.w[3], ch.w[4], mask); }   // method_237
+int Field::open_dirs(Chara& ch, int layer, int x, int y, int mask) {        // method_238
     int r = 0;
     for (int d = 0; d < 4; ++d) {
         const int bit = 1 << d;
         if (!(mask & bit)) continue;
         if (ch.w[15] == 2 && ch.w[19] >= 0) {
             const auto& e = events_[std::size_t(ch.w[19])].rec;
-            const int nx = wrap_x(ch.w[2], ch.w[3], step_x[d]), ny = wrap_y(ch.w[2], ch.w[4], step_y[d]);
+            const int nx = wrap_x(layer, x, step_x[d]), ny = wrap_y(layer, y, step_y[d]);
             if (nx < e[2] || nx >= e[2] + e[4] || ny < e[3] || ny >= e[3] + e[5]) continue;
         }
-        r |= blocked(ch, ch.w[2], ch.w[3], ch.w[4], step_x[d], step_y[d]) == 0 ? bit : (bit | 16 << d);
+        r |= blocked(ch, layer, x, y, step_x[d], step_y[d]) == 0 ? bit : (bit | 16 << d);
     }
     return r;
 }
@@ -720,8 +728,8 @@ void Field::next_command(Chara& ch) {                                       // m
         if (cmd == 8 && ch.w[3] == charas_[0].w[3] && ch.w[4] == charas_[0].w[4]) ok = false;
         else {
             const int type = action_type(ch.w[30], cmd);
+            const int dir = choose_dir(ch.w[23], ch.w[3], ch.w[4], cmd);      // asked for every command: a random turn draws here and again in act
             if (type == 2 || type == 4) {
-                const int dir = choose_dir(ch.w[23], ch.w[3], ch.w[4], cmd);
                 const int t = target(ch, type, ch.w[2], ch.w[3], ch.w[4], ch.w[5] / 16, dir, ch.w[33]);
                 ok = blocked(ch, t >> 20 & 15, ch.w[3], ch.w[4], (t & 255) - ch.w[3], unpack_y(t) - ch.w[4]) == 0;
             }
@@ -1054,6 +1062,45 @@ void Field::new_game() {
     const auto& t = tables();
     if (chapter_.chapter_id() >= t.chapters.size()) fail("chapter_id_out_of_range");
     mparty::Progression(t, party).new_game(chapter_.require("chara_set.dat"), t.chapters[chapter_.chapter_id()], chapter_.chapter_id());
+    state.bank5_variables = {int(chapter_.chapter_id()), int(chapter_.chapter_id())};   // field_987, 988
+    state.bank5_flags = 0;
+    save_flags = chapters_played = 0;
+    dungeon_ = {-1, 0, 0, 0};                                               // method_861
+    refresh_leader();
+}
+msave::Slot Field::slot_state(int seconds) const {
+    msave::Slot s;
+    const auto& p = charas_[0].w;
+    s.f989 = save_flags; s.played = chapters_played; s.seconds = seconds;
+    s.map = map_id_; s.layer = p[2]; s.x = p[3]; s.y = p[4]; s.dir = p[6];
+    s.map_name = map_name_;
+    s.bgm = f357_; s.ambient = f301_; s.f298 = f298_;
+    s.timer_flags = timer_flags_; s.timer = timer_;
+    s.dungeon = dungeon_;
+    return s;
+}
+bool Field::continue_slot(const Bytes& image, int* seconds) {
+    new_game();                                                             // method_862
+    msave::Slot s;
+    if (!msave::load(image, tables(), chapter_.chapter_id(), party, state, s)) return false;
+    take(s);
+    if (seconds) *seconds = s.seconds;
+    request_map(s.map, s.layer, s.x, s.y, s.dir, 1);                        // class_10.method_177
+    return true;
+}
+bool Field::start_from(const std::vector<Bytes>& images, bool raise) {
+    msave::Slot s;
+    if (!msave::inherit(images, chapter_, tables(), party, state, s)) return false;
+    if (raise) msave::raise_level(images, tables(), chapter_.chapter_id(), party);
+    take(s);
+    request_map(start_map(), -1, 0, 0, 0);                                  // class_10.method_176
+    return true;
+}
+int Field::start_map() const { return tables().chapters.at(chapter_.chapter_id()).v943; }
+void Field::take(const msave::Slot& s) {
+    save_flags = s.f989; chapters_played = s.played;
+    timer_flags_ = s.timer_flags; timer_ = s.timer;
+    dungeon_ = s.dungeon;
     refresh_leader();
 }
 
@@ -1242,7 +1289,13 @@ std::int32_t Field::event_query(int id, int group, int sel) {
     if (group == 4) {                                                       // the open directions (method_238)
         Chara* ch = find_chara(id);
         if (!ch) return 0;
-        const int v = open_dirs(*ch, 15);
+        int layer = ch->w[2], x = ch->w[3], y = ch->w[4];
+        if (sel == 1 || sel == 2) layer = sel - 1;                          // as if on that layer
+        else if (sel >= 3 && sel <= 10) {                                   // from the cell beside it, on layer 0 or 1
+            const int d = (sel - 3) % 4;
+            layer = (sel - 3) / 4; x += step_x[d]; y += step_y[d];
+        }
+        const int v = open_dirs(*ch, layer, x, y, 15);
         return v & 15 & ~(v / 16 & 15);
     }
     return 0;
@@ -1434,16 +1487,16 @@ void Field::command(const Bytes& c) {                                       // m
         const int fl = c.at(1);
         int v[4]; masked_u8(c, 2, 4, v);
         const int member = v[0];
-        if (member < 0 || member >= 20) fail("party_member_out_of_range");
-        int row = v[2], slot = v[3];
-        if (!(fl & 1)) row = party.members[std::size_t(member)].row;
+        if (member < -1 || member >= 20) fail("party_member_out_of_range");
+        int row = v[2], slot = v[3];                                        // member -1: the slot becomes empty
+        if (!(fl & 1)) row = member < 0 ? 0 : party.members[std::size_t(member)].row;
         if (!(fl & 2)) slot = party.slot_of(member) != -1 ? party.slot_of(member) : party.free_slot();
         else if (!(fl & 4) && party.slots[std::size_t(party.side)][std::size_t(std::clamp(slot, 0, 4))] != -1) slot = party.free_slot();
         if (v[1] == 0) set_slot(party.slot_of(member), -1, 0);
         else set_slot(slot, member, row);
         bool clear = true;                                                  // method_292
         for (int k = 0; k < 5; ++k) if (const Member* m = party.at(k)) clear &= !(m->condition & 192);
-        if (!clear) for (int k = 0; k < 5; ++k) if (Member* m = party.at(k)) m->condition &= ~192;
+        if (!clear) for (int k = 0; k < 5; ++k) member_condition(party.at(k), 192, false, true);
         break;
     }
     case 0x1b: { int v[1]; masked_u8(c, 1, 1, v); if (Chara* ch = find_chara(v[0])) camera_ = ch->w[20]; break; }
@@ -1527,6 +1580,7 @@ void Field::command(const Bytes& c) {                                       // m
         break;
     }
     case 0x3f: op_[4] = 1; op_[5] = s16(c, 1); break;
+    case 0x40: op_[4] = 1; op_[5] = s16(c, 2 + 2 * std::size_t(rng_.rand(c.at(1)))); break;                 // one of several places, by chance
     case 0x41: { int v[5]; masked_s16(c, 1, 5, v); request_map(v[0], v[1], v[2], v[3], v[4]); break; }     // method_188
     case 0x42: view_request_ = view_ == 1 ? 0 : 1; break;
     case 0x43: {

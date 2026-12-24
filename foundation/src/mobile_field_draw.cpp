@@ -593,13 +593,13 @@ struct Draw {
         const std::uint32_t colour = 0xFF000000u | std::uint32_t(r << 16 | g << 8 | b);
         mui::Painter p(img, font, f.jar_);
         p.colour(colour);
-        std::uint32_t noise = std::uint32_t(t) * 2654435761u + 1;               // the jar draws these from the shared Random while painting
-        auto rnd = [&](int k) { noise = noise * 1664525u + 1013904223u; return int((noise >> 16) % std::uint32_t(std::max(k, 1))); };
+        std::size_t drawn = 0;                                                  // the jar draws these while painting; the update has done it
+        const auto rnd = [&] { return drawn < f.star_.size() ? f.star_[drawn++] : 0; };
         for (int axis = 0; axis < 2; ++axis) {
             int px = 0, py = 0;
             for (int k = 0; k < points; ++k) {
-                const int rx = (axis == 0 ? reach : reach / 2) + (axis == 1 ? reach / 4 - rnd(reach / 2) : 0);
-                const int ry = (axis == 1 ? reach : reach / 2) + (axis == 0 ? reach / 4 - rnd(reach / 2) : 0);
+                const int rx = (axis == 0 ? reach : reach / 2) + (axis == 1 ? reach / 4 - rnd() : 0);
+                const int ry = (axis == 1 ? reach : reach / 2) + (axis == 0 ? reach / 4 - rnd() : 0);
                 const float a = float(k * (360 / points) + axis * 90) * deg;
                 const bool first = k < points / 2;
                 const int cx = (axis == 0 ? (first ? 120 - reach : 120 + reach) : 120) + int(std::cos(a) * float(rx));

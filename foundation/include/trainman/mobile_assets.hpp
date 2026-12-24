@@ -15,6 +15,7 @@ namespace trainman::doja::assets {
 // ---- text -----------------------------------------------------------------------
 // CP932 bytes -> UTF-8. Undecodable sequences become U+FFFD, as Python's "replace".
 std::string cp932_to_utf8(const std::uint8_t* data, std::size_t size);
+Bytes utf8_to_cp932(const std::string& text);      // what cp932 lacks is left out
 // Tag expansion of j.a(String) (class_20.method_1052/1053/1047). The resolver
 // receives the first tag name found in the body (tmp, cha, par, ...) and its number.
 using TagResolver = std::string (*)(const std::string& tag, long number, const void* context);

@@ -788,7 +788,7 @@ struct MenuDraw {
             pose(*w, p);
             R(234);
             const auto& job = m.t_.jobs.at(std::size_t(w->job));
-            const int lv = w->job_level[std::size_t(w->job)];
+            const int lv = w->job < 20 ? w->job_level[std::size_t(w->job)] : 0;       // guests' jobs have no levels
             if (m.f128 == 0) {
                 for (int k = 235; k <= 284; ++k) {
                     color(white);

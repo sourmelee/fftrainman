@@ -65,7 +65,14 @@ int main(int argc, char** argv) {
             std::int64_t play_ms = 0;
             int frame883 = 0, volume = 3;
             std::vector<mui::Painter::TextDraw> texts;
-            fld.request_map(map, -1, 0, 0, 0);
+            // TRAINMAN_FIELD_START: "slot IMAGE" (class_20.method_1091, then 177) or "inherit IMAGE [raise]" (method_1099, then 176)
+            if (const char* start = std::getenv("TRAINMAN_FIELD_START")) {
+                std::istringstream ss(start);
+                std::string how, path, more;
+                ss >> how >> path >> more;
+                const auto image = doja::read_local_file(std::filesystem::u8path(path), 4450);
+                if (how == "slot" ? !fld.continue_slot(image) : !fld.start_from({image}, more == "raise")) { std::cout << "error slot image refused\n"; return 1; }
+            } else fld.request_map(map, -1, 0, 0, 0);
             if (!frames.empty()) std::filesystem::create_directories(frames);
             while (std::getline(lines, line)) {
                 std::istringstream ls(line);
@@ -128,6 +135,8 @@ int main(int argc, char** argv) {
                     menu->draw(shot, font);
                     mui::Painter::text_log = nullptr;
                 }
+                if (fld.tracing) { for (const auto& l : fld.trace) std::cerr << k << ' ' << l << '\n'; fld.trace.clear(); }
+                if (const char* at = std::getenv("TRAINMAN_FIELD_TRACE_AT")) fld.tracing = std::abs(int(k) - std::atoi(at)) <= 6;   // the commands run around an update
                 observed << "{\"k\":" << k;
                 const auto put = [&](const std::string& prefix, const std::vector<std::pair<std::string, std::vector<int>>>& all) {
                     for (const auto& [name, values] : all) {

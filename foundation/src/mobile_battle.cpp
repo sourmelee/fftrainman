@@ -575,8 +575,12 @@ void Battle::setup() {                                                    // met
             const int member = rows[std::size_t(r)][0];
             if (member == -1) continue;
             Actor* a = &actors[std::size_t(r)];
-            if (a->f683) { a = nullptr; for (int k = 0; k < 5; ++k) if (!actors[std::size_t(k)].f683) { a = &actors[std::size_t(k)]; break; } }   // method_779
-            if (a) unported("guest");
+            if (a->f683) a = free_place();
+            if (!a) continue;
+            join(a->f684, member);
+            party_actor(*a, member);
+            a->f688 = rows[std::size_t(r)][1];
+            f607 |= 8; ++f612;
         }
     }
     f613 = 0;
@@ -1051,6 +1055,23 @@ void Battle::draw(Image& screen, const field::PanelFont& font) {           // me
             if (f608 & 8192) { party_window(b0); f608 &= -8193; }
             if (f608 & 32768) { enemy_window(b0); f608 &= -32769; }
         }
+        // The timed states' icons under a member's name (layout records first .. first + 17); each
+        // blinks once less than a second is left (method_700). class_0.method_25 at (0, dy).
+        const auto state_icons = [&](const Actor& a, int first, int dy) {
+            const auto shown = [&](int left) { return left >= f605 || f598 % 2 != 0; };
+            const auto icon = [&](int k) { add(9, [&p, k, first, dy] { p.record(first + k, 0, dy); }); };
+            const auto& t = a.f761;
+            if (a.f739 != 32 && shown(t[2])) icon(a.f739 < 32 ? 1 : 0);
+            if (a.f740 != 32 && shown(t[3])) icon(a.f740 > 32 ? 3 : 2);
+            if (a.f742 != 32 && shown(t[4])) icon(a.f742 > 32 ? 5 : 4);
+            if (a.f722 & 2) { if (shown(t[0])) icon(8); }
+            else if (a.f737 != 16 && shown(t[1])) icon(a.f737 < 16 ? 7 : 6);
+            if ((a.f722 & 32) && shown(t[12])) icon(9);
+            if ((a.f722 & 128) && shown(t[7] / 4 * f605)) icon(10);
+            if (t[28] > 0)
+                for (int k = 0; k < 8; ++k)
+                    if (t[29] & 1 << k) { icon(14 + t[28] - 1); if (k < 3) icon(11 + k); else icon((first == 415 ? 522 : 527) - first + k - 3); break; }
+        };
         if ((f608 & 65536) == 0) {
             add(9, [&] {
                 for (unsigned y = 184; y < 320; ++y)                      // method_16(0, 0, 184, 0, 184, 240, 136, 9)
@@ -1066,6 +1087,7 @@ void Battle::draw(Image& screen, const field::PanelFont& font) {           // me
                 const std::string hp = std::to_string(a.f694), mp = std::to_string(a.f696);
                 add(9, [&p, hp, y, colour] { p.text(hp, 212, y, 12, colour); });
                 add(9, [&p, mp, y, colour] { p.text(mp, 236, y, 12, colour); });
+                state_icons(a, 415, k * 25);
                 int w = (a.f723 & 3145728) == 0 ? std::min(42, a.f769 > 0 ? a.f768 * 42 / a.f769 : 0) : 42;
                 if (w > 0) {
                     std::uint32_t c0, c1;
@@ -1108,7 +1130,18 @@ void Battle::draw(Image& screen, const field::PanelFont& font) {           // me
                     add(9, [&p, y] { p.text("/", 94, y, 0, 0xFFFFFFFFu); });
                     add(9, [&p, mhp, y] { p.text(mhp, 124, y, 12, 0xFFFFFFFFu); });
                     add(9, [&p, mp, y] { p.text(mp, 152, y, 12, 0xFFFFFFFFu); });
-                    unported_draw_ = true;                                // status icons and names (layout 435..451)
+                    state_icons(a, 435, k * 25);
+                    static const int names[9][3] = {{0, 128, 287}, {1, 1, 295}, {0, 4096, 292}, {0, 2048, 291}, {0, 512, 289},
+                                                    {0, 16384, 294}, {0, 1024, 290}, {0, 256, 288}, {1, 64, 338}};
+                    for (const auto& n : names)
+                        if ((n[0] ? a.f722 : a.f721) & n[1]) {
+                            if (jar_.sysmes && std::size_t(n[2]) < jar_.sysmes->size()) { const std::string name = (*jar_.sysmes)[std::size_t(n[2])]; add(9, [&p, name, y] { p.text(name, 168, y, 0, 0xFFFFFFFFu); }); }
+                            break;
+                        }
+                    int x = 168;
+                    static const int state_marks[7][2] = {{64, 5}, {2, 7}, {1, 0}, {4, 1}, {8, 2}, {16, 3}, {32, 4}};
+                    for (const auto& s : state_marks)                     // field_522: the lasting states' small icons
+                        if (a.f721 & s[0]) { const int col = s[1] << 3; add(9, [&p, x, y, col] { p.icon(x, y + 13, col, 0, 8, 8); }); x += 8; }
                 }
             }
             if (!party_window && (f557 == 1 || f557 == 2)) {

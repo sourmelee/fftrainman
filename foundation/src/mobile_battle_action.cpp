@@ -538,8 +538,9 @@ bool Battle::apply_damage() {                                             // fie
                             int self = a.f789 == &a ? 1 : 0;
                             if (b & 1024) a.f761[34] = self + 8 + math_.rand(3) - 1;
                             else if (b & 512) a.f761[35] = self + 8;
+                            const bool chosen = (a.f723 & 3670016) != 0;      // asked before the turn is taken back
                             reset_turn(a);
-                            if (a.f723 & 3670016) auto_command(a);
+                            if (chosen) auto_command(a);
                         }
                         if (a.f733 & 3) {
                             a.f721 |= a.f733 & 3;

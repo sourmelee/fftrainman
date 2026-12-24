@@ -100,6 +100,7 @@ public:
     void equip_status(MemberStatus&);                            // method_918
     void innate_slots(MemberStatus&, bool clear_selection);      // jar InitMemberAbilitySlot
     void change_job(MemberStatus&, int job, bool unequip);       // method_903
+    void merge_sides();                                          // method_897: side 1's bag, gil and lists join side 0's
     bool slot_fits(const MemberStatus&, int slot, int ability) const;   // method_911
     bool set_slot(MemberStatus&, int slot, int ability);        // method_915
     void clear_slot(MemberStatus&, int slot);                   // method_916
@@ -108,6 +109,7 @@ public:
     // method_860 + method_932: reset and build the chapter's members from chara_set.dat.
     void new_game(const doja::Bytes& chara_set, const mdata::ChapterRecord& chapter, int chapter_id);
     int add_item(int id, int count);                             // method_888 (the bag of field_1006's side): what did not fit
+    void sort_bag(int side);                                     // method_883: drops what is no item, orders the rest
     // class_5 (equipment): slot 0 / 1 hands, 2 head, 3 body, 4 accessory; member = field_993 index.
     bool slot_free(int slot, int member) const;                  // class_5.method_159
     bool can_equip(int item, int slot, int member, bool strict) const;   // class_5.method_160

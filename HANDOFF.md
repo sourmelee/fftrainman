@@ -1,7 +1,7 @@
 # FFTrainman handoff
 
 Entry point for anyone continuing FFTrainman, human or agent. Updated 2026-12-24
-for **0.0.32**. Original code is now GPL-3.0-or-later. See [NOTICE.md](NOTICE.md). Rules for changes are in [AGENTS.md](AGENTS.md).
+for **0.0.33**. Original code is now GPL-3.0-or-later. See [NOTICE.md](NOTICE.md). Rules for changes are in [AGENTS.md](AGENTS.md).
 
 ## Reviewed field reference contract
 
@@ -41,18 +41,19 @@ jar-verified through its JVM oracle. Nothing in FFSeraph or FFOracle is edited f
 | Area | State | Confidence |
 | --- | --- | --- |
 | Asset decoding | Native: maps, chips, tilesets, `ic`, GIF and BMP pictures (monsters, jar UI bitmaps), field animations, character sets, text, tags, boot_data record tables | M-ASSET, zero mismatches on six dumps |
-| Battle | In progress: battles play to their end with Fight, spells, items, hand changes and status effects — layers 1, 2, 3a, 3b-1..3b-4, 3c, 3d done; op 61 (a guest joining) remains. [BATTLE.md](docs/trainman/BATTLE.md) | Layers 1-3c **M-VERIFIED** (JVM oracle) |
+| Battle | In progress: battles play to their end with Fight, spells, items, hand changes and status effects — layers 1, 2, 3a, 3b-1..3b-4, 3c, 3d done, every battle-script op ported (op 61, a guest joining, in 0.0.33). [BATTLE.md](docs/trainman/BATTLE.md) | **M-VERIFIED** (JVM oracle) on Chapter 1 and on battles of Chapters 3, 4, 5 and the Gladiator Hall |
 | Party state and progression | `mparty::GameState` / `MemberStatus` (class_7), SetJobStatus/equipment/abilities/AddAp, New Game members from chara_set | New Game **M-VERIFIED** against the jar (7,000 member fields, 0 mismatches, 5 chapters); progression HIGH (FFOracle jar-verified model); [PARTY_STATE.md](docs/trainman/PARTY_STATE.md) |
 | Field | Scene built at startup from any 2D map; provisional collision (layer-0 pass bits); 15 Hz walk; camera | Scene M-ASSET; movement/collision HYPOTHESIS |
-| Mobile field runtime (`mobile_field.cpp`) | Native port of `class_10`: event scheduler with call stacks and waits, ~45 opcodes, map loads and changes, charas (player, wander, command lists, collision), message window, fades, shake, far backdrops, 3D view (op 0x42), party add/remove, name input and battle hand-offs | HIGH/MEDIUM per [MOBILE_FIELD_RUNTIME.md](docs/trainman/MOBILE_FIELD_RUNTIME.md); not M-VERIFIED |
+| Mobile field runtime (`mobile_field.cpp`) | Native port of `class_10`: event scheduler with call stacks and waits, every opcode the six dumps use, map loads and changes, charas (player, wander, command lists, collision), message window, fades, shake, far backdrops, 3D view (op 0x42), party add/remove, name input and battle hand-offs | **M-VERIFIED** on every update of tours through all maps of Chapters 1, 3, 4 and 5 ([MOBILE_FIELD_RUNTIME.md](docs/trainman/MOBILE_FIELD_RUNTIME.md), [LATER_CHAPTERS.md](docs/trainman/LATER_CHAPTERS.md)); 3D pixels not compared |
+| Original save slots (`mobile_saves.cpp`) | The 4,450-byte slot read and written, the slot list's view, a chapter started from another chapter's clear save, the recommended level | **M-VERIFIED**: 612 cases against the jar, the written image byte for byte ([MOBILE_SAVES.md](docs/trainman/MOBILE_SAVES.md)) |
 | Events (older `field_events`, used by `fftrainman_field`) | 8 opcodes (0x00 0x04 0x32 0x36 0x3D 0x3F 0x57 0x6B) | 7 opcodes M-VERIFIED (narrow) |
 | Dialogue | Field and system text; `<chaN>` resolved from `chara_set` names | MEDIUM for names |
 | Menus and shops (`mobile_menu.cpp`) | Native port of `class_5`: main menu, jobs, abilities, items, magic, equipment, status, formation, options, help, shops, party chooser, name entry, the dialog; in the game | **M-VERIFIED** frame by frame against the jar (state, strings, pixels outside glyphs, sounds); [MOBILE_MENU.md](docs/trainman/MOBILE_MENU.md) |
-| Chapter 1 playthrough (`story_probe.cpp`) | An explorer plays Chapter 1 from New Game to its end with the real field and battle code; ten orders, 39.2 million frames, 36,077 battles, nothing stops | Probe (no frame comparison), [STORY_PROBE.md](docs/trainman/STORY_PROBE.md) |
+| Playthroughs (`story_probe.cpp`): Chapters 1, 3, 4, 5, each from the clear save before it | An explorer plays Chapter 1 from New Game to its end with the real field and battle code; ten orders, 39.2 million frames, 36,077 battles, nothing stops | Probe (no frame comparison), [STORY_PROBE.md](docs/trainman/STORY_PROBE.md) |
 | Older read-only menu (`fftrainman_field`) | Chapter3 save-slot snapshot prepared through Python + JVM | Values HIGH, UI ENHANCEMENT |
 | RNG | DoJa Rand | M-VERIFIED |
 | Audio | In the game: class_1 port + streaming MFi player (FM approximation); title, field, battles. [AUDIO.md](docs/trainman/AUDIO.md) | Battle sound calls **M-VERIFIED** (JVM oracle); field opcodes synthetic; timbre unverified |
-| Title, New Game, saves, options | `fftrainman_game`: title with original logo; New Game runs Chapter 1 natively through the 3D airship flight, the forest, Falgabard and three name inputs to free play on the 3D world map; 3 native save slots (format v2, party included); options; pause menu | Runtime as above; UI/save format ENHANCEMENT |
+| Title, New Game, saves, options | `fftrainman_game`: title with original logo; New Game runs Chapter 1 natively through the 3D airship flight, the forest, Falgabard and three name inputs to free play on the 3D world map; 3 native save slots (format v4: party included, the original slot image inside); New Game in Chapters 3-5 from a clear save; Load Game from the dump's own slots; options; pause menu | Runtime as above; UI/save format ENHANCEMENT |
 | 3D renderer | Ground sphere, view cone, fog, billboards (FFOracle `world_map.py` geometry); software affine raster | Geometry HIGH (FFOracle JVM numbers), raster MEDIUM |
 
 Default first playable target: **Chapter 1** (Prologue/Dawn dump, app-data version 6),
@@ -71,7 +72,7 @@ ctest --test-dir build-field -C Release --output-on-failure
 & '.\Run FFTrainman Chapter 1.cmd'   # straight into Lux Village
 ```
 
-Linux also builds and passes all 20 CTest groups (GCC 13, system SDL2 2.30):
+Linux also builds and passes all 25 CTest groups (GCC 13, system SDL2 2.30):
 `cmake -S . -B build -DTRAINMAN_WITH_SDL2=ON && cmake --build build -j && ctest --test-dir build`.
 Use `SDL_VIDEODRIVER=dummy` with `--smoke --replay ... --capture x.bmp` for headless runs.
 
@@ -89,6 +90,9 @@ Inputs live outside the repository: `..\Mobile\Final_Fantasy_Legends.jar` and
 | Mobile field run on a real dump | `<build>/trainman_mobile_field_probe ../Mobile/Scratchpads/Chapter1.sp ../Mobile/Final_Fantasy_Legends.jar <font.ttf> 0 4000` (env `TRAINMAN_SKIP_BATTLES=1`, `TRAINMAN_FIELD_TRACE=1`; optional `key_every frames_dir frame_every` for BMP frames) | retail inputs |
 | Menus and shops vs the original jar | `python -B tools/trainman/verify_menu.py --oracle ../FFOracle --game ../Mobile --native <build>/trainman_mobile_field_probe --font <font.ttf> --out local/menu --fuzz 1:400` (`--script`, `--setup`, `--map`, `--reopen`; see its docstring) | + JDK, Pillow, the research decompile folder |
 | Chapter 1 played through natively | `<build>/trainman_story_probe ../Mobile/Scratchpads/Chapter1.sp ../Mobile/Final_Fantasy_Legends.jar --heal --level 30 --sustain --teleport 3` (8 s to about a minute; `--order S` for another route) |
+| Save slots and chapter starts vs the original jar | `python -B tools/trainman/verify_saves.py --oracle ../FFOracle --game ../Mobile --native <build>/trainman_party_probe --out local/verify/saves --fuzz 40` (about a minute) | + JDK, the research decompile folder |
+| Another chapter's field vs the jar | `python -B tools/trainman/verify_field.py ... --chapter Chapter4 --slot 0 --keys walk --tour 30:120:MAP,MAP,...` (`--inherit Chapter3:0 [--raise]` starts the chapter from a save instead) | as the field comparison |
+| Another chapter's battle vs the jar | `python -B tools/trainman/verify_battle.py ... --chapter Chapter5:0 --formation 37` (`--inherit Chapter3:0` for the party a save brings) | as the battle comparison |
 | Screen change vs the original jar | `python -B tools/trainman/verify_screen_change.py --oracle ../FFOracle --game ../Mobile --native <build>/trainman_screen_change_probe --out local/verify/screen_change` |
 | RNG, field events, import, audio | see RNG_VERIFICATION, FIELD_EVENTS, IMPORTER, AUDIO, MFI_* in `docs/trainman/` | + JDK for JVM comparisons |
 
@@ -109,15 +113,24 @@ dirty checkout; use a separate clean clone if the active one has edits.
 - Order: visible bugs, then battles, then audio as a native MFi/MLD synthesizer (snd.dat).
 - Tags cannot be pushed from Claude's environment: releases need a tag pushed by Jack.
 
-## Latest results (0.0.32)
+## Latest results (0.0.33)
+
+- Chapters 3, 4 and 5 equal the jar on every map (49,330 updates) and in the battles compared
+  (docs/trainman/LATER_CHAPTERS.md, which lists the seven faults this found, all fixed).
+- The original save slots are read and written byte for byte; a chapter starts from another chapter's
+  clear save, in the library and in the game (docs/trainman/MOBILE_SAVES.md).
+- Chapters 1, 3, 4 and 5 play through one after another with the story probe. Some exploration
+  orders circle and do not finish; not traced (docs/trainman/STORY_PROBE.md).
+- Next: soft key labels (`method_1060`; DoJa draws them outside the canvas, so they would be a
+  shell overlay), the logo before the title, the explorer's circling orders, then the 1:1
+  Android-Mobile mapping in FFOracle and the English texts.
+
+## Results (0.0.32)
 
 - The screen change between states is ported (`class_20.method_1013`): bars close when a game
   starts from the title, close and open on the way back to the title. It equals the jar on three
   changes (41 frames: registers, the frame of the state change, every pixel;
   `verify_screen_change.py`, contract `trainman/screen-change-v1`, TITLE_AND_SAVES.md).
-- Next: soft key labels (`method_1060`; DoJa draws them outside the canvas, so they would be a
-  shell overlay), the logo before the title, battle op 61 (guest, Chapter 5), then the other
-  chapters with the story probe.
 
 ## Results (0.0.31)
 

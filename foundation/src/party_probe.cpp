@@ -1,7 +1,14 @@
-// trainman_party_probe CHAPTER.sp: New Game party state (method_860 + method_932) as JSON,
+// trainman_party_probe CHAPTER.sp [--load IMAGE | --inherit IMAGE [IMAGE2]] [--raise]
+// New Game party state (method_860 + method_932) as JSON; with --load the state after reading a
+// save slot image (method_1091), with --inherit after starting the chapter from an earlier
+// chapter's save (method_1099; --raise: then the recommended level). IMAGE is a 4,450-byte file or
+// CHAPTER.sp:SLOT. Both also print the event banks, the slot's other values and the image the
+// state is saved as (method_1090, hex). The JSON has
 // members keyed by the research decompile's class_7 field names. Used by
 // tools/trainman/verify_party.py against the original jar (FFOracle's JVM oracle).
 #include "trainman/mobile_party.hpp"
+#include "trainman/mobile_saves.hpp"
+#include <cstdio>
 #include <filesystem>
 #include <iostream>
 
@@ -53,7 +60,7 @@ void member(std::ostream& o, const mparty::MemberStatus& m) {
 }  // namespace
 
 int main(int argc, char** argv) {
-    if (argc != 2) { std::cerr << "usage: trainman_party_probe CHAPTER.sp\n"; return 2; }
+    if (argc < 2) { std::cerr << "usage: trainman_party_probe CHAPTER.sp [--load IMAGE | --inherit IMAGE [IMAGE2]] [--raise]\n"; return 2; }
     try {
         const doja::assets::Chapter ch(doja::read_scratchpad(doja::read_local_file(std::filesystem::u8path(argv[1]), 800064)));
         const auto tables = mdata::read_tables(ch);
@@ -61,6 +68,24 @@ int main(int argc, char** argv) {
         mparty::GameState g;
         mparty::Progression p(tables, g);
         p.new_game(ch.require("chara_set.dat"), tables.chapters[ch.chapter_id()], ch.chapter_id());
+        bool load = false, raise = false;
+        std::vector<doja::Bytes> images;
+        for (int i = 2; i < argc; ++i) {
+            const std::string a = argv[i];
+            if (a == "--load") { load = true; continue; }
+            if (a == "--inherit") continue;
+            if (a == "--raise") { raise = true; continue; }
+            const auto c = a.rfind(".sp:");
+            images.push_back(c == std::string::npos ? doja::read_local_file(std::filesystem::u8path(a), 4450)
+                                                    : msave::slot_image(doja::read_local_file(std::filesystem::u8path(a.substr(0, c + 3)), 800064), std::atoi(a.c_str() + c + 4)));
+        }
+        field::EventState events;
+        msave::Slot slot;
+        if (!images.empty()) {
+            const bool ok = load ? msave::load(images[0], tables, ch.chapter_id(), g, events, slot) : msave::inherit(images, ch, tables, g, events, slot);
+            if (!ok) { std::cout << "{\"ret\":false}\n"; return 0; }
+            if (raise) msave::raise_level(images, tables, ch.chapter_id(), g);
+        }
         std::cout << "{\"members\":[";
         for (int i = 0; i < 20; ++i) { if (i) std::cout << ','; member(std::cout, g.members[std::size_t(i)]); }
         std::cout << "],\"state\":{\"slots\":[";
@@ -69,7 +94,25 @@ int main(int argc, char** argv) {
                   << ",\"unlocked\":"; arr(std::cout, g.unlocked_jobs, true);
         std::cout << ",\"memory\":"; arr(std::cout, g.memory_pool);
         std::cout << ",\"gil\":"; arr(std::cout, g.gil);
-        std::cout << ",\"f984\":" << g.max_level << ",\"f985\":" << g.max_job_level << ",\"f986\":" << g.f986 << "}}\n";
+        std::cout << ",\"f984\":" << g.max_level << ",\"f985\":" << g.max_job_level << ",\"f986\":" << g.f986;
+        if (!images.empty()) {
+            const auto rows = [](const char* name, const auto& a, bool sign8) { std::cout << ",\"" << name << "\":["; arr(std::cout, a[0], sign8); std::cout << ','; arr(std::cout, a[1], sign8); std::cout << ']'; };
+            rows("items", g.items, false); rows("order", g.item_order, false);
+            rows("magic", g.side_magic, true); rows("abilities", g.side_abilities, true);
+            std::cout << ",\"f1005\":"; arr(std::cout, g.f1005, true);
+            std::cout << ",\"options\":[" << g.f974 << ',' << g.battle_speed << ',' << g.message_speed << ',' << g.f977 << ',' << g.f978 << ']'
+                      << ",\"chapters\":[" << events.bank5_variables[0] << ',' << events.bank5_variables[1] << ',' << slot.f989 << ',' << int(std::int32_t(events.bank5_flags)) << ',' << slot.played << ']'
+                      << ",\"flags\":[";
+            for (int b = 1; b < 5; ++b) { if (b > 1) std::cout << ','; arr(std::cout, events.flags[std::size_t(b)]); }
+            std::cout << "],\"variables\":[";
+            for (int b : {1, 3, 4}) { if (b > 1) std::cout << ','; arr(std::cout, events.variables[std::size_t(b)]); }
+            std::cout << "],\"timer\":[" << slot.timer_flags << ',' << slot.timer << "],\"dungeon\":"; arr(std::cout, slot.dungeon);
+            if (load) std::cout << ",\"map\":[" << slot.map << ',' << slot.layer << ',' << slot.x << ',' << slot.y << ',' << slot.dir << "],\"map_name\":\"" << slot.map_name
+                                << "\",\"seconds\":" << slot.seconds << ",\"sound\":[" << slot.bgm << ',' << slot.ambient << ',' << slot.f298 << ']';
+            std::cout << "},\"image\":\"";
+            for (auto v : msave::save(tables, ch.chapter_id(), g, events, slot)) { char h[3]; std::snprintf(h, sizeof h, "%02x", v); std::cout << h; }
+            std::cout << "\",\"offers\":" << (msave::offers_level(images, tables, ch.chapter_id()) ? "true" : "false") << "}\n";
+        } else std::cout << "}}\n";
     } catch (const std::exception& e) {
         std::cerr << e.what() << '\n';
         return 1;

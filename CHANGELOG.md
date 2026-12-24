@@ -7,6 +7,52 @@ canonical version is `VERSION` (mirrored in `CMakeLists.txt` and
 
 ## [Unreleased]
 
+## [0.0.33] - 2026-12-24
+
+### Added
+- The original save slot (`mobile_saves.cpp`, namespace `msave`): reading and writing the 4,450-byte
+  image (`class_20.method_1091` / `1090` / `1093`), the slot list's view, and the way a chapter starts
+  from another chapter's clear save (`method_1081`, `method_1099`) with the recommended level
+  (state 122 of `method_1082`). `.sp` files are read, never written.
+- `tools/trainman/verify_saves.py` with `trainman_party_probe --load | --inherit [--raise]`: the jar's
+  own routines on the dumps' slots and on random slots: 612 cases, no difference, the written image
+  byte for byte. Contract `trainman/mobile-saves-v1`, synthetic contracts
+  `trainman_mobile_saves_contracts`, [MOBILE_SAVES.md](docs/trainman/MOBILE_SAVES.md).
+- `fftrainman_game`: New Game in Chapters 3, 4 and 5 lists the clear saves the chapter can start
+  from (native slots and the slots of the `.sp` files beside the open one) and asks the
+  recommended-level question where the original does; Load Game also lists the open dump's own two
+  slots and continues them; a fitting clear save of another chapter starts this chapter.
+- Native save file v4: holds the original slot image of the same moment. Saves made where the
+  original saves load through it (load mode 1); v3 files are still read.
+- Chapters 3, 4 and 5 against the jar: every map of each entered from the dump's save (126, 115 and
+  104 maps; 49,330 updates, no difference), battles of each and of the Gladiator Hall, chapter starts
+  from saves. Contract `trainman/later-chapters-v1`, [LATER_CHAPTERS.md](docs/trainman/LATER_CHAPTERS.md).
+- Battle: a guest joins (script op 61 and the formation's guest rows); the HUD's icons and names of
+  lasting states (clock, raised element), in the party window too.
+- Field opcodes 0x0b (give a job), 0x0c (a member's battle commands), 0x1a (a member's field
+  picture), 0x40 (a jump in the script to one of several places, by chance), 0x6f (the two sides' bags become one); eight opcodes that do
+  nothing in the jar are passed over. Every opcode the six dumps use is ported.
+- `trainman_story_probe`: `--from SAVE [--raise | --resume]`, `--save-out FILE` (the chapter's clear
+  save), `--gear`; each cell inside a long region is a choice of its own. Chapters 1, 3, 4 and 5 are
+  played to their ends one after another, each from the clear save of the one before.
+- `verify_field.py --chapter`, `--slot N`, `--inherit CHAPTER:SLOT [--raise]`; `verify_battle.py
+  --chapter CHAPTER:SLOT`, `--inherit SOURCE:SLOT`; `TRAINMAN_FIELD_TRACE_AT` in the field probe.
+
+### Fixed
+- A map whose first script leaves at once: the next load no longer clears pictures, message, choice,
+  effects and camera (the jar clears them only when a load begins).
+- "Which ways are open" asked for another layer or a neighbouring cell (expression target 6,
+  group 4) answered for the chara's own cell.
+- A random turn in a walking command drew once from the game's Random instead of twice.
+- The star of the boss transition is painted with the game's Random; the battle after it began from
+  another state than in the original.
+- Confusion on a member who is choosing or has chosen gave no automatic command that turn.
+- Opcode 0x0d (learn / forget an ability) did not rebuild the innate ability slots and job status.
+- Opcode 0x18 with member -1 (empty a slot) stopped the field (Chapter 4, map 202).
+- Jobs above the twenty (guests) read past the job tables in the menu, the battle end and two probes.
+- New Game left variable bank 5 (the chapter number) and the return point unset.
+- README: two stale rows ("Battle: in progress", "Menus: not started") removed.
+
 ## [0.0.32] - 2026-12-24
 
 ### Added

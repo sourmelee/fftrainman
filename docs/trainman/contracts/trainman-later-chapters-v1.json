@@ -1,0 +1,126 @@
+{
+ "contract": "trainman/later-chapters-v1",
+ "edition": "Final Fantasy Legends Mobile (DoJa): Chapter 3, 4, 5 and Gladiator Hall dumps",
+ "oracle_revision": "ead8b2c51698c78e43f06dcc869d0515239a8cd4",
+ "source_revision": "FFTrainman 0.0.33",
+ "inputs": {
+  "Final_Fantasy_Legends.jar": "83bca60ee71ab558e5b700f1abf6971b2e2bd87675ac911bf31e40410a811eb7",
+  "Scratchpads/Chapter1.sp": "147e1b14ec10355b8162ead14d78e732742ec841fe58077503236a38afbf73e0",
+  "Scratchpads/Chapter3.sp": "1b78a67543ff365e810a05438de3fdd136790be8202a0c693a85e4aee4169123",
+  "Scratchpads/Chapter4.sp": "8dc6aea256664c34d95ce9165109b55345066abeede17703794704ebdd36ffe5",
+  "Scratchpads/Chapter5.sp": "ea0d562853d2856b0884d93cb52b568d39a327195296549df66bbcf674845f2a",
+  "Scratchpads/ChapterGladiatorHall.sp": "1fd285436ff7ff2006e14d580e3fba42234bb59a7a50653cc903eb3d6e134351"
+ },
+ "tools": [
+  "tools/trainman/verify_field.py",
+  "tools/trainman/verify_battle.py",
+  "trainman_story_probe"
+ ],
+ "field_tours": {
+  "command": "--chapter C --slot 0 --keys walk --tour 30:120:<maps>",
+  "seed": 20260,
+  "chapters": {
+   "Chapter3": {
+    "maps_in_dump": 126,
+    "maps_entered": 126,
+    "updates": 15798,
+    "differing": 0
+   },
+   "Chapter4": {
+    "maps_in_dump": 115,
+    "maps_entered": 115,
+    "updates": 16646,
+    "differing": 0
+   },
+   "Chapter5": {
+    "maps_in_dump": 104,
+    "maps_entered": 104,
+    "updates": 16886,
+    "differing": 0
+   }
+  }
+ },
+ "field_starts": {
+  "slots_continued": {
+   "runs": 6,
+   "updates": 2355,
+   "differing": 0
+  },
+  "from_another_chapters_save": {
+   "runs": 7,
+   "updates": 16800,
+   "differing": 0
+  }
+ },
+ "battles": {
+  "seed": 20261221,
+  "runs": [
+   {
+    "chapter": "Chapter3:0",
+    "formation": 31,
+    "frames": 482,
+    "vm_frames_differing": 0,
+    "pixels_differing_outside_text": 0,
+    "sound_frames_differing": 0,
+    "to_the_end": true
+   },
+   {
+    "chapter": "Chapter4:1",
+    "formation": 53,
+    "frames": 700,
+    "vm_frames_differing": 0,
+    "pixels_differing_outside_text": 0,
+    "sound_frames_differing": 0
+   },
+   {
+    "chapter": "Chapter5:0",
+    "formation": 37,
+    "frames": 962,
+    "vm_frames_differing": 0,
+    "pixels_differing_outside_text": 0,
+    "sound_frames_differing": 0,
+    "to_the_end": true,
+    "poked": "party HP, boss HP"
+   },
+   {
+    "chapter": "Chapter5 from Chapter3:0",
+    "formation": 40,
+    "frames": 2400,
+    "vm_frames_differing": 0,
+    "pixels_differing_outside_text": 0,
+    "sound_frames_differing": 0,
+    "poked": "party HP, boss HP"
+   },
+   {
+    "chapter": "Chapter5 from Chapter3:0",
+    "formation": 40,
+    "frames": 3000,
+    "vm_frames_differing": 0,
+    "pixels_differing_outside_text": 0,
+    "sound_frames_differing": 0,
+    "poked": "party HP and attack",
+    "reached": "script op 61, the guest acts"
+   },
+   {
+    "chapter": "ChapterGladiatorHall:0",
+    "formation": 18,
+    "frames": 700,
+    "vm_frames_differing": 0,
+    "pixels_differing_outside_text": 0,
+    "sound_frames_differing": 0
+   }
+  ]
+ },
+ "playthroughs": "docs/trainman/STORY_PROBE.md, Chapter to chapter (probe, no comparison)",
+ "regression": "Chapter 1 with the same build: opening and tours of 163 maps (22,384 updates), 22 menu runs, 25 battle runs: no difference",
+ "rng": "draw counts compared on every field update; a battle inside a tour is taken as won and the Random is reseeded on both sides after it",
+ "timing": "one field or battle update per frame",
+ "limitations": [
+  "the oracle is a JVM with a DoJa stub, not a handset; it draws no 3D, so 3D views are compared in state only",
+  "the end of a music track is read just before each frame, since the stub reports it there",
+  "maps are entered by request at their default entry with wandering keys: story states behind flags are only covered as far as the dump's save sets them",
+  "Gladiator Hall field: compared for 268 updates only; it then asks for the server (field mode 327681)",
+  "ChapterOnline was not compared"
+ ],
+ "verdict": "M-VERIFIED within this scope (original Mobile execution under FFOracle's JVM oracle)"
+}
