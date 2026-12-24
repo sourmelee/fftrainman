@@ -13,6 +13,7 @@
 #include "trainman/mobile_effects.hpp"
 #include "trainman/mobile_palette.hpp"
 #include "trainman/mobile_ui.hpp"
+#include "trainman/soft_keys.hpp"
 #include <functional>
 #include <memory>
 #include <optional>
@@ -66,6 +67,8 @@ public:
     // The top message (method_592), if one is showing.
     const std::string& top_message() const { return f578 ? top_text_ : empty_; }
     const std::string& error() const { return error_; }
+    mui::SoftKeys labels;                                       // this frame's method_1060
+    bool volume_key() const { return volume_key_; }             // the pause: soft key 1 is the volume key (method_863)
     // What this battle needed that the port does not have yet (skipped, not an error); empty when
     // the battle ran exactly as the jar would up to the command window. Codes: "script" (the
     // formation's opening battle script, method_782 / 785), "guest" (class_10.method_286),
@@ -403,6 +406,7 @@ private:
     doja::Bytes section15_, weapons_;
     int ready_ = -1;
     Stop stop_ = Stop::none;
+    bool volume_key_ = false;
     std::string error_;
     doja::Bytes bsc_;                       // field_669
     std::vector<std::string> bem_;          // field_527

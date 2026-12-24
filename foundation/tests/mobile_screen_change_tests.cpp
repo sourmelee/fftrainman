@@ -1,5 +1,8 @@
 // Contracts of the screen change (class_20.method_1013): its timeline and its cover.
 #include "trainman/mobile_screen_change.hpp"
+#include "trainman/mobile_logo.hpp"
+#include "trainman/soft_keys.hpp"
+#include <string>
 #include <cstdlib>
 #include <iostream>
 #include <string>
@@ -67,6 +70,27 @@ int main() {
         c.draw(img);
         const int v = (255 * 127 + 100 * 128) / 255;
         check(img.pixels[0] == (0xFF000000u | std::uint32_t(v) << 16 | std::uint32_t(v) << 8 | std::uint32_t(v)), "white over grey at 127");
+    }
+    {   // the logos before the title: 2 empty frames, 15 + 1 + 30 + 15 each (the first waits one frame more for the boot data)
+        trainman::mui::Logo l;
+        int frames = 1, first = 0;
+        while (!l.update(false)) { ++frames; if (l.painted() && l.picture() == 0) ++first; if (frames > 400) break; }
+        check(frames == 124 && first == 61, "the logos ask for the title in frame 123");
+        trainman::mui::Logo early;
+        for (int k = 0; k < 5; ++k) check(!early.update(false), "no hurry");
+        check(early.update(true) && early.f911 == 9 && !early.painted(), "select ends the first fade at once");
+        trainman::mui::Logo soon;
+        check(!soon.update(true) && !soon.update(true) && soon.f911 == 2, "but not the first two frames");
+    }
+    {   // the soft key labels
+        trainman::mui::SoftKeys k;
+        check(k.left == -1 && k.right == -1, "nothing asked for");
+        k.set(12, 1); k.volume(3);
+        check(k.left == 8 && k.right == 1, "the volume key's label takes the left place only");
+        k.set(-1, 3);
+        check(k.left == 8 && k.right == 3, "-1 leaves a label");
+        check(std::string(trainman::mui::soft_key_text(1, false)) == "戻る" && std::string(trainman::mui::soft_key_text(5, false)) == "♪ｵﾌ" &&
+              std::string(trainman::mui::soft_key_text(0, true)).empty() && std::string(trainman::mui::soft_key_text(-1, false)).empty(), "the texts");
     }
     if (failures) { std::cerr << failures << " failure(s)\n"; return EXIT_FAILURE; }
     std::cout << "mobile screen change contracts passed\n";

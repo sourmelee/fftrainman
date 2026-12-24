@@ -203,7 +203,8 @@ int main(int argc, char** argv) {
                   << " 545=" << battle.f545 << " 546=" << battle.f546 << " 547=" << battle.f547 << " 548=" << battle.f548
                   << " 550=" << battle.f550 << " 551=" << battle.f551 << " 552=" << battle.f552 << " 614=" << battle.f614
                   << " 615=" << battle.f615 << " 616=" << battle.f616 << " 624=" << battle.f624 << " 531=" << battle.f531
-                  << " 533=" << battle.f533 << " 679=" << battle.f679 << " 898=" << (battle.finished() ? battle.next_mode() : 4);
+                  << " 533=" << battle.f533 << " 679=" << battle.f679 << " 898=" << (battle.finished() ? battle.next_mode() : 4)
+                  << " labels=" << battle.labels.left << ',' << battle.labels.right << ',' << battle.volume_key();
                 if (battle.phase() >= 3 || (battle.f557 >= 4 && battle.f557 <= 6)) {
                     v << " g999=" << g.gil[0] << ',' << g.gil[1];
                     for (int s = 0; s < 5; ++s) {

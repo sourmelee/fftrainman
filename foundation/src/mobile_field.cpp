@@ -957,6 +957,22 @@ int Field::run_filter(int constant) {                                      // me
     run_event(i, true);
     return state.variable(2, 0);
 }
+std::vector<std::uint8_t> Field::filtered_ways(int layer) {
+    std::vector<std::uint8_t> out(std::size_t(std::max(width_ * height_, 0)), 15);
+    if (charas_.empty() || blocking_event()) return out;
+    auto& w = charas_[0].w;
+    const auto kept = w;
+    const auto before = state;
+    w[2] = layer;
+    for (int y = 0; y < height_; ++y)
+        for (int x = 0; x < width_; ++x) {
+            w[3] = x; w[4] = y;
+            out[std::size_t(y * width_ + x)] = std::uint8_t(run_filter(28) & 15);
+        }
+    w = kept;
+    state = before;
+    return out;
+}
 bool Field::filter_event(int constant) { return event_index(c16(12) | c(constant)) >= 0 && run_filter(constant) == 1; }
 bool Field::blocking_event() const {                                        // method_464
     for (std::size_t i = 0; i < events_.size(); ++i)

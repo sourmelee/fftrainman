@@ -2,6 +2,7 @@
 #include "trainman/mobile_saves.hpp"
 #include "trainman/mobile_party.hpp"
 #include "trainman/mobile_ui.hpp"
+#include "trainman/soft_keys.hpp"
 #include "trainman/field_events.hpp"
 #include "trainman/mobile_assets.hpp"
 #include "trainman/mobile_palette.hpp"
@@ -159,11 +160,16 @@ public:
     int step_blocked(int layer, int x, int y, int dir) const;
     std::array<int, 3> step_cell(int layer, int x, int y, int dir) const;   // x, y and the layer the cell puts one on (method_234)
     std::pair<int, int> size() const { return {width_, height_}; }
+    // Where the map's own filter event (method_461, common event 270) lets the player go from each cell
+    // of a layer, bits up / down / left / right: a vehicle's limits. Leaves the state as it was.
+    std::vector<std::uint8_t> filtered_ways(int layer);
+    int cell_kind(int layer, int x, int y) const { return chip(layer, x, y)[9]; }        // what a vehicle's landing looks at
     int next_mode() const { return mode_request_; }                   // field_314: the mode the next update enters
     int choice_count() const { return choice_[3]; }
     int cell_attribute(int layer, int x, int y) const { return attribute(layer, x, y); }   // method_270
     int cell_ways(int layer, int x, int y) const { return chip(layer, x, y)[1]; }        // the chip's open sides (bits up, down, left, right)
     int choice_cursor() const { return choice_[2]; }
+    mui::SoftKeys labels() const { mui::SoftKeys k; if ((mode_ & ~0xFFFF) != 0x30000) k.set(softkeys_[0], softkeys_[1]); return k; }   // before the volume key's
     bool volume_key() const { return volume_key_; }                   // class_20.field_902: soft key 1 changes the volume this frame
     int menu_rows = -1;                                               // class_5.field_96: rows a script may switch off (op 0x70)
     bool can_menu() const { return softkeys_[1] == 4; }              // the soft key labels (method_1060) this frame

@@ -111,7 +111,8 @@ Not compared, or different by design:
   comparison the suspend save is taken as written at once, the save screen as closed at once.
 - The comparison stops when the native menu asks for the title; the screen change that follows
   (`class_20.method_1013`) has its own comparison ([TITLE_AND_SAVES.md](TITLE_AND_SAVES.md)).
-- Soft key labels (`method_1060`) are not drawn.
+- Soft key labels (`method_1060`) are compared since 0.0.34 (22 runs, every frame); where they are shown is
+  FFTrainman's ([TITLE_AND_SAVES.md](TITLE_AND_SAVES.md)).
 - Opcodes 0x14 / 0x15 (who waits outside the party) and 0x16 (the chooser) are ported from the
   decompile; no dumped Chapter 1 script runs them.
 

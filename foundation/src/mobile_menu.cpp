@@ -622,6 +622,7 @@ bool Menu::member_input(int mode) {
 
 // ------------------------------------------------------------------------------- opening, closing
 void Menu::open(const mfield::Field::UiRequest& r) {
+    labels.clear();
     want = Want::none;
     int code = 0;
     switch (r.kind) {
@@ -665,10 +666,12 @@ bool Menu::update(const Input& in) {
     if (want != Want::none) return true;
     if (volume_step_) { volume_step_ = false; volume = (volume + 1) % 4; volume_changed = true; }
     in_ = in;
-    if (dialog_.on) { dialog_frame(); return true; }
+    labels.clear();
+    if (dialog_.on) { labels.set(0, dialog_.keys == 1 ? 2 : dialog_.keys == 2 ? 1 : 0); dialog_frame(); return true; }
     if (!f92_) {
         f92_ = step();
         if (volume_key_ && pressed(k_soft1)) volume_step_ = true;           // the main loop, after the paint (method_863)
+        if (volume_key_) labels.volume((volume + (volume_step_ ? 1 : 0)) % 4);
         volume_key_ = false;
         return true;
     }
@@ -679,6 +682,7 @@ bool Menu::update(const Input& in) {
 bool Menu::step() {
     if (f94 != f93) enter();
     if (f118) {                                                             // the "who can wear it" sheet
+        labels.set(0, 1);
         if (in_.pressed != 0) { se(1); f118 = false; }
         return false;
     }
@@ -691,6 +695,7 @@ bool Menu::step() {
     case 4: leave = magic_screen(); break;
     case 5: equip_screen(); break;
     case 6:
+        labels.set(0, 1);
         if (f100 == 0) {
             member_input(1);
             const int turn = pressed(k_left) ? -1 : pressed(k_right) ? 1 : 0;
@@ -781,6 +786,7 @@ void Menu::main_screen() {
     bool go = false;
     f92_ = false;
     const auto flip = [&] { se(1); f136 = true; f137 ^= 1; party_sprites(f137 == 1); };
+    if (f100 == 0 || f100 == 1) labels.set(9, 1);
     if (f100 == 0) {
         if (pressed(k_ok)) {
             if (row_enabled(f97[0] + 1)) {
@@ -810,6 +816,7 @@ void Menu::jobs_screen() {
     const int slot = f98;
     Member& m = *at(slot);
     const int max_level = g_.max_job_level;
+    labels.set(0, 1);
     switch (f100) {
     case 0:
         if (!pressed(k_ok)) {
@@ -933,6 +940,7 @@ bool Menu::strip_and_refit(Member& m) {
     return false;
 }
 void Menu::abilities_screen() {
+    if (dialog_.on) return;                                                 // method_1130: entering the screen opened a dialog
     Member& m = *at(f98);
     const auto resort = [&](int state) {
         se(1);
@@ -948,6 +956,7 @@ void Menu::abilities_screen() {
         if (pressed(k_soft1)) { resort(20); break; }
         bool choose = false;
         int slot = f98;
+        labels.set(18, (f1048 & 3) ? 14 : 1);
         if (!(f1048 & 3)) {
             if (pressed(k_ok)) choose = true;
             else if (pressed(k_soft2)) {
@@ -982,6 +991,7 @@ void Menu::abilities_screen() {
     }
     case 21: if (!pressed(k_any)) break; [[fallthrough]];
     case 1: {
+        labels.set(18, 1);
         if (pressed(k_soft1)) { resort(21); break; }
         const int top = f113, row = f97[3];
         if (pressed(k_ok)) {
@@ -1058,9 +1068,11 @@ bool Menu::items_screen() {
     bool cleanup = false;
     int step = 0;
     auto& bag = g_.item_order[std::size_t(g_.item_side)];
+    labels.set(0, 1);
     switch (f100) {
     case 0: case 1: {
         const bool sheet = f100 == 0 && wearable(item(bag_at(f97[2])));
+        if (sheet) labels.set(12, 1);
         if (pressed(k_ok)) {
             se(1);
             if (f100 == 0) { f97[3] = f97[2]; f100 = 1; break; }
@@ -1277,6 +1289,7 @@ bool Menu::magic_screen() {
     const auto reload = [&](Member& who) { f915 = 0; if (f1021 > 0) magic_list(who, f1023[std::size_t(f97[2])]); };
     switch (f100) {
     case 0:
+        labels.set(0, 1);
         if (member_input(1)) {
             if (f1021 > 0) { se(1); f917 = 0; f100 = 1; f97[3] = 0; f105 = 0; }
         } else if (f1021 > 0) {
@@ -1293,6 +1306,7 @@ bool Menu::magic_screen() {
         }
         break;
     case 1:
+        labels.set(0, 1);
         if (pressed(k_soft2)) { se(1); f100 = 0; f918 = f916 = 0; break; }
         if (repeat(k_prev)) slot = slot_from(slot - 1, -1);
         else if (repeat(k_next)) slot = slot_from(slot + 1, 1);
@@ -1321,6 +1335,7 @@ bool Menu::magic_screen() {
     case 2: {
         const int id = f919[std::size_t(f916)];
         const bool group = (t_.magic[std::size_t(id)].f165 & 2) != 0;
+        labels.set(group ? 15 + f105 : 0, 1);
         if (pressed(k_ok)) {
             const int top = f918, row = f916;
             if (cast(id, true)) { f100 = 3; magic_list(m, f1023[std::size_t(f97[2])]); f918 = top; f916 = row; } else se(3);
@@ -1341,6 +1356,7 @@ bool Menu::magic_screen() {
 
 // ------------------------------------------------------------------------------- 5: equipment
 void Menu::equip_screen() {
+    if (dialog_.on) return;                                                 // method_1130
     int slot = f98;
     const int member = g_.member_at(slot);
     Member& m = *at(slot);
@@ -1350,6 +1366,7 @@ void Menu::equip_screen() {
     const auto no_room = [&] { ask(0, sys(50), 101, 2, true); };
     switch (f100) {
     case 0:
+        labels.set(0, (f1048 & 2) ? 2 : 1);
         if (member_input((f1048 & 2) ? 2 : 1)) {
             se(1);
             if (f97[2] == 0) { f97[3] = 0; relist = true; f100 = 1; }
@@ -1360,8 +1377,9 @@ void Menu::equip_screen() {
         else if (repeat(k_right)) { se(1); f97[2] = (f97[2] + 1) % 3; }
         if (slot != f98) f136 = true;
         break;
-    case 10: if (!pressed(k_any)) break; [[fallthrough]];
+    case 10: labels.set(18, 1); if (!pressed(k_any)) break; [[fallthrough]];
     case 1: {
+        labels.set(18, 1);
         bool turn = false;
         if (pressed(k_ok)) {
             if (f97[2] == 0) {
@@ -1385,8 +1403,9 @@ void Menu::equip_screen() {
         if (f100 == 10 && f94 == 5) f100 = 1;
         break;
     }
-    case 11: if (!pressed(k_any)) break; [[fallthrough]];
+    case 11: labels.set(18, 1); if (!pressed(k_any)) break; [[fallthrough]];
     case 2:
+        labels.set(18, 1);
         if (pressed(k_soft1)) { next_order(); se(1); relist = show_preview = true; f100 = 11; break; }
         {
             const std::size_t record = 185 * 12 + 2 + 9;                    // method_960(185, 7): the list window's height
@@ -1421,11 +1440,13 @@ void Menu::equip_screen() {
 
 // ------------------------------------------------------------------------------- 7: formation
 void Menu::order_screen() {
+    labels.set(0, f100 < 2 ? 1 : 0);
     if (f100 < 2) {
         if (pressed(k_ok)) {
             if (f100 == 0) { se(1); f97[2] = f97[1]; f100 = 1; return; }
             if ((g_.member_at(f97[1]) == -1 && g_.member_at(f97[2]) == -1) || f97[1] == f97[2]) { se(3); return; }
             se(1);
+            labels.set(0, 0);
             f102 = 0; f103 = std::abs(f97[1] - f97[2]) * 3; f100 = 2;
             return;
         }
@@ -1454,6 +1475,7 @@ void Menu::order_screen() {
 // ------------------------------------------------------------------------------- 8, 9: options, quitting
 void Menu::options_screen() {
     const int row = f97[2];
+    labels.set(0, 1);
     volume_key_ = true;                                                    // method_863
     if (f100 == 1) {
         if (dialog_.result == 100) { want = Want::title; return; }
@@ -1476,7 +1498,7 @@ void Menu::options_screen() {
     else if (row == 6 && repeat(k_ok)) { se(1); f94 = 11; }
 }
 void Menu::suspend_screen() {
-    if (f100 == 0) { ask(1, sys(39), 101, 2, true); dialog_.keep = true; f100 = 1; }
+    if (f100 == 0) { labels.set(9, 1); ask(1, sys(39), 101, 2, true); dialog_.keep = true; f100 = 1; }
     else if (f100 == 1) {
         dialog_.keep = false;
         if (dialog_.result == 100) want = Want::suspend; else f94 = 0;
@@ -1489,6 +1511,7 @@ void Menu::open_help(int topic, int page, int back, bool index) {
 }
 bool Menu::help_back() { se(1); if (f146[5] & 1) { f146[1] = 1; return false; } f146[1] = 0; return true; }
 bool Menu::help_screen() {
+    labels.set(0, 1);
     if (f146[0] != f146[1]) { f146[0] = f146[1]; f146[3] = 0; f136 = true; }
     const auto pages = [&](int k) { return (int(help_.at(std::size_t(k)).size()) - 1 + 16) / 17; };
     switch (f146[0]) {
@@ -1511,7 +1534,9 @@ bool Menu::help_screen() {
 
 // ------------------------------------------------------------------------------- 13: shops
 bool Menu::shop_info(int id) {
-    if (magic_shop_ || !wearable(item(id)) || !pressed(k_soft1)) return false;
+    if (magic_shop_ || !wearable(item(id))) return false;
+    labels.set(12, 1);
+    if (!pressed(k_soft1)) return false;
     se(1); f118 = true; f119 = id;
     return true;
 }
@@ -1569,6 +1594,8 @@ bool Menu::shop_screen() {
     const int stock = stock_;
     const auto show_goods = [&](int id) { if (magic_shop_) shop_magic(id); else shop_item(id, 0); };
     const auto tell = [&](int id) { ask(0, sys(id), 101, 0, true); };       // method_116
+    static constexpr int right[9] = {1, 1, 1, -1, 0, 0, 1, 1, 0};
+    if (f100 >= 0 && f100 < 9 && right[f100] >= 0) labels.set(0, right[f100]);
     switch (f100) {
     case 0:
         if (pressed(k_ok)) {
@@ -1667,6 +1694,7 @@ bool Menu::shop_screen() {
 // ------------------------------------------------------------------------------- 14: choosing the party
 bool Menu::party_screen() {
     bool leave = false;
+    const bool status = f147[0] != 0;
     if (f147[0] == 0) {
         if (pressed(k_ok)) {
             if (f147[1] == 0) {
@@ -1726,6 +1754,8 @@ bool Menu::party_screen() {
         f128 = (f128 + turn + 2) % 2;
         f136 = true;
     }
+    if (status) labels.set(13, 1);
+    else if (!leave) labels.set((f147[1] == 0 ? g_.member_at(f147[3]) : f919[std::size_t(f147[4])]) == -1 ? 0 : 12, 1);
     if (leave) g_.side = f147[5];
     return leave;
 }
@@ -1757,6 +1787,7 @@ bool Menu::name_screen() {
         return false;
     }
     bool erase = false, accept = false;
+    labels.set(19, 2);
     if (pressed(k_soft1)) erase = true;
     else if (pressed(k_soft2)) accept = true;
     else if (pressed(k_ok)) {

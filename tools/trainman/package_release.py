@@ -38,13 +38,13 @@ Saves go to a "saves" folder {where}. Saves from versions before 0.0.10 are refu
 
 Controls: arrow keys / WASD move, Enter / Z / Space confirm, X / Backspace cancel and
 open the game's menu, C the phone's left soft key (volume, save points, sorting),
-Q / E previous and next member in the menus, Esc / Tab pause menu (save, options, title). Extra command-line options are passed
+Q / E previous and next member in the menus, P the pause of a battle, Esc / Tab pause menu (save, options, title). Extra command-line options are passed
 through to fftrainman_game (run it with no arguments for the list).
 
 State of the game (see the repository's README and HANDOFF.md): New Game runs
 Chapter 1 natively - the field and its scripts, battles, the original's menus, shops
-and name entry, music and sound effects. Chapter 1 has not been played through to
-its end yet; anything that stops is shown with its reason.
+and name entry, music and sound effects. An automatic explorer plays Chapters 1, 3,
+4 and 5 to their ends; a player has not yet. Anything that stops is shown with its reason.
 
 Source, build guide and issue tracker: https://github.com/sourmelee/fftrainman
 Licence: GPL-3.0-or-later (LICENSE). Third-party notices: NOTICE.md and licenses/.

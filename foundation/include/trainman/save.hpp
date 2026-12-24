@@ -41,6 +41,7 @@ struct Options {
     bool show_help = true;
     int language = 0;                   // 0 = Japanese (default), 1 = English, for FFTrainman's own UI text
     int volume = 2;                     // class_20.field_903: index of the volume table {0, 33, 66, 100}; the jar's default 2
+    bool soft_keys = true;              // the soft key labels under the picture
 };
 Bytes encode(const Options&);
 Options decode_options(const Bytes&);

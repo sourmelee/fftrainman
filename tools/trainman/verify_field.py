@@ -123,7 +123,7 @@ def record(a, rec, out):
              "class_20.field_885", "class_20.field_886", "class_20.field_888", "class_10.field_327", "class_10.field_331", "class_10.field_288",
              "class_10.field_294", "class_10.field_386", "class_10.field_281", "class_10.field_290", "class_10.field_291", "class_10.field_277",
              "class_10.field_278", "class_10.field_279", "class_20.field_998", "class_20.field_997", "class_20.field_999", "class_20.field_1006",
-             "class_20.field_1007", "class_20.field_1008", "class_20.field_1080", "class_10.field_328"]
+             "class_20.field_1007", "class_20.field_1008", "class_20.field_1080", "class_10.field_328", "class_20.field_891", "class_20.field_903"]
     clock = ["%s:%s" % tuple(index["fields"][f"class_18.field_{n}"][1:]) for n in (856, 857, 859, 861)]
     ops = [{"op": "get", "path": F(n), "depth": 4} for n in names]
     last318 = g("class_10.field_318")
@@ -206,6 +206,7 @@ def jar_state(r):
     s["998"] = j(998)[j(997)]; s["999"] = j(999)
     for k, m in enumerate(r["members"]):
         if m: s[f"993.{k}"] = m
+    if "class_20.field_891" in r: s["892"] = [j(891)[0], j(891)[1], j(903), r["k"]]    # the soft key labels the phone shows
     side = j(1006); bag = []
     for i in j(1008)[side]:
         if i > 0: bag += [i, j(1007)[side][i]]
@@ -214,6 +215,17 @@ def jar_state(r):
 
 
 def u32(v): return [x & 0xFFFFFFFF if isinstance(x, int) else int(bool(x)) for x in v]
+
+
+def soft_keys(s, q, last={}):
+    """The labels the phone shows after the frame (field_891): what the frame asked for, a -1 leaving the label of
+    the frame before. The volume key's label is the shell's, 5 + the step."""
+    if "892" not in s or "892" not in q: s.pop("892", None); return
+    left, right, step, k = s["892"]
+    before = last["shown"] if last.get("k") == k - 1 else [left, right]
+    want = [5 + step if q["892"][2] else q["892"][0], q["892"][1]]
+    s["892"] = [left, right]; q["892"] = [b if w == -1 else w for w, b in zip(want, before)]
+    last.update(k=k, shown=[left, right])
 
 
 def compare(a, rec, out):
@@ -239,6 +251,7 @@ def compare(a, rec, out):
             continue
         s = jar_state(r)
         if not maps or maps[-1] != s["350"][0]: maps.append(s["350"][0])
+        soft_keys(s, q)
         for key in s:
             if s[key] is None: continue
             x, y = u32(s[key]), u32(q.get(key, []))

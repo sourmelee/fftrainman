@@ -514,14 +514,17 @@ void Battle::update(std::uint32_t pressed, std::uint32_t held) {
     read_keys(pressed, held);
     if (!error_.empty() || finished_) return;
     frame_fills_.clear();
+    labels.clear();
+    volume_key_ = false;
     try {
         if (f545 != 4) ++f598;
+        labels.set(0, 0);
         if (f545 != f546) { f545 = f546; f547 = 0; f548 = 0; }
         if (f545 == 0) setup();
         else if (f545 == 1) frame();
         else if (f545 == 2) { if (!waits()) result_window(); }
         else if (f545 == 3) end_battle();
-        else if (f545 == 4) { if (k886_ & 4194305) { sound_requests.push_back({1, 10}); f546 = 1; f545 = 1; } }   // the pause (key 0 / soft 2 resume)
+        else if (f545 == 4) { labels.set(0, 1); volume_key_ = true; if (k886_ & 4194305) { sound_requests.push_back({1, 10}); f546 = 1; f545 = 1; } }   // the pause (key 0 / soft 2 resume)
         mpal::step_fades(palettes);                                       // class_2.method_53 (the main loop)
         (void)pressed;
     } catch (const std::exception& e) {

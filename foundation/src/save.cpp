@@ -8,7 +8,7 @@ namespace trainman::save {
 namespace {
 constexpr char game_magic[8] = {'F', 'T', 'S', 'A', 'V', 'E', '0', '1'};
 constexpr char options_magic[8] = {'F', 'T', 'O', 'P', 'T', '0', '0', '1'};
-constexpr std::uint16_t game_version = 4, options_version = 2;   // game 3: no slot image; options 1: no volume
+constexpr std::uint16_t game_version = 4, options_version = 3;   // game 3: no slot image; options 1: no volume, 2: no soft key labels
 constexpr std::size_t max_file = 256 * 1024;
 
 struct Writer {
@@ -185,18 +185,18 @@ Bytes encode(const Options& o) {
     Writer w;
     w.magic(options_magic, options_version);
     w.u8(unsigned(o.window_scale)); w.u8(o.fullscreen ? 1 : 0); w.u8(o.show_help ? 1 : 0); w.u8(unsigned(o.language));
-    w.u8(unsigned(o.volume));
+    w.u8(unsigned(o.volume)); w.u8(o.soft_keys ? 1 : 0);
     return w.finish();
 }
 Options decode_options(const Bytes& data) {
     Reader r(data, options_magic, options_version, 1);
     Options o;
     const unsigned scale = r.u8(), full = r.u8(), help = r.u8(), language = r.u8();
-    const unsigned volume = r.version_read >= 2 ? r.u8() : 2;
-    if (scale > 8 || full > 1 || help > 1 || language > 1 || volume > 3) throw std::runtime_error("options_out_of_range");
+    const unsigned volume = r.version_read >= 2 ? r.u8() : 2, soft = r.version_read >= 3 ? r.u8() : 1;
+    if (scale > 8 || full > 1 || help > 1 || language > 1 || volume > 3 || soft > 1) throw std::runtime_error("options_out_of_range");
     r.end();
     o.window_scale = int(scale); o.fullscreen = full != 0; o.show_help = help != 0; o.language = int(language);
-    o.volume = int(volume);
+    o.volume = int(volume); o.soft_keys = soft != 0;
     return o;
 }
 

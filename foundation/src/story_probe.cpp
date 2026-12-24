@@ -78,7 +78,8 @@ struct Bot {
     std::map<std::pair<int, int>, int> tried_ever;                 // (map, event) -> times
     std::map<std::tuple<int, std::uint64_t, int>, int> answered;   // (map, story, options) -> next answer
     std::set<std::pair<int, int>> avoid;                           // (map, event): never tried (--avoid)
-    std::set<std::pair<int, int>> refused;                         // (map, event): the last try could not be walked
+    std::map<std::pair<int, int>, long> refused;                   // (map, event) -> until which plan: the last try could not be walked (someone stood in the way)
+    long plans = 0;
     Plan plan;
     bool have_plan = false;
     int stand_ticks = 0, last_x = -1, last_y = -1;
@@ -107,7 +108,16 @@ struct Bot {
     // that reached a cell and prev[] the cell it came from. Cells of step-on regions are entered
     // only as the last step (they would start their event).
     static constexpr int layers = 4;
-    void reach(std::vector<int>& from, std::vector<int>& prev, std::vector<int>& dist) const {
+    std::vector<std::uint8_t> ways;                                // aboard a vehicle: where its filter event lets it go
+    std::tuple<int, std::uint64_t, int> ways_of{-1, 0, -1};
+    // What the ground must be like to leave a vehicle on it differs between vehicles: learnt from the
+    // tries. (map, ground kind, open sides) -> landings refused, landings made.
+    std::map<std::tuple<int, int, int>, std::pair<int, int>> grounds;
+    std::tuple<int, int, int> tried_ground{-1, 0, 0};
+    void reach(std::vector<int>& from, std::vector<int>& prev, std::vector<int>& dist) {
+        const int layer = f.player().w[2];
+        const bool aboard = f.state.flag(0, 14);                   // what the filter event itself asks first
+        if (aboard && ways_of != std::make_tuple(f.map_id(), local(), layer)) { ways = f.filtered_ways(layer); ways_of = {f.map_id(), local(), layer}; }
         const auto [w, h] = f.size();
         const int n = w * h * layers;
         from.assign(std::size_t(n), -2); prev.assign(std::size_t(n), -1); dist.assign(std::size_t(n), -1);
@@ -124,6 +134,7 @@ struct Bot {
             const int c = q.front(); q.pop_front();
             const int x = c % w, y = c / w % h, L = c / (w * h);
             for (int d = 0; d < 4; ++d) {
+                if (aboard && L == layer && !(ways[std::size_t(y * w + x)] >> d & 1)) continue;
                 if (f.step_blocked(L, x, y, d) != 0) continue;
                 const auto to = f.step_cell(L, x, y, d);
                 if (to[0] < 0 || to[1] < 0 || to[0] >= w || to[1] >= h || to[2] < 0 || to[2] >= layers) continue;
@@ -148,7 +159,9 @@ struct Bot {
         const auto& p = f.player().w;
         const std::uint64_t st = local();
         const int map = f.map_id();
-        struct Cand { int score, ever, d; Plan plan; };
+        if (std::get<0>(tried_ground) == map) { auto& g = grounds[tried_ground]; if (f.state.flag(0, 14)) ++g.first; else ++g.second; }
+        tried_ground = {-1, 0, 0};
+        struct Cand { int score, ever, d; Plan plan; bool refused = false; };
         std::vector<Cand> cands;
         for (const auto& s : f.spots()) {
             if (s.kind != 1 && s.kind != 2 && s.kind != 6 && s.kind != 7 && s.kind != 8) continue;
@@ -204,20 +217,23 @@ struct Bot {
             if (avoid.count({map, s.id})) continue;
             if (s.layer == p[2] || s.layer < 0 || (s.kind != 1 && s.kind != 2 && s.kind != 6 && s.kind != 7 && s.kind != 8)) continue;
             if (p[2] < 0 || p[2] >= layers) break;
-            // Each cell near it is a choice of its own: the script may refuse to land on one (what lies
-            // below cannot be walked) and allow the next. Cells with an open step below come first.
+            // Each cell near it is a choice of its own: the script may refuse to land on one and allow the
+            // next. Ground on which landing has worked before comes first, ground never tried next.
             struct Near { int ring, d, c; };
             std::vector<Near> near;
-            for (int y = std::max(s.y - 2, 0); y <= s.y + s.h + 1 && y < h; ++y)
-                for (int x = std::max(s.x - 2, 0); x <= s.x + s.w + 1 && x < w; ++x) {
+            for (int y = std::max(s.y - 5, 0); y <= s.y + s.h + 4 && y < h; ++y)
+                for (int x = std::max(s.x - 5, 0); x <= s.x + s.w + 4 && x < w; ++x) {
                     const int c = (p[2] * h + y) * w + x, d = dist[std::size_t(c)];
-                    if (d < 0 || !landing.insert(c).second) continue;
-                    bool open = false;
-                    for (int k = 0; k < 4 && !open; ++k) open = f.step_blocked(s.layer, x, y, k) == 0;
-                    near.push_back({std::max({s.x - x, x - (s.x + s.w - 1), s.y - y, y - (s.y + s.h - 1), 0}) + (open ? 0 : 3), d, c});
+                    if (d < 0) continue;
+                    const int ring = std::max({s.x - x, x - (s.x + s.w - 1), s.y - y, y - (s.y + s.h - 1), 0});
+                    const auto g = grounds.find({map, f.cell_kind(s.layer, x, y), f.cell_ways(s.layer, x, y)});
+                    const int hope = g == grounds.end() ? 1 : g->second.second > 0 ? 0 : 1 + std::min(g->second.first, 5);
+                    if (hope > 3 && ring > 1) continue;
+                    if (!landing.insert(c).second) continue;
+                    near.push_back({ring + 8 * hope, d, c});
                 }
             std::sort(near.begin(), near.end(), [](const Near& a, const Near& b) { return std::tie(a.ring, a.d, a.c) < std::tie(b.ring, b.d, b.c); });
-            if (near.size() > 12) near.resize(12);
+            if (near.size() > 8) near.resize(8);
             for (const Near& n : near) {
                 Plan pl;
                 pl.id = -2 - s.id; pl.key = -1000 - n.c; pl.kind = 8; pl.path = path_to(from, prev, n.c); pl.confirm = true;
@@ -234,16 +250,17 @@ struct Bot {
         }
         if (order)                                                            // another order among equals (--order)
             for (auto& c : cands) c.d = int((std::uint64_t(order) * 0x9E3779B97F4A7C15ull ^ std::uint64_t(map * 131 + c.plan.key + 7) * 0xC2B2AE3D27D4EB4Full) >> 40);
-        for (auto& c : cands) if (refused.count({map, c.plan.id})) c.score += 1000;
-        if (cands.size() > 1 && std::all_of(cands.begin(), cands.end(), [](const Cand& c) { return c.score >= 1000 || c.plan.id == -1; })) {
+        ++plans;
+        for (auto& c : cands) { const auto it = refused.find({map, c.plan.id}); c.refused = it != refused.end() && it->second > plans; }
+        if (cands.size() > 1 && std::all_of(cands.begin(), cands.end(), [](const Cand& c) { return c.refused || c.plan.id == -1; })) {
             refused.clear();                                                  // everything was refused: select on the spot comes first
-            for (auto& c : cands) if (c.plan.id == -1) c.score = -1;
+            for (auto& c : cands) { c.refused = false; if (c.plan.id == -1) c.score = -1; }
         }
-        std::sort(cands.begin(), cands.end(), [](const Cand& a, const Cand& b) { return std::tie(a.score, a.ever, a.d) < std::tie(b.score, b.ever, b.d); });
+        std::sort(cands.begin(), cands.end(), [](const Cand& a, const Cand& b) { return std::tie(a.refused, a.score, a.ever, a.d) < std::tie(b.refused, b.score, b.ever, b.d); });
         plan = cands.front().plan;
         if (next_random() % 4 == 0) {                                         // now and then any of the least tried: a fixed order can circle for ever
             std::size_t n = 0;
-            while (n < cands.size() && cands[n].score == cands.front().score) ++n;
+            while (n < cands.size() && cands[n].score == cands.front().score && cands[n].refused == cands.front().refused) ++n;
             plan = cands[next_random() % n].plan;
         }
         have_plan = true;
@@ -265,7 +282,7 @@ struct Bot {
         if (p[30] != 1) { stand_ticks = 0; return in; }                       // walking
         if (rest > 0) { --rest; return in; }
         if (++stand_ticks > 24) {                                             // the step is not taken: the field refuses it
-            if (have_plan) refused.insert({f.map_id(), plan.id});
+            if (have_plan) refused[{f.map_id(), plan.id}] = plans + 6;
             have_plan = false; stand_ticks = 0;
         }
         if (!have_plan && !choose()) return in;
@@ -285,6 +302,7 @@ struct Bot {
         }
         if (plan.face >= 0 && (p[23] & 3) != plan.face && plan.waited < 6) { ++plan.waited; in.held = in.pressed = dir_key[plan.face]; return in; }
         if (plan.kind == 2) { if (plan.waited++ < 8) in.held = in.pressed = dir_key[plan.face]; else have_plan = false; return in; }
+        if (plan.id < -1 && f.state.flag(0, 14)) tried_ground = {f.map_id(), f.cell_kind(0, p[3], p[4]), f.cell_ways(0, p[3], p[4])};
         if (plan.confirm) { in.held = in.pressed = mfield::keys::confirm; rest = 6; }   // the event starts a few frames later
         have_plan = false;
         return in;
@@ -309,7 +327,7 @@ struct Bot {
 
 int main(int argc, char** argv) {
     if (argc < 3) { std::cerr << "usage: trainman_story_probe Chapter.sp game.jar [--ticks N] [--quiet N] [--level N] [--gear] [--heal] [--sustain] [--order S] [--avoid MAP:EVENT] [--teleport EVENT] [--from SAVE [--raise | --resume]] [--save-out FILE] [--seed S] [--map ID] [--skip-battles] [--carry-on] [--battle-limit N] [--flee-after N] [--trace]\n"; return 2; }
-    long ticks = 20000000, quiet_limit = 1500000;
+    long ticks = 60000000, quiet_limit = 6000000;
     int level = 0, start_map = 0;
     std::uint64_t seed = 1;
     bool heal = false, skip_battles = false, trace = false, carry_on = false, sustain = false;

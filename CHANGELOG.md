@@ -7,6 +7,37 @@ canonical version is `VERSION` (mirrored in `CMakeLists.txt` and
 
 ## [Unreleased]
 
+## [0.0.34] - 2026-12-24
+
+### Added
+- The two logos before the title (`class_20`'s state 0, `mobile_logo.cpp`): fades, holds, the skip with the
+  confirm key and the white change to the title. Read from the user's jar. `tools/trainman/verify_logo.py`
+  with `trainman_logo_probe`: 12 runs, 817 frames, registers and every pixel equal the jar. Contract
+  `trainman/logo-v1`.
+- The soft key labels (`class_20.method_1060`) of the field, menus, shops, dialogs, battles, logos and
+  title, in a strip under the picture with the keys that stand for the soft keys; an option hides it. The
+  volume key shows its step there and works on the title and in the pause of a battle too.
+  `verify_field.py`, `verify_menu.py` and `verify_battle.py` compare the labels in every frame. Contract
+  `trainman/soft-keys-v1`.
+- The title's question before quitting (the right soft key, 終了, on PUSH ANY KEY); in the title menu the right
+  soft key goes back.
+- Options file version 3 (the label strip); versions 1 and 2 are still read. Smoke replays: `O` plays the logos.
+
+### Fixed
+- Menus: the abilities and equipment screens do nothing in the frame in which entering them opens a dialog,
+  as in the jar.
+- `fftrainman_game`: C (all / one target), Q and E, and P or 0 (the pause) reach the battle.
+- The title plays the jar's sound when a key is taken.
+- `trainman_story_probe`: a target that could not be reached once, because somebody stood in the way, was
+  put behind all others for good, and the explorer circled; it is now tried again after six plans. Aboard a vehicle
+  the explorer keeps to the ways the chapter's own script allows and learns on which ground it can land.
+  All ten orders of Chapters 1, 3, 4 and 5 reach their end. The limits are 6,000,000 frames without
+  something new and 60,000,000 in all.
+
+### Corrected
+- STORY_PROBE.md of 0.0.33 said that four orders of Chapter 1 were slow because the airship stops where the original stops
+  it. That was wrong: they were stuck for the reason above, and finish in under a minute.
+
 ## [0.0.33] - 2026-12-24
 
 ### Added

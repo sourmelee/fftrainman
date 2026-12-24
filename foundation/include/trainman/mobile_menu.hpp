@@ -6,6 +6,7 @@
 // follows FFOracle's jar-verified model ffd/mobile/menu_text.py; the logic is reimplemented from
 // the research decompile and the jar. Spec and evidence: docs/trainman/MOBILE_MENU.md.
 #include "trainman/mobile_field.hpp"
+#include "trainman/soft_keys.hpp"
 #include <array>
 #include <functional>
 #include <map>
@@ -36,6 +37,7 @@ public:
     void resume(bool done);                                      // the save / suspend the menu asked for ended
     std::vector<std::pair<int, int>> sound_requests;             // (1, id) class_1.method_37, (7, id) method_38
     int volume = 2;                                             // class_20.field_903, kept by the shell
+    mui::SoftKeys labels;                                       // this frame's method_1060
     bool volume_changed = false;
     std::int64_t play_seconds = 0;                               // field_973 / 1000
     int frame = 0;                                              // class_20.field_883, the main loop's frame counter (blinks)

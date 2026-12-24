@@ -214,6 +214,7 @@ def main():
             c568 = jvm.get(F("class_16.field_568"))
             vm["t"]["568"] = list(c568[:3]) if c568 else None
             vm["t"]["898"] = jvm.get(F("class_20.field_898"))   # the main-loop mode requested (4 = battle; method_641 hands over)
+            vm["labels"] = list(jvm.get(F("class_20.field_891")))[:2] + [jvm.get(F("class_20.field_903"))]   # the soft key labels shown, the volume step
             if (vm["t"].get(549) or 0) >= 3 or 4 <= (vm["t"].get(557) or 0) <= 6:   # the end phases and the item / hand lists
                 vm["t"]["g999"] = list(jvm.get(F("class_20.field_999")))
                 mem = [to_decomp(m, fm7) for m in jvm.get(F("class_20.field_993"), depth=3)]
@@ -345,6 +346,11 @@ def main():
                     diffs.append((str(k), v, nv))
             elif int(v) != nv:
                 diffs.append((str(k), v, nv))
+        if n.get("labels"):                                  # the volume key's label (the pause) is the shell's: 5 + the step
+            left, right, volume = n["labels"]
+            count += 1
+            if j["labels"][:2] != [5 + j["labels"][2] if volume else left, right]:                # (a battle frame always names both)
+                diffs.append(("labels", j["labels"], n["labels"]))
         for k in (649, 673, 674):
             count += 1
             if j[k] != n[str(k)]:

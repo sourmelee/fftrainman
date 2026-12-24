@@ -2,7 +2,7 @@
 
 `trainman_story_probe` plays a chapter from New Game (or from a save) with an explorer in place of a
 player. Chapter 1 since 0.0.30; Chapters 3, 4 and 5, each from the clear save of the one before,
-since 0.0.33. It
+since 0.0.33; ten orders of each since 0.0.34. It
 exists to find what stops the native engine between the places the frame-by-frame comparisons
 cover: a script command that is missing, a battle that cannot end, a map that cannot be left.
 
@@ -26,7 +26,8 @@ it, bump it, step into its region, stand in it or confirm in it. Inside a region
 variables (banks that outlive a map), the party's members and the map's own flags, so a puzzle that
 needs two things in order is tried in every order. "Select on the spot" is one more thing to try
 (it leaves a vehicle). Aboard something that flies or sails, when nothing on its layer can be
-reached, it presses select beside what lies on the other layers, to land. Choices are answered in
+reached, it presses select beside what lies on the other layers, to land. There it keeps to the ways the
+chapter's own filter event (270) allows, and prefers ground on which landing has worked before. Choices are answered in
 turn, name entries keep the default, shops are left at once. One plan in four is drawn from all
 least-tried events instead of the first, because a fixed order can circle for ever; `--order S`
 gives another order. The run is deterministic for given arguments.
@@ -44,7 +45,7 @@ only a spell finishes, say); one that has not ended after `--battle-limit` frame
 (a lost or unended battle counts as won) and `--skip-battles` exist for looking past a stop.
 
 **It stops** at the chapter's end, at a field or battle error, at a dead end (nothing but "select
-on the spot" for 3,000 plans), or after `--quiet` frames (1,500,000) without a new map or state.
+on the spot" for 3,000 plans), or after `--quiet` frames (6,000,000; 1,500,000 up to 0.0.33) without a new map or state.
 
 **Starting from a save.** `--from SAVE` starts the chapter the way the original does from another
 chapter's clear save (`class_20.method_1099`; [MOBILE_SAVES.md](MOBILE_SAVES.md)); `--raise` takes
@@ -101,17 +102,39 @@ save of the one before (`--save-out` / `--from`; Chapter 4 with `--raise`):
 | 5 | 6 | 1,506,445 | 17 | 3 | 3 | 0 | not reached: nothing new for 1,500,000 frames, map 106 |
 
 No field error, no battle error, no battle lost or cut short, nothing skipped by the battle port. The
-two orders that did not finish went round in known places while another order passed there; this is
-taken to be the explorer, but was not traced to its cause. Chapter 5's fled battles are formations
+two orders that did not finish were stuck for a reason in the explorer ("Stuck routes" below). Chapter 5's fled battles are formations
 33, 34, 36, 37 and 39; formation 37 holds a boss that revives itself unless a certain spell or job
 finishes it, which equals the jar.
 
-Chapter 1 again with the changed explorer (`--heal --level 30 --sustain --teleport 3`):
-orders 0, 1, 2, 3, 5 and 9 reach the end (18,816,530 frames, 15,963 battles). Orders 4, 6, 7 and 8 were
-still running, without an error, when their 420 seconds were up (128 to 133 maps seen). In 0.0.31
-all ten finished. The difference is the airship: it can no longer fly on where the original stops
-it, so the explorer needs longer to land, and each search over the second world map (31,450
-cells) is slow. That these four orders would finish has not been shown.
+## Stuck routes, and ten orders of every chapter (0.0.34)
+
+In 0.0.33 some orders went round in known places until their time was up, and this page blamed the
+airship. That was wrong. Traced to the cause:
+
+1. **A target blocked once was given up.** When somebody stood in the way, the target was put behind every other
+   one for good. If it was the only way on (the gate of map 100 in Chapter 5, event 1), the explorer
+   circled through everything else; when the counts of the other tries grew past the penalty, it stood still. A refusal now lasts six plans.
+2. **A vehicle's limits were not known to the explorer.** Where a vehicle may go is decided by the
+   chapter's own script (common event 270), and where it may be left by another (267: open on all
+   sides, and ground of a kind that differs per vehicle). The explorer planned flights the script
+   stops and landings it refuses. It now asks the first script for each cell, and learns the second from its tries.
+
+Both are faults of the explorer. The engine did in these places what the scripts say; nothing in it was changed for this.
+
+Chapter 1: `--heal --level 30 --sustain --teleport 3`. Chapters 3, 4 (`--raise`) and 5, each `--from` the clear save of
+the one before: `--gear --heal --sustain --teleport 3 --carry-on --battle-limit 12000`. `--order 0..9`.
+**All forty runs reach the chapter's end.**
+
+| Chapter | Orders | Frames, fewest to most | Frames, all | Maps seen, per order | Battles | Won |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | 10 | 1,229,040 to 7,451,836 | 33,418,734 | 153 to 160 | 39,376 | 37,780 |
+| 3 | 10 | 3,888,282 to 21,785,320 | 84,613,898 | 116 to 119 | 135,572 | 135,572 |
+| 4 | 10 | 331,442 to 671,190 | 5,031,676 | 96 to 101 | 7,225 | 7,225 |
+| 5 | 10 | 320,948 to 878,474 | 5,173,936 | 83 to 86 | 4,595 | 4,351 |
+
+Together 128,238,244 frames and 186,768 battles: no field error, no battle error, no battle lost or cut
+short, nothing skipped by the battle port, no dead end (Teleport was never needed). Battles not won were fled from. The
+single runs are in the contract `trainman/story-probe-v1` (`all_chapters_runs`).
 
 ## What it found
 

@@ -395,10 +395,10 @@ int main() {
             { std::FILE* fp = std::fopen(save::slot_path(dir, 2).string().c_str(), "wb"); std::fputs("junk", fp); std::fclose(fp); }
             bool damaged = false;
             need(!save::read_slot(dir, 2, &damaged) && damaged, "damaged slot reported");
-            save::Options o; o.window_scale = 3; o.fullscreen = true; o.show_help = false; o.language = 1; o.volume = 1;
+            save::Options o; o.window_scale = 3; o.fullscreen = true; o.show_help = false; o.language = 1; o.volume = 1; o.soft_keys = false;
             need(save::write_options(dir, o), "options written");
             const auto ob = save::read_options(dir);
-            need(ob.window_scale == 3 && ob.fullscreen && !ob.show_help && ob.language == 1 && ob.volume == 1, "options round trip");
+            need(ob.window_scale == 3 && ob.fullscreen && !ob.show_help && ob.language == 1 && ob.volume == 1 && !ob.soft_keys, "options round trip");
             {                                                               // options version 1 (no volume) still loads
                 doja::Bytes v1 = {'F', 'T', 'O', 'P', 'T', '0', '0', '1', 0, 1, 2, 1, 0, 1};
                 const std::uint32_t crc = doja::crc32(v1);

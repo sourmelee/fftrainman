@@ -20,7 +20,7 @@ import verify_field as VF
 
 KEYS = dict(VF.KEYBITS, **{str(i): i for i in range(10)})
 C5 = [91, 92, 93, 94, 95, 97, 98, 100, 105, 106, 107, 108, 109, 111, 112, 113, 114, 115, 116, 118, 120, 121, 122, 123, 128, 131, 137, 144, 145, 146, 147]
-C20 = [914, 915, 916, 917, 918, 919, 1003, 1004, 1021, 1048, 1052, 1053, 1055, 1058, 1059, 999, 998, 997, 1006, 1007, 1008, 903, 974, 975, 976, 977, 978, 973]
+C20 = [891, 914, 915, 916, 917, 918, 919, 1003, 1004, 1021, 1048, 1052, 1053, 1055, 1058, 1059, 999, 998, 997, 1006, 1007, 1008, 903, 974, 975, 976, 977, 978, 973]
 MEMBER = (201, 202, 203, 176, 208, 196, 206, 181, 212, 232)
 ASCENT = 10                                                                  # drawString's baseline to the native top row
 
@@ -239,6 +239,7 @@ def compare(a, rec, out):
         if q.get("c5.want") == [3]: left = r["k"]; break
         s = {} if r["class_10.field_387"] is None else VF.jar_state(dict(r, members=r["members"]))
         s.pop("rng", None) if r["menu"] else None
+        VF.soft_keys(s, q)
         if r["class_5.field_91"] or r["menu"]:
             menu_frames += 1
             if r["class_5.field_91"]:

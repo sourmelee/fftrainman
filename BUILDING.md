@@ -83,7 +83,7 @@ From a release package: create a `game` folder next to the launcher, copy your `
 
 Controls: arrow keys / WASD move; Enter / Z / Space confirm and talk; X / Backspace cancel and open the
 game's menu; C is the phone's left soft key (volume, save points, sorting); Q / E previous and next member
-in the menus; Esc / Tab open the pause menu (save, options, title).
+in the menus; P the pause of a battle; Esc / Tab open the pause menu (save, options, title).
 
 ## Packaging a release
 

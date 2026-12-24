@@ -1,0 +1,112 @@
+{
+ "contract": "trainman/logo-v1",
+ "edition": "Final Fantasy Legends Mobile (DoJa), the jar's app shell; Chapter 1 dump",
+ "kind": "frame comparison with the original jar (JVM oracle)",
+ "source_revision": "FFTrainman 0.0.34",
+ "oracle_revision": "ead8b2c51698c78e43f06dcc869d0515239a8cd4",
+ "inputs": {
+  "Final_Fantasy_Legends.jar": "83bca60ee71ab558e5b700f1abf6971b2e2bd87675ac911bf31e40410a811eb7",
+  "Scratchpads/Chapter1.sp": "147e1b14ec10355b8162ead14d78e732742ec841fe58077503236a38afbf73e0"
+ },
+ "original": "class_20, main-loop state 0: field_911 (step), field_912 (counter); bitmaps se_logo.bmp and matrix.bmp of the jar at 12,149 and 30,132; method_1013(1, 1, 1) at the end",
+ "tool": "tools/trainman/verify_logo.py with trainman_logo_probe",
+ "timing": "one main-loop frame (15 Hz); frame 0 is the first that runs the state's logic; without a key the title is asked for in frame 123",
+ "rng": "none consumed",
+ "compared": "per frame field_911, field_912, whether the change is asked for (field_905), every pixel of 240 x 320",
+ "runs": [
+  {
+   "select_in_frame": -1,
+   "jar_frames": 124,
+   "native_frames": 124,
+   "register_differences": [],
+   "pictures_differing": []
+  },
+  {
+   "select_in_frame": 0,
+   "jar_frames": 124,
+   "native_frames": 124,
+   "register_differences": [],
+   "pictures_differing": []
+  },
+  {
+   "select_in_frame": 1,
+   "jar_frames": 124,
+   "native_frames": 124,
+   "register_differences": [],
+   "pictures_differing": []
+  },
+  {
+   "select_in_frame": 5,
+   "jar_frames": 6,
+   "native_frames": 6,
+   "register_differences": [],
+   "pictures_differing": []
+  },
+  {
+   "select_in_frame": 16,
+   "jar_frames": 17,
+   "native_frames": 17,
+   "register_differences": [],
+   "pictures_differing": []
+  },
+  {
+   "select_in_frame": 17,
+   "jar_frames": 18,
+   "native_frames": 18,
+   "register_differences": [],
+   "pictures_differing": []
+  },
+  {
+   "select_in_frame": 18,
+   "jar_frames": 19,
+   "native_frames": 19,
+   "register_differences": [],
+   "pictures_differing": []
+  },
+  {
+   "select_in_frame": 40,
+   "jar_frames": 41,
+   "native_frames": 41,
+   "register_differences": [],
+   "pictures_differing": []
+  },
+  {
+   "select_in_frame": 48,
+   "jar_frames": 49,
+   "native_frames": 49,
+   "register_differences": [],
+   "pictures_differing": []
+  },
+  {
+   "select_in_frame": 70,
+   "jar_frames": 71,
+   "native_frames": 71,
+   "register_differences": [],
+   "pictures_differing": []
+  },
+  {
+   "select_in_frame": 100,
+   "jar_frames": 101,
+   "native_frames": 101,
+   "register_differences": [],
+   "pictures_differing": []
+  },
+  {
+   "select_in_frame": 122,
+   "jar_frames": 123,
+   "native_frames": 123,
+   "register_differences": [],
+   "pictures_differing": []
+  }
+ ],
+ "totals": {
+  "runs": 12,
+  "frames": 817,
+  "differing": 0
+ },
+ "limitations": [
+  "the jar decodes boot data in step 3 (method_853) and asks nothing of a server in step 1 (method_1100); FFTrainman has loaded its data before",
+  "the white change that follows is compared in trainman-screen-change-v1.json",
+  "FFOracle JVM oracle: desktop JVM, stub DoJa graphics, virtual clock"
+ ]
+}

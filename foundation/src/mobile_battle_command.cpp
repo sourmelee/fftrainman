@@ -242,6 +242,7 @@ void Battle::after_command() {                                            // met
 // ---------------------------------------------------------------------------- method_582
 void Battle::command_menu() {
     ++f555;
+    labels.set(0, f557 <= 2 ? 0 : 1);
     if (f577 > 0) --f577;
     Actor* cur = f558;
     if (f562 > 0) { --f562; return; }
@@ -270,6 +271,7 @@ void Battle::command_menu() {
         bool chosen = false;
         if (f574 & 32) { f573 = false; chosen = true; }
         else {
+            labels.set(f575 == 0 && (f574 & 2) ? 15 : f575 == 1 && (f574 & 1) ? 16 : f575 == 4 && (f574 & 8) ? 15 : f575 == 5 && (f574 & 4) ? 16 : 0, 1);
             if (k886_ & k_soft2) { sound_requests.push_back({1, 1}); f573 = false; }
             else if (k888_ & k_ok) { sound_requests.push_back({1, 1}); f573 = false; chosen = true; }
             else {

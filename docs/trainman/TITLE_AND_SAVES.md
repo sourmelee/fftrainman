@@ -1,6 +1,6 @@
 # Title screen, New Game, saves and options
 
-Audit snapshot: 2026-12-21, FFTrainman 0.0.14. Executable: `fftrainman_game`
+Audit snapshot: 2026-12-24, FFTrainman 0.0.34. Executable: `fftrainman_game`
 (`foundation/src/game_sdl.cpp`); launcher `Run FFTrainman.cmd`.
 
 Confidence labels: HIGH / MEDIUM / LOW; M-ASSET = agrees with FFOracle on the supplied dumps;
@@ -11,18 +11,20 @@ original jar running under FFOracle's JVM oracle (limits in [EFFECTS.md](EFFECTS
 
 | Screen | What it does | Evidence |
 | --- | --- | --- |
+| Logos | The two logos before the title, faded in and out on white; the confirm key ends them. Needs `--jar` | M-VERIFIED (below) |
 | Title | The jar's title: picture, copyright, PUSH ANY KEY, then the menu window with New Game, Load Game, Options, 試作マップ | Picture M-VERIFIED; window, positions, colours HIGH (jar); font, entries 3 and 4 ENHANCEMENT |
 | New Game | Runs the chapter through the native Mobile field runtime (below) | Runtime HIGH/MEDIUM per [MOBILE_FIELD_RUNTIME.md](MOBILE_FIELD_RUNTIME.md) |
 | Name entry, menu, shops | The original's screens (class_5), opened when the field asks; the menu's save row and suspend save open the slots below | M-VERIFIED, [MOBILE_MENU.md](MOBILE_MENU.md); the slot screen is ENHANCEMENT |
 | Battle notice | Shown when a script starts a battle (op 0x50): debug continue or back to title | ENHANCEMENT; no battle system |
 | New Game in Chapters 3, 4, 5 | A list of the clear saves this chapter can start from (native slots, the slots of the `.sp` files beside the open one), then the recommended-level question where the original asks it; last row: start without a save | Carry-over M-VERIFIED ([MOBILE_SAVES.md](MOBILE_SAVES.md)); the list is ENHANCEMENT |
 | Load Game | Three native slots and the open dump's own two save slots (read only); damaged slots are refused; a fitting clear save of another chapter starts this chapter | Dump slots M-VERIFIED; the screen is ENHANCEMENT |
-| Options | Window scale (auto, 1x-6x), fullscreen, help panel, language (ja/en) | ENHANCEMENT |
+| Quit question (X on PUSH ANY KEY) | The jar's question and its answers | Window, text, labels HIGH (seen beside the jar's picture) |
+| Options | Window scale (auto, 1x-6x), fullscreen, help panel, soft key labels, language (ja/en), volume | ENHANCEMENT |
 | Pause (Esc / Tab in play) | Resume, Save (only while the field is idle), Options, Back to title | ENHANCEMENT |
 | Prototype Map | The runtime on map 500 with member 4 as a debug party | ENHANCEMENT start; runtime as New Game |
 
 Keys: arrows/WASD move and move the cursor; Enter/Z/Space confirm and talk; X/Backspace is the handset's
-cancel soft key in play and opens the original's menu; C is the left soft key; Q/E the phone's 1 and 3; Esc/Tab open the pause menu;
+cancel soft key in play and opens the original's menu; C is the left soft key; Q/E the phone's 1 and 3; P or 0 the phone's 0 (the pause of a battle); Esc/Tab open the pause menu;
 F11 fullscreen; F10 quit. Japanese is the default; the language option only changes
 FFTrainman's own UI strings (game text stays as recovered).
 
@@ -46,7 +48,36 @@ M-VERIFIED against the jar (`tools/trainman/verify_screen_change.py`, contract
 options to title (bars close and open) — 41 frames, registers equal in each, the state changes
 in the same frame, and every pixel of every frame equals when the native fills are laid over the
 jar's kept picture. In the game the cover is drawn with SDL's blending over the shell's own
-picture (ENHANCEMENT for FFTrainman's own screens). Not ported: the logo before the title.
+picture (ENHANCEMENT for FFTrainman's own screens).
+
+## The logos (0.0.34)
+
+`class_20`'s first state (0): `se_logo.bmp`, then `matrix.bmp`, both from the user's jar, each faded in
+over 15 frames, held for 30 and faded out over 15 on white; then the white change to the title. The
+select key ends them, from the third frame on. The jar decodes the chapter's boot data in the frame
+after the first fade; FFTrainman has done that before. `mobile_logo.cpp` ports the state, `tools/trainman/verify_logo.py`
+compares it with the jar from the state's first frame to the frame that asks for the title: once
+without a key and with select in frames 0, 1, 5, 16, 17, 18, 40, 48, 70, 100 and 122. 12 runs, 817
+frames: registers (`field_911`, `field_912`, `field_905`) and every pixel equal. **M-VERIFIED**, contract
+`trainman/logo-v1`. Without the jar the game starts at the title, and so do the smoke replays (`O` plays the logos).
+
+## Soft key labels (0.0.34)
+
+Every screen of the original names a left and a right soft key label in each frame
+(`class_20.method_1060`; -1 leaves one as it is), and the head of the next frame hands them to the
+phone, which drew them outside the 240 x 320 picture. Where soft key 1 is the volume key
+(`method_863`: the title, the field without a save point, the options, the pause of a battle) the left label shows the
+volume, ♪ｵﾌ to ♪<<<.
+
+The labels are ported at every call site of the ported screens: field, menus and shops, dialogs,
+battle (command window, target choice, pause), logo and title. `verify_field.py`, `verify_menu.py` and
+`verify_battle.py` compare them with the labels the jar shows (`field_891`) in every frame:
+22 menu runs (66,409 frames), 26 battles (11,571) and 30 field runs over every map of Chapters 1, 3, 4 and 5 (90,869), no
+difference; contract `trainman/soft-keys-v1`. **M-VERIFIED** there; the title's six states were
+compared once by hand. FFTrainman's own screens (slots, options, pause menu) have labels of its own.
+
+ENHANCEMENT: the place, a strip of 16 rows under the picture, with the key that stands for each soft
+key beside it (C, X); the English words; the option that hides the strip (the window is then 240 x 320 again).
 
 ## Title picture
 
@@ -93,7 +124,7 @@ are git-ignored.
   beside the open one (the image is then made from the stored state). Older files (v1:
   0.0.5-0.0.7, v2: 0.0.8-0.0.9) are refused and shown as damaged. Any structural error or checksum mismatch
   marks the slot "damaged"; the file is never partly loaded.
-- `options.ftopt`: `FTOPT001`, scale, fullscreen, help panel, language, CRC32.
+- `options.ftopt`: `FTOPT001`, u16 version **3** (0.0.34; 1 and 2 are still read), scale, fullscreen, help panel, language, volume (since 2), soft key labels (since 3), CRC32.
 - Writes go to `*.tmp` first and are renamed over the old file.
 
 Not saved: NPC positions, battle state.

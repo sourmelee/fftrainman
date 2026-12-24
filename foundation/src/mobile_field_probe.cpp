@@ -146,6 +146,10 @@ int main(int argc, char** argv) {
                     }
                 };
                 put("", fld.observe());
+                {                                                           // the soft key labels: left, right, and whether soft key 1 is the volume key
+                    const mui::SoftKeys labels = in_menu ? menu->labels : fld.labels();
+                    observed << ",\"892\":[" << labels.left << ',' << labels.right << ',' << (!in_menu && fld.volume_key()) << ']';
+                }
                 if (in_menu) {
                     put("c5.", menu->observe());
                     observed << ",\"text\":[";
