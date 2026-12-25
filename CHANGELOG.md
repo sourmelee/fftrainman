@@ -8,7 +8,15 @@ canonical version is `VERSION` (mirrored in `CMakeLists.txt` and
 ## [Unreleased]
 
 ### Fixed
+- Found by fighting battles of the rebuilt chapters in both programs, with a pressing player and weak monsters, frame by frame:
+  - An effect that a battle script lays on the background (the prologue's battle, the last boss) is drawn twice and runs at double speed.
+  - A monster that changes its form a second time vanished.
+  - A defeated boss sinks into the ground, trembling; another kind of defeat tears the picture into three strips; a member who is hard to hit has after-images. None of the three was drawn.
+  - The flags of worn items that a battle asks for are the item's last field (the jar build; the research decompile names another), and the flag "no limit to the damage" belongs to the main action only.
 - An event that is stopped while it waits still counts as waiting for the scene's lock, and scripts read the line where an event ended: the original works in the stack's own array. Found in rebuilt chapters 9 and 10 against the original program.
+
+### Changed
+- Story probe: a region with several ways to try (ice, a floor that carries the player) counts as done when each was tried; after 1.5 million frames without news it goes on in another order; it prints the chapter's variables and flags.
 
 ## [0.0.36] - 2026-12-25
 

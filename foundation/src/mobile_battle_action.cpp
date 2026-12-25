@@ -36,7 +36,7 @@ void Battle::end_action(Actor& a) {                                       // met
     for (int k = 0; k < 13; ++k) {
         if (f649[std::size_t(k)] != a.f684) continue;
         drop_action(a);
-        if (!a.f793) { f649[std::size_t(k)] = -1; --f648; }
+        if (!a.f793) { f649[std::size_t(k)] = -1; --f648; f609 &= -65537; }   // the flag: the jar build
         return;
     }
 }

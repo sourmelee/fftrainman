@@ -62,30 +62,55 @@ STORY_PROBE.md.
   0x18 with an empty slot; eight more do nothing in the jar and are now passed over.
 - **Icons of raised elements** beyond the third use other records.
 
-## Rebuilt chapters (0.0.35)
+## Rebuilt chapters
 
-No dump exists of Dragoon, Memorist, Dancer, Paladin, Ninja, Dusk, both parts of the Finale and the Ending.
-FFOracle rebuilds them from the Android version as `.sp` files (`tools/bridge.py build lost`); pictures that no
-phone file or approved drawing has are placeholders. FFTrainman plays them like a dump; the files stay local.
-`trainman_story_probe`, started from Chapter 1's clear save with raised members, reached:
+Audit snapshot: 2026-12-25, FFOracle `065c04f`. No dump exists of Dragoon, Memorist, Dancer, Paladin, Ninja,
+Dusk, both parts of the Finale and the Ending. FFOracle rebuilds them from the Android version as `.sp` files
+(`tools/bridge.py build lost`). They are **new work after Android's data**, not recovered originals: equality with
+the jar below means that both programs do the same with the same file, not that the lost chapter was like it.
+The files stay local. Ways between chapters: [OPEN_WORLD.md](OPEN_WORLD.md).
 
-| Chapter | Maps seen | Battles | Ends at |
-|---|---|---|---|
-| Dragoon | 69 of 92 | 198 | **the chapter's end** |
-| Memorist | 78 of 128 | 495 | **the chapter's end** |
-| Dancer | 30 of 128 | 196 | map 350: the explorer does not find the next step |
-| Paladin | 93 of 130 | 300 | **the chapter's end** |
-| Ninja | 68 of 118 | | maps 721 to 725, a dungeon with switches |
-| Dusk | 16 of 137 | | maps 300 to 308, the next step is not found |
-| Finale 1 | 37 of 106 | | stopped by time |
-| Finale 2 | 86 of 116 | 377 | a dead end on map 1621 |
-| Ending | 29 of 65 | 0 | **the chapter's end** |
+### Played through
 
-No run stops with an engine or battle error. Whether the open ones are gaps of the explorer or of the conversion
-is not known.
+`trainman_story_probe`, each chapter started from the clear save of the one before, members raised, several
+exploration orders. No field error, no battle error, no dead end.
 
-A phone shows at most 31 figures on a map besides the player; the builder leaves out figures without a script
-where Android has more.
+STORY_TABLE
+
+The maps not seen are mostly rooms of earlier or later parts of the story that Android's file holds as well, and
+maps that only one of several ways enters.
+
+### Against the original program
+
+Method as for the dumps above: the jar gets the rebuilt file and a clear save, visits **every map** for 180 frames
+each with a wandering key script, and the native field does the same. HIGH (M-VERIFIED for the engine).
+
+| Chapter | Updates compared | Fields differing | Battles run in the jar | Exceptions |
+| --- | --- | --- | --- | --- |
+| Dragoon | 16,243 | 0 | 130 | 0 |
+| Memorist | 22,716 | 0 | 199 | 0 |
+| Dancer | 22,533 | 0 | 141 | 0 |
+| Paladin | 23,073 | 0 | 141 | 0 |
+| Ninja | 20,911 | 0 | 130 | 0 |
+| Dusk | 24,152 | 0 | 119 | 0 |
+| Finale 1 | 18,404 | 0 | 138 | 0 |
+| Finale 2 | 20,205 | 0 | 97 | 0 |
+| Ending | 11,196 | 0 | none in the file | |
+
+Battles: every formation, fought to its end in the original program with members kept alive, 1,095 in all.
+PIXEL_LINE
+
+Limits: the first tours let maps start their events, so a map is seen in the state its flags give, not in each
+state the story can bring. Members that a story battle asks for were put into the party. The oracle draws no 3D.
+Two battles fought in one run of the program after one was broken off by the harness can stop it when a monster
+changes its picture; that does not happen after a battle that ended.
+
+What stopped the original program and was mended in FFOracle's builder (Android passes over all of it): a missing
+map effect, a 32nd figure, commands for a figure the map does not have, a third party or bag, a door that opens a
+picture it lacks, the confirm key in a flight over a world map without ships, names in angle brackets in battle
+texts, a monster that changes its picture while it still fades, and the wait for a battle message that is to stay.
+
+What was wrong in FFTrainman and is fixed: [CHANGELOG](../../CHANGELOG.md), 0.0.36 and 0.0.37.
 
 ## Open
 

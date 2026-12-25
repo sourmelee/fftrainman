@@ -318,7 +318,7 @@ void Battle::kind_transform(Actor& a) {                                   // met
         set_slot(slot, std::nullopt);                                     // method_65
         // field_86 = field_818[1]; field_818 = {old [1], old [0]}
         if (g.body[1] != &g.obj->pic) swap_picture(a);                    // old [1] becomes the current picture
-        else std::swap(g.body[0], g.body[1]);
+        std::swap(g.body[0], g.body[1]);
         pose(a);
         tint(a);
         end_action(a);

@@ -814,10 +814,23 @@ void draw_picture(Canvas& cv, const Picture& p, const Images& images) {
         const Image* img = images(p.slots[0]);
         if (!img) return;
         int x = x0, y = y0;
-        const int w = p.rw, h = p.rh;
+        const int w = p.rw, attr = (fx ? 1 : 0) ^ (fy ? 2 : 0) ^ (ft ? 4 : 0);
+        int h = p.rh;
         aligned(x, y, w, h);
-        if (w > 0 && h > 0 && x + w >= 0 && x <= 240 && y + h >= 0 && y <= 320)
-            cv.blit(*img, x, y, p.rx, p.ry, w, h, (fx ? 1 : 0) ^ (fy ? 2 : 0) ^ (ft ? 4 : 0), alpha);
+        if (w <= 0 || h <= 0) return;
+        if (p.special == 4) {                                             // a boss falls: it trembles and sinks, two rows a frame
+            const int gone = std::min(std::max(1, p.special_t << 1), h);
+            x += (p.special_t & 1) == 0 ? -1 : 1; y += gone; h -= gone;
+        }
+        if (!(x + w >= 0 && x <= 240 && y + h >= 0 && y <= 320)) return;
+        if (p.special == 1) {                                             // three strips move apart
+            int off = w >> 1;
+            if (p.special_t < 20) off = off * p.special_t / 20;
+            const int third = h / 3;
+            for (int k = 0; k < 3; ++k, off = -off) cv.blit(*img, x - off, y + third * k, p.rx, p.ry + third * k, w, third, attr, alpha);
+            return;
+        }
+        cv.blit(*img, x, y, p.rx, p.ry, w, h, attr, alpha);
         return;
     }
     if (p.kind == 1) {
@@ -858,7 +871,13 @@ void draw_picture(Canvas& cv, const Picture& p, const Images& images) {
             const int a2 = jdiv(alpha * pa_, 255);
             const bool vis = (attr & 4) ? (x + h >= 0 && y + w >= 0) : (x + w >= 0 && y + h >= 0);
             if (!(vis && x <= 240 && y <= 320)) continue;
-            if (kind == 0) cv.blit(*img, x, y, sx, sy, w, h, attr & 7, a2);
+            if (kind == 0 && (p.special == 2 || p.special == 3)) {        // the images of a member who is hard to hit take turns
+                int off = (p.flags & 4096) == 0 ? (w << 1) / 3 : -w / 3;
+                if (p.flags & 1) off = -off;
+                for (int k = p.special - 1; k >= 0; --k)
+                    if ((p.special_t + k) % 2 == 0) cv.blit(*img, x + off * k, y, sx, sy, w, h, attr & 7, k > 0 ? (a2 << 7) / 255 : a2 * 216 / 255);
+            }
+            else if (kind == 0) cv.blit(*img, x, y, sx, sy, w, h, attr & 7, a2);
             else { if (attr & 4) std::swap(w, h); cv.fill(x, y, w, h, rgb[0], rgb[1], rgb[2], a2); }
         }
         return;

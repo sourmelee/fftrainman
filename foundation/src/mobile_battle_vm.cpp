@@ -127,7 +127,7 @@ bool Battle::wears(const Actor& a, int bits) const {                      // met
     const mparty::MemberStatus& m = g_.members[std::size_t(a.f686)];   // field_993[f686]
     for (int k = 0; k < 5; ++k) {
         const mdata::Item* it = m.equip[std::size_t(k)] > 0 ? const_cast<Math&>(math_).item(m.equip[std::size_t(k)]) : nullptr;
-        if (it && (it->f266 & bits)) return true;
+        if (it && (it->f269 & bits)) return true;                         // the jar build reads f269 (k.l), the research decompile f266
     }
     return false;
 }
@@ -148,7 +148,7 @@ void Battle::queue_action(Actor& a, int kind, bool keep_overlay) {        // met
     if (at < 0) for (int k = 0; k < 13; ++k) if (f649[std::size_t(k)] == -1) { at = k; ++f648; break; }
     if (at < 0) return;
     f649[std::size_t(at)] = a.f684;
-    if (wears(a, 32768)) f609 |= 65536;
+    if (kind == 10 && wears(a, 32768)) f609 |= 65536;                     // only the main action (the jar build)
     a.f797 = 0;
     a.f796[0].fill(0);
     a.f796[0][0] = kind;

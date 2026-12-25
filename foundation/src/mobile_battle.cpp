@@ -238,7 +238,7 @@ void Battle::monster_picture(Actor& a, int model, int palette, bool second) {   
     ActorGfx& g = gfx[std::size_t(a.f684)];
     mfx::Picture* pic = second ? g.body[1] : g.body[0];
     int slot = 10 + ((a.f684 - 5) << 1);
-    if (pic == &g.second) ++slot;
+    if (is_second(a, pic)) ++slot;                                        // the two take turns: a monster can change more than once
     load_monster_image(slot, model, palette);
     a.f690 = model; a.f691 = palette;
     pic->reset();
@@ -812,6 +812,11 @@ void Battle::frame() {                                                    // met
             if (gfx[std::size_t(k)].obj->flags & 4096) ov.flags |= 2; else ov.flags &= ~2;
         }
     }
+    for (mfx::Effect* e : f530) {                                         // an effect of the background runs here, and once more with all others: twice as fast
+        if (!e || !fx_->live(e)) continue;
+        e->update();                                                      // method_543
+        for (mfx::Obj* o : e->objs) if (o) o->update();                   // method_84
+    }
     fx_->step();                                                          // method_631 / 626 / 632 and field_534
     for (const auto& snd : fx_->sounds) sound_requests.push_back({7, snd.second});   // class_12's sound events: class_1.method_38
     fx_->sounds.clear();
@@ -1032,6 +1037,10 @@ void Battle::draw(Image& screen, const field::PanelFont& font) {           // me
         for (int y = 0; y < h; ++y)
             std::copy_n(buffer1_.pixels.begin() + std::ptrdiff_t((sy + y) * 240 + sx), w, screen.pixels.begin() + std::ptrdiff_t((dy + y) * 240 + dx));
     };
+    for (const mfx::Effect* e : f530) {                                   // method_555: drawn at once behind everything, and again from the queue
+        if (!e || !fx_->live(e)) continue;
+        for (const mfx::Obj* o : e->objs) if (o) mfx::draw_picture(cv, o->pic, images);
+    }
     if (const auto f = fx_->flash_fill()) {                               // method_599(field_534, 184, 0)
         const auto c = *f;
         add(0, [&cv, c] { cv.fill(0, 0, 240, 184, c[0], c[1], c[2], c[3]); });

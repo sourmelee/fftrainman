@@ -385,7 +385,9 @@ struct Bot {
         if (cands.front().score >= 1 && std::all_of(here.begin(), here.end(), [&](int e) { return done.count({part, wide, e}) != 0; }) && next_random() % 8 != 0)
             if (const int e = way_to_new(part, wide, here); e >= 0)
                 for (const auto& c : cands) if (c.plan.id == e) { plan = c.plan; break; }
-        if (plan.id >= 0) ++done[{part, wide, plan.id}];
+        // A region with several ways to try (ice, a floor that carries the player) is done when each was tried once.
+        const auto open_ways = std::count_if(cands.begin(), cands.end(), [&](const Cand& c) { return c.plan.id == plan.id && c.score == 0 && c.plan.key != plan.key; });
+        if (plan.id >= 0 && open_ways == 0) ++done[{part, wide, plan.id}];
         left_map = part; left_by = plan.id;
         have_plan = true;
         if (verbose) {
@@ -400,6 +402,8 @@ struct Bot {
         ++tried_ever[{map, plan.key}];
         return true;
     }
+    // Everything known about ways and grounds stays, what was tried how often goes.
+    void start_anew() { ++order; tried.clear(); tried_ever.clear(); done.clear(); refused.clear(); have_plan = false; }
     // The keys of one free-play frame.
     mfield::Input free_frame() {
         mfield::Input in;
@@ -792,6 +796,10 @@ int main(int argc, char** argv) {
                 bot.alone = 0; bot.have_plan = false;
             }
             if (bot.alone > 3000) { verdict = "dead end: nothing can be reached on map " + std::to_string(bot.here()) + " from " + std::to_string(fld.player().w[3]) + "," + std::to_string(fld.player().w[4]); break; }
+            if (quiet && quiet % 1500000 == 0) {                              // it circles: forget the counts and go on in another order
+                bot.start_anew();
+                if (trace) std::cout << "tick " << t << " another order (" << bot.order << ")\n";
+            }
             if (++quiet > quiet_limit) { verdict = "nothing new for " + std::to_string(quiet_limit) + " frames on map " + std::to_string(bot.here()); break; }
         }
         if (const auto p = msave::preview(clear_save)) {
@@ -831,6 +839,10 @@ int main(int argc, char** argv) {
                 }
             }
         }
+        std::cout << "\nstory of this chapter, variables of bank 1:";
+        for (int k = 0; k < 80; ++k) if (const auto v = fld.state.variable(1, k)) std::cout << ' ' << k << '=' << v;
+        std::cout << "; flags of bank 1:";
+        for (int k = 0; k < 512; ++k) if (fld.state.flag(1, k)) std::cout << ' ' << k;
         std::cout << "\nspots now (id/kind@x,y size layer):";
         for (const auto& s : fld.spots()) std::cout << ' ' << s.id << "/k" << s.kind << '@' << s.x << ',' << s.y << ' ' << s.w << 'x' << s.h << " L" << s.layer;
         std::cout << "\nformations:";
