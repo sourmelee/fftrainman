@@ -7,6 +7,8 @@ canonical version is `VERSION` (mirrored in `CMakeLists.txt` and
 
 ## [Unreleased]
 
+## [0.0.37] - 2026-12-25
+
 ### Fixed
 - Found by fighting battles of the rebuilt chapters in both programs, with a pressing player and weak monsters, frame by frame:
   - An effect that a battle script lays on the background (the prologue's battle, the last boss) is drawn twice and runs at double speed.

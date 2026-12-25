@@ -1,7 +1,7 @@
 # FFTrainman handoff
 
 Entry point for anyone continuing FFTrainman, human or agent. Updated 2026-12-25
-for **0.0.36**. Original code is now GPL-3.0-or-later. See [NOTICE.md](NOTICE.md). Rules for changes are in [AGENTS.md](AGENTS.md).
+for **0.0.37**. Original code is now GPL-3.0-or-later. See [NOTICE.md](NOTICE.md). Rules for changes are in [AGENTS.md](AGENTS.md).
 
 ## Reviewed field reference contract
 
@@ -114,7 +114,14 @@ dirty checkout; use a separate clean clone if the active one has edits.
 - Order: visible bugs, then battles, then audio as a native MFi/MLD synthesizer (snd.dat).
 - Tags cannot be pushed from Claude's environment: releases need a tag pushed by Jack.
 
-## Latest results (0.0.36)
+## Latest results (0.0.37)
+
+- All nine rebuilt chapters are played to their ends and equal the original program: every map, 1,095 battles without an exception, 61 battles pixel by pixel ([LATER_CHAPTERS.md](docs/trainman/LATER_CHAPTERS.md)).
+- **Fight the battles, do not only watch them**: `verify_battle.py` with `--keys` (a pressing player) and `--poke FRAME:ACTOR:696=HP` (weak monsters) found six faults in the battle port that
+  no battle without a player showed ([BATTLE.md](docs/trainman/BATTLE.md), "Found by fighting"). The research decompile is another build than the jar in places; the jar's bytecode decides.
+- Next: the English texts. Open: the jar's own save screens, 3D pixels, the server screens.
+
+## Results (0.0.36)
 
 - The rebuilt chapters run in the original program: `verify_field.py --chapter R02 --inherit ... --raise --keys walk --tour ...` enters every map of each (LATER_CHAPTERS.md, "Against the original program"). This found faults in the
   builder (FFOracle, `ffd/bridge`), which stopped the phone, and three in FFTrainman, all fixed.

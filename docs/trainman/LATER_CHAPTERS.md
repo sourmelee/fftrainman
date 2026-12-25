@@ -64,7 +64,7 @@ STORY_PROBE.md.
 
 ## Rebuilt chapters
 
-Audit snapshot: 2026-12-25, FFOracle `065c04f`. No dump exists of Dragoon, Memorist, Dancer, Paladin, Ninja,
+Audit snapshot: 2026-12-25, FFOracle `46ca2e4`. No dump exists of Dragoon, Memorist, Dancer, Paladin, Ninja,
 Dusk, both parts of the Finale and the Ending. FFOracle rebuilds them from the Android version as `.sp` files
 (`tools/bridge.py build lost`). They are **new work after Android's data**, not recovered originals: equality with
 the jar below means that both programs do the same with the same file, not that the lost chapter was like it.
@@ -75,7 +75,23 @@ The files stay local. Ways between chapters: [OPEN_WORLD.md](OPEN_WORLD.md).
 `trainman_story_probe`, each chapter started from the clear save of the one before, members raised, several
 exploration orders. No field error, no battle error, no dead end.
 
-STORY_TABLE
+| Chapter | Orders | Maps seen, of | Battles, fewest to most | Ends at |
+|---|---|---|---|---|
+| Dragoon | 4 | 67 to 73 of 92 | 273 to 377 | the chapter's end, all four |
+| Memorist | 4 | 78 to 79 of 128 | 544 to 1,713 | the chapter's end, all four |
+| Dancer | 4 | 95 to 98 of 128 | 1,249 to 2,400 | the chapter's end, all four |
+| Paladin | 4 | 91 to 95 of 130 | 269 to 496 | the chapter's end, all four |
+| Ninja | 4 | 80 of 118 | 1,164 to 7,651 | the chapter's end, all four |
+| Dusk | 4 | 122 to 125 of 137 | 618 to 833 | the chapter's end, all four |
+| Finale 1 | 4 | 119 to 120, with rooms of other chapters | 6,641 to 16,465 | the way to Finale 2, all four; see below |
+| Finale 2 | 4 | 113 of 116 | 915 to 1,277 | the chapter's end, all four; one optional monster (formation 19, map 812) sentences the whole party to death and wins against an explorer that does not defend itself |
+| Ending | 4 | 29 of 65 | 0 | the chapter's end, all four |
+
+Finale 1 opens the world: 147 doors lead into other chapters. The four runs kept most of them closed (`--only`), which is what a player with
+few chapter files meets; a passage that is closed can then cut off a part of the world, so orders 1 and 3 needed other doors than 0 and 2.
+With **every** door open, one run went through 585 maps of eleven chapters in 58.7 million frames, 86,081 battles, without an error, a dead end or a lost battle.
+It got as far as map 2504, a few rooms before the end, and then kept roaming until its time without news was up: that end was not reached with all doors open.
+Two earlier runs of this kind had found closed rooms behind doors of Chapter 1 (maps 450 and 901), which the builder now places right.
 
 The maps not seen are mostly rooms of earlier or later parts of the story that Android's file holds as well, and
 maps that only one of several ways enters.
@@ -98,7 +114,8 @@ each with a wandering key script, and the native field does the same. HIGH (M-VE
 | Ending | 11,196 | 0 | none in the file | |
 
 Battles: every formation, fought to its end in the original program with members kept alive, 1,095 in all.
-PIXEL_LINE
+Pixels: 46 battles of the eight chapters (the ones with the most effects) without a player, 700 to 1,500 frames, and 15 with a pressing player
+against weakened monsters, to their end or 1,300 to 1,500 frames, among them the last boss with its changes of form: every field, pixel (outside text), HUD row and sound equal.
 
 Limits: the first tours let maps start their events, so a map is seen in the state its flags give, not in each
 state the story can bring. Members that a story battle asks for were put into the party. The oracle draws no 3D.

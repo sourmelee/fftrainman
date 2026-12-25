@@ -390,3 +390,17 @@ SOURCE:SLOT` the party the chapter starts with from another chapter's save). Wha
 
 Record: [trainman-later-chapters-v1.json](contracts/trainman-later-chapters-v1.json). The 25 earlier
 comparison runs still show no difference. `Battle::unported()` has no entry left.
+
+## Found by fighting (0.0.37)
+
+Battles of the rebuilt chapters with `--keys` and `--poke` (HP of members and monsters set in both programs), compared on every frame:
+
+- **Effects of the background** (script op 54; the prologue's battle and the last boss): `method_555` draws them at once behind everything and the queue draws them again; `method_543` and
+  `method_84` run once more for them on each frame.
+- **A second change of form** (op 53): the two pictures of a monster take turns, so the slot follows the picture, not the place where it is stored.
+- **Defeats and after-images** (`class_18.field_844`, drawn in `method_841`): 1 = three strips move apart, 2 and 3 = one or two after-images, which take turns, 4 = sinks two rows a frame, trembling.
+- **Death sentence** (`field_722` bit 0): the count above the head. **Floating** (`field_721` bit 13, members only): up and down with `method_1012`, with a shadow.
+- **Flags of worn items**: `method_680` reads the item's last field (`k.l`, f269) in the jar; the research decompile reads f266. Bit 16 of `field_609` (no limit to the damage) is set by the main
+  action (kind 10) only and cleared when an action ends.
+
+All bits of the four status words (`field_721` to `field_724`) were set on members and a monster for 180 frames: equal in state and picture. Confidence HIGH (M-VERIFIED).
