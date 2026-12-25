@@ -915,7 +915,7 @@ bool Battle::load_background(int bg, int palette) {                       // met
     const doja::Bytes* bgd = chapter_.find("bg.dat");
     if (!bganm) return false;
     if (bg < 0 || bg >= int(u32(*bganm, 0) / 4) - 1) return false;
-    if (!bgd) return false;
+    if (!bgd || !has_entry(*bganm, bg)) return false;                     // an empty entry stops the phone's program
     bg_.reset();
     bg_.load(*bganm, int(u32(*bganm, bg << 2)));
     for (int k = 0; k < bg_.n_images && k < 2; ++k) {

@@ -73,6 +73,7 @@ int main(int argc, char** argv) {
                 const auto image = doja::read_local_file(std::filesystem::u8path(path), 4450);
                 if (how == "slot" ? !fld.continue_slot(image) : !fld.start_from({image}, more == "raise")) { std::cout << "error slot image refused\n"; return 1; }
             } else fld.request_map(map, -1, 0, 0, 0);
+            fld.state.home_page = fld.state.page = -1;                       // compared with the phone's program, which has no ways into other chapters
             if (!frames.empty()) std::filesystem::create_directories(frames);
             while (std::getline(lines, line)) {
                 std::istringstream ls(line);
@@ -178,6 +179,7 @@ int main(int argc, char** argv) {
                 if (!ok) break;
             }
             std::cout << "updates " << fld.updates() << " map " << fld.map_id() << " error \"" << fld.error() << "\"\n";
+            for (const auto& g : fld.ghosts) std::cerr << "no figure: " << g << "\n";          // the phone's program stops there
             return fld.error().empty() ? 0 : 1;
         }
         fld.tracing = std::getenv("TRAINMAN_FIELD_TRACE") != nullptr;

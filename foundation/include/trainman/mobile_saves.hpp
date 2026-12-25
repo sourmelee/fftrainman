@@ -59,6 +59,10 @@ struct Needs {
 Needs needs(const mdata::Tables&, int chapter);
 // method_1081: a clear save the chapter can start from.
 bool can_inherit(const mdata::Tables&, int chapter, const Preview&);
+// How many saves a chapter starts from (Dusk asks for one of each side), and whether a save can be the k-th of them:
+// field_942[k] names the group (chapter table v936) it must come from.
+int sources(const mdata::Tables&, int chapter);
+bool fits(const mdata::Tables&, int chapter, int k, const Preview&);
 
 // method_1099 with one source image per asked chapter: New Game, then members, bags, gil, learned
 // magic and jobs from the images. False (state undefined) when an image is not a slot.

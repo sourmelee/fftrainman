@@ -48,6 +48,14 @@ bool Field::update(const Input& in) {
             if (!pending_) fail("map_load_without_target");
             const Transition t = *pending_;
             pending_.reset();
+            if (const int other = state.other_chapter; other >= 0 && t.mode == 0) {   // a way of the open world
+                state.other_chapter = -1;
+                if (other != int(chapter_.chapter_id())) {
+                    UiRequest r; r.kind = other_chapter; r.args[0] = other; r.resume = t; ui_ = r;
+                    if (!at_hand || !at_hand(other, t.map)) { r.args[1] = 1; ui_ = r; }
+                    break;
+                }
+            }
             auto clear_flags = [&](int bank) { for (auto& w : state.flags[std::size_t(bank)]) w = 0; };          // method_387
             auto clear_vars = [&](int bank) { for (auto& v : state.variables[std::size_t(bank)]) v = 0; };       // method_389
             switch (t.mode) {
@@ -93,7 +101,7 @@ bool Field::update(const Input& in) {
             } else { queue(34, 0); set_mode_request(0x20000, 0); }
             break;
         case 0x100000:                                                      // method_198: the chapter's end (class_20 state field_311)
-            if (mode_ == 1052672) { UiRequest r; r.kind = chapter_end; r.args[0] = previous_mode_ & 0xFFFF; ui_ = r; }
+            if (mode_ == 1052672) { UiRequest r; r.kind = chapter_end; r.args[0] = previous_mode_ & 0xFFFF; r.args[1] = gate_[2]; ui_ = r; }
             else set_mode_request(1052672, 0);
             break;
         default: fail("field_mode_" + std::to_string(mode_));
@@ -150,6 +158,7 @@ bool Field::poison_step() {                                                 // m
 void Field::mode_field(const Input& in) {                                   // modes 131072..131330
     const Chara& pl = charas_[0];
     const bool confirm = (in.pressed & keys::confirm) != 0;
+    if (mode_ == 0x20000 && pl.w[30] == 1 && !blocking_event()) stood_ = {pl.w[2], pl.w[3], pl.w[4], pl.w[23] & 3};
     {
         const bool stepped = queued(19, 0);
         for (int i = 0; i < map_count_; ++i) {
@@ -295,7 +304,7 @@ void Field::mode_battle() {                                                 // m
 void Field::mode_gate() {
     if (mode_ == 327680) { set_mode_request(327681, 0); return; }
     if (mode_ == 327681) {
-        const bool here = gate_[3] == 1 || gate_[2] <= 1 || gate_[2] == int(chapter_.chapter_id());
+        const bool here = gate_[3] == 1 || gate_[2] <= 1 || gate_[2] == int(chapter_.chapter_id()) || (gate_[3] >= 3 && at_hand && at_hand(gate_[2], -1));
         gate_[0] = here ? 9 : gate_[3] == 2 ? 6 : 8;
         set_mode_request(331776, 0);
         return;
@@ -715,8 +724,8 @@ void Field::effect_start(const Bytes& c) {                                  // o
     const int bank = c.at(1), entry = c.at(2), id = c.at(3), prio = c.at(4), variant = c.at(5), ka = c.at(6), kb = c.at(10);
     int bits = c.at(14) | 1 << (ka << 2) << 4 | 1 << (kb << 2) << 5;
     int x0 = c.at(7), y0 = s16(c, 8), x1 = c.at(11), y1 = s16(c, 12), slot0 = -1, slot1 = -1;
-    if (ka == 0) { const Chara* ch = find_chara(x0); if (!ch) fail("effect_missing_chara"); slot0 = ch->w[20]; x0 = ch->w[21]; y0 = ch->w[22]; }
-    if (kb == 0) { const Chara* ch = find_chara(x1); if (!ch) fail("effect_missing_chara"); slot1 = ch->w[20]; x1 = ch->w[21]; y1 = ch->w[22]; }
+    if (ka == 0) { const Chara* ch = find_chara(x0); if (!ch) { ghost("effect", x0); return; } slot0 = ch->w[20]; x0 = ch->w[21]; y0 = ch->w[22]; }
+    if (kb == 0) { const Chara* ch = find_chara(x1); if (!ch) { ghost("effect", x1); return; } slot1 = ch->w[20]; x1 = ch->w[21]; y1 = ch->w[22]; }
     int used = 0;
     for (const auto& e : effects_) used += e.w[0] != 0;
     for (std::size_t k = 0; k < effects_.size(); ++k) {

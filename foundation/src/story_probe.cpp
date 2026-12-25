@@ -1,5 +1,5 @@
 // trainman_story_probe Chapter.sp game.jar [--ticks N] [--quiet N] [--level N] [--gear] [--heal] [--sustain]
-//                      [--order S] [--avoid MAP:EVENT]... [--teleport EVENT] [--from SAVE [--raise | --resume]] [--save-out FILE] [--seed S] [--map ID] [--skip-battles]
+//                      [--order S] [--world FOLDER [--only CHAPTER:MAP]... [--pages CLEAR_SAVE]...] [--avoid MAP:EVENT]... [--teleport EVENT] [--from SAVE [--raise | --resume]] [--save-out FILE] [--seed S] [--map ID] [--skip-battles]
 //                      [--carry-on] [--battle-limit N] [--flee-after N] [--trace]
 // Plays the chapter natively from New Game with a simple explorer in place of a player, to find
 // what stops it. The field runs its scripts; battles are fought by the battle port; name entries
@@ -41,6 +41,7 @@
 // TRAINMAN_STORY_AROUND=1 (the cells around the player at the end).
 #include "trainman/mobile_battle.hpp"
 #include "trainman/mobile_menu.hpp"
+#include "trainman/mobile_shelf.hpp"
 #include <algorithm>
 #include <array>
 #include <cstdint>
@@ -73,6 +74,9 @@ struct Plan {
 };
 
 struct Bot {
+    std::map<std::pair<int, int>, int> numbers;                    // (map, first cell in reach) -> number of the part
+    int world = 0;                                                 // added to the numbers of a visited chapter's maps, whose numbers are its own
+    int here() const { return f.map_id() < 0 ? -1 : world + f.map_id(); }
     mfield::Field& f;
     std::map<std::tuple<int, std::uint64_t, int>, int> tried;      // (map, story, event) -> times
     std::map<std::pair<int, int>, int> tried_ever;                 // (map, event) -> times
@@ -92,13 +96,24 @@ struct Bot {
     explicit Bot(mfield::Field& field) : f(field) {}
     std::uint64_t random_ = 0x2545F4914F6CDD1Dull;
     std::uint32_t next_random() { random_ ^= random_ << 13; random_ ^= random_ >> 7; random_ ^= random_ << 17; return std::uint32_t(random_ >> 24); }
+    // Banks 1, 3 and 4 (variables 1 and 4), and with other chapters at hand those of all five pages, whichever is turned up.
+    bool all_pages = false;
+    template <class F> void each_page(F&& take) const {
+        if (!all_pages) { take(f.state.flags[1], f.state.flags[3], f.state.flags[4], f.state.variables[1], f.state.variables[4]); return; }
+        static const field::EventState::Page none;
+        for (int k = 0; k < 5; ++k)
+            if (k == f.state.page) take(f.state.flags[1], f.state.flags[3], f.state.flags[4], f.state.variables[1], f.state.variables[4]);
+            else { const auto it = f.state.pages.find(k); const auto& p = it == f.state.pages.end() ? none : it->second; take(p.f1, p.f3, p.f4, p.v1, p.v4); }
+    }
+    template <class F> void each_flag(F&& take) const { each_page([&](const auto& a, const auto& b, const auto& c, const auto&, const auto&) { for (auto w : a) take(w); for (auto w : b) take(w); for (auto w : c) take(w); }); }
+    template <class F> void each_variable(F&& take) const { each_page([&](const auto&, const auto&, const auto&, const auto& a, const auto& b) { for (auto v : a) take(v); for (auto v : b) take(v); }); }
     std::uint64_t story() const {                                  // the flags and variables that outlive a map
         std::uint64_t h = 1469598103934665603ull;
         const auto mix = [&](std::uint64_t v) { h = (h ^ v) * 1099511628211ull; };
         std::size_t at = 0;
-        for (int bank : {1, 3, 4}) for (auto w : f.state.flags[std::size_t(bank)]) mix(w & (at < still_flags.size() ? still_flags[at] : ~0u)), ++at;
+        each_flag([&](auto w) { mix(w & (at < still_flags.size() ? still_flags[at] : ~0u)); ++at; });
         at = 0;
-        for (int bank : {1, 4}) for (auto v : f.state.variables[std::size_t(bank)]) mix(at < var_changes.size() && var_changes[at] > 12 ? 0u : std::uint32_t(v)), ++at;
+        each_variable([&](auto v) { mix(at < var_changes.size() && var_changes[at] > 12 ? 0u : std::uint32_t(v)); ++at; });
         for (int k = 0; k < 5; ++k) mix(std::uint64_t(f.party.member_at(k) + 1));
         return h;
     }
@@ -110,16 +125,16 @@ struct Bot {
     std::map<std::pair<std::size_t, int>, int> flag_changes;
     void observe() {
         std::vector<std::uint32_t> now;
-        for (int bank : {1, 3, 4}) for (auto w : f.state.flags[std::size_t(bank)]) now.push_back(w);
+        each_flag([&](auto w) { now.push_back(w); });
         std::vector<std::int32_t> vars;
-        for (int bank : {1, 4}) for (auto v : f.state.variables[std::size_t(bank)]) vars.push_back(v);
+        each_variable([&](auto v) { vars.push_back(v); });
         if (last_flags.empty()) { still_flags.assign(now.size(), ~0u); var_changes.assign(vars.size(), 0); }
         else {
             for (std::size_t i = 0; i < now.size(); ++i)
                 if (const std::uint32_t d = now[i] ^ last_flags[i]) for (int b = 0; b < 32; ++b) if (d >> b & 1) {
                     const int times = ++flag_changes[{i, b}];
                     if (times > 8) still_flags[i] &= ~(1u << b);
-                    if (verbose && times <= 8) { const int bank = i < f.state.flags[1].size() ? 1 : i < f.state.flags[1].size() + f.state.flags[3].size() ? 3 : 4; const std::size_t base = bank == 1 ? 0 : bank == 3 ? f.state.flags[1].size() : f.state.flags[1].size() + f.state.flags[3].size(); std::cout << "  flag " << bank << ':' << (i - base) * 32 + std::size_t(b) << " = " << (now[i] >> b & 1) << " on map " << f.map_id() << '\n'; }
+                    if (verbose && times <= 8) { const std::size_t k = i % 33, bank = k < 16 ? 1 : k < 32 ? 3 : 4; std::cout << "  flag " << (all_pages ? std::to_string(i / 33) + "/" : "") << bank << ':' << (k - (bank == 1 ? 0 : bank == 3 ? 16 : 32)) * 32 + std::size_t(b) << " = " << (now[i] >> b & 1) << " on map " << here() << '\n'; }
                 }
             for (std::size_t i = 0; i < vars.size(); ++i) if (vars[i] != last_vars[i]) ++var_changes[i];
         }
@@ -176,7 +191,7 @@ struct Bot {
     void reach(std::vector<int>& from, std::vector<int>& prev, std::vector<int>& dist) {
         const int layer = f.player().w[2];
         const bool aboard = f.state.flag(0, 14);                   // what the filter event itself asks first
-        if (aboard && ways_of != std::make_tuple(f.map_id(), local(), layer)) { ways = f.filtered_ways(layer); ways_of = {f.map_id(), local(), layer}; }
+        if (aboard && ways_of != std::make_tuple(here(), local(), layer)) { ways = f.filtered_ways(layer); ways_of = {here(), local(), layer}; }
         const auto [w, h] = f.size();
         const int n = w * h * layers;
         from.assign(std::size_t(n), -2); prev.assign(std::size_t(n), -1); dist.assign(std::size_t(n), -1);
@@ -217,7 +232,7 @@ struct Bot {
         reach(from, prev, dist);
         const auto& p = f.player().w;
         const std::uint64_t st = local();
-        const int map = f.map_id();
+        const int map = here();
         if (std::get<0>(tried_ground) == map) { auto& g = grounds[tried_ground]; if (f.state.flag(0, 14)) ++g.first; else ++g.second; }
         tried_ground = {-1, 0, 0};
         struct Cand { int score, ever, d; Plan plan; bool refused = false; };
@@ -228,6 +243,8 @@ struct Bot {
             if (avoid.count({map, s.id})) continue;
             const auto inside = [&](int x, int y) { return x >= s.x && x < s.x + s.w && y >= s.y && y < s.y + s.h; };
             int best = -1, best_d = 1 << 30, face = -1;
+            std::vector<std::pair<int, int>> wide;
+            int bounce = -1;
             if (s.kind == 1 || s.kind == 2) {                                 // stand beside it on its layer, facing it
                 for (int y = 0; y < h; ++y)
                     for (int x = 0; x < w; ++x) {
@@ -245,13 +262,28 @@ struct Bot {
                     for (int x = std::max(s.x, 0); x < s.x + s.w && x < w; ++x) {
                         const int c = (s.layer * h + y) * w + x, d = dist[std::size_t(c)];
                         if (d < 0 || d >= best_d) continue;
-                        if (d == 0 && s.kind == 6) continue;                  // a step into it is needed
-                        best = c; best_d = d;
+                        if (d == 0 && s.kind == 6) {                          // a step into it is needed: off it and back
+                            for (int k = 0; k < 4 && best < 0; ++k)
+                                if (f.step_blocked(s.layer, x, y, k) == 0) {
+                                    const auto to = f.step_cell(s.layer, x, y, k);
+                                    if (to[2] == s.layer && !inside(to[0], to[1]) && f.step_blocked(to[2], to[0], to[1], k ^ 1) == 0) { best = c; best_d = 2; bounce = k; }
+                                }
+                            continue;
+                        }
+                        best = c; best_d = d; bounce = -1;
+                        if (s.kind == 6 && s.w * s.h > 3) wide.push_back({d, c});
                     }
+                if (!wide.empty()) {                                          // a long doorway: another cell of it every time (what follows may depend on it)
+                    const auto it = tried_ever.find({map, s.id});
+                    const std::size_t k = it == tried_ever.end() ? 0 : std::size_t(it->second);
+                    std::sort(wide.begin(), wide.end());
+                    best = wide[k % wide.size()].second; best_d = wide[k % wide.size()].first;
+                }
             }
             if (best < 0) continue;
             Plan pl;
             pl.id = s.id; pl.kind = s.kind; pl.path = path_to(from, prev, best); pl.face = face; pl.confirm = s.kind == 1 || s.kind == 8;
+            if (bounce >= 0) pl.path = {bounce, bounce ^ 1};
             const auto it = tried.find({map, st, s.id});
             const auto ev = tried_ever.find({map, s.id});
             pl.key = s.id;
@@ -278,10 +310,22 @@ struct Bot {
                     cands.push_back({i1 == tried.end() ? 0 : i1->second, e1 == tried_ever.end() ? 0 : e1->second, 1, one});
                 }
         }
-        const bool adrift = cands.empty();                                    // nothing on the player's layer can be reached
+        for (const auto& s : f.spots()) {                                     // in a region whose script reads the keys (a slide, a rope): lean on each way that is shut
+            if (s.kind != 7 || s.layer != p[2] || p[3] < s.x || p[3] >= s.x + s.w || p[4] < s.y || p[4] >= s.y + s.h || avoid.count({map, s.id})) continue;
+            for (int d = 0; d < 4; ++d) {
+                if (f.step_blocked(p[2], p[3], p[4], d) == 0) continue;
+                Plan lean;
+                lean.id = s.id; lean.kind = 2; lean.face = d; lean.key = -3000000 - 4 * ((p[2] * h + p[4]) * w + p[3]) - d;
+                const auto i3 = tried.find({map, st, lean.key});
+                const auto e3 = tried_ever.find({map, lean.key});
+                cands.push_back({i3 == tried.end() ? 0 : i3->second, e3 == tried_ever.end() ? 0 : e3->second, 0, lean});
+            }
+        }
+        const bool aboard = f.state.flag(0, 14);
+        const bool adrift = std::all_of(cands.begin(), cands.end(), [](const Cand& c) { return c.plan.kind == 8; });   // nothing on the player's layer but the ship itself
         std::set<int> landing;
         for (const auto& s : f.spots()) {                                     // then (the player flies or sails): select beside what is on another layer, to land
-            if (!adrift) break;
+            if (!adrift && !aboard) break;
             if (avoid.count({map, s.id})) continue;
             if (s.layer == p[2] || s.layer < 0 || (s.kind != 1 && s.kind != 2 && s.kind != 6 && s.kind != 7 && s.kind != 8)) continue;
             if (p[2] < 0 || p[2] >= layers) break;
@@ -312,9 +356,10 @@ struct Bot {
         }
         {                                                                     // "press select where you stand" (leaving a vehicle, hidden things)
             Plan pl; pl.id = pl.key = -1; pl.kind = 8; pl.confirm = true;
-            const auto it = tried.find({map, st, -1});
-            const auto ev = tried_ever.find({map, -1});
-            cands.push_back({(it == tried.end() ? 0 : it->second) + 1, ev == tried_ever.end() ? 0 : ev->second, 0, pl});
+            if (aboard) pl.key = -1000 - ((p[2] * h + p[4]) * w + p[3]);      // each place to land on is a choice of its own
+            const auto it = tried.find({map, st, pl.key});
+            const auto ev = tried_ever.find({map, pl.key});
+            cands.push_back({(it == tried.end() ? 0 : it->second) + (aboard ? 0 : 1), ev == tried_ever.end() ? 0 : ev->second, 0, pl});
         }
         if (order)                                                            // another order among equals (--order)
             for (auto& c : cands) c.d = int((std::uint64_t(order) * 0x9E3779B97F4A7C15ull ^ std::uint64_t(map * 131 + c.plan.key + 7) * 0xC2B2AE3D27D4EB4Full) >> 40);
@@ -333,7 +378,7 @@ struct Bot {
         }
         std::set<int> here;
         for (const auto& c : cands) if (c.plan.id >= 0 && !c.refused) here.insert(c.plan.id);
-        const int part = map * 100000 + int(std::find_if(dist.begin(), dist.end(), [](int d) { return d >= 0; }) - dist.begin());
+        const int part = numbers.emplace(std::make_pair(map, int(std::find_if(dist.begin(), dist.end(), [](int d) { return d >= 0; }) - dist.begin())), int(numbers.size())).first->second;   // the part of the map that can be walked from here
         if (left_map >= 0 && left_by >= 0 && part != left_map) ++leads[left_map][left_by][part];
         known[part] = here;
         const std::uint64_t wide = story();
@@ -362,7 +407,7 @@ struct Bot {
         if (p[30] != 1) { stand_ticks = 0; return in; }                       // walking
         if (rest > 0) { --rest; return in; }
         if (++stand_ticks > 24) {                                             // the step is not taken: the field refuses it
-            if (have_plan) refused[{f.map_id(), plan.id}] = plans + 6;
+            if (have_plan) refused[{here(), plan.id}] = plans + 6;
             have_plan = false; stand_ticks = 0;
         }
         if (!have_plan && !choose()) return in;
@@ -382,7 +427,7 @@ struct Bot {
         }
         if (plan.face >= 0 && (p[23] & 3) != plan.face && plan.waited < 6) { ++plan.waited; in.held = in.pressed = dir_key[plan.face]; return in; }
         if (plan.kind == 2) { if (plan.waited++ < 8) in.held = in.pressed = dir_key[plan.face]; else have_plan = false; return in; }
-        if (plan.id < -1 && f.state.flag(0, 14)) tried_ground = {f.map_id(), f.cell_kind(0, p[3], p[4]), f.cell_ways(0, p[3], p[4])};
+        if (plan.id < -1 && f.state.flag(0, 14)) tried_ground = {here(), f.cell_kind(0, p[3], p[4]), f.cell_ways(0, p[3], p[4])};
         if (plan.confirm) { in.held = in.pressed = mfield::keys::confirm; rest = 6; }   // the event starts a few frames later
         have_plan = false;
         return in;
@@ -395,7 +440,7 @@ struct Bot {
         if (pending_step >= 0 && (p[3] != step_from.first || p[4] != step_from.second)) {
             if (p[3] != step_to[0] || p[4] != step_to[1]) {                   // an event moved the player, not the key: not tried
                 if (verbose) std::cout << "    moved: from " << step_from.first << ',' << step_from.second << " step " << pending_step << " expected " << step_to[0] << ',' << step_to[1] << " at " << p[3] << ',' << p[4] << " L" << p[2] << '\n';
-                if (have_plan) { --tried[{f.map_id(), plan_state, plan.key}]; --tried_ever[{f.map_id(), plan.key}]; }
+                if (have_plan) { --tried[{here(), plan_state, plan.key}]; --tried_ever[{here(), plan.key}]; }
                 have_plan = false;
             }
             else if (have_plan && !plan.path.empty()) plan.path.erase(plan.path.begin());
@@ -415,6 +460,11 @@ int main(int argc, char** argv) {
     std::string from, with;
     std::string save_out;
     doja::Bytes clear_save;
+    std::string beside;
+    std::vector<std::string> page_saves;
+    std::set<std::pair<int, int>> only;                                       // --only: the only ways into other chapters that are open
+    std::set<int> chapters_seen;
+    std::set<std::pair<int, int>> closed;
     bool resume = false, raise_level = false, gear = false;
     std::set<std::pair<int, int>> avoid;
     long battle_limit = 40000, flee_after = 1500;
@@ -430,26 +480,39 @@ int main(int argc, char** argv) {
         else if (a == "--carry-on") carry_on = true; else if (a == "--battle-limit") battle_limit = value();
         else if (a == "--avoid" && i + 1 < argc) { const std::string v = argv[++i]; const auto c = v.find(':'); avoid.insert({std::atoi(v.c_str()), std::atoi(v.c_str() + (c == std::string::npos ? v.size() : c + 1))}); }
         else if (a == "--from" && i + 1 < argc) from = argv[++i]; else if (a == "--with" && i + 1 < argc) with = argv[++i]; else if (a == "--save-out" && i + 1 < argc) save_out = argv[++i]; else if (a == "--resume") resume = true; else if (a == "--raise") raise_level = true; else if (a == "--gear") gear = true;
+        else if (a == "--world" && i + 1 < argc) beside = argv[++i]; else if (a == "--only" && i + 1 < argc) { const std::string v = argv[++i]; const auto c = v.find(':'); only.insert({std::atoi(v.c_str()), std::atoi(v.c_str() + (c == std::string::npos ? v.size() : c + 1))}); }
+        else if (a == "--pages" && i + 1 < argc) page_saves.push_back(argv[++i]);
         else if (a == "--order") order = value(); else if (a == "--teleport") teleport = value();
         else if (a == "--sustain") sustain = true; else if (a == "--flee-after") flee_after = value();
         else { std::cerr << "unknown option " << a << '\n'; return 2; }
     }
     try {
-        const doja::assets::Chapter chapter(doja::read_scratchpad(doja::read_local_file(std::filesystem::u8path(argv[1]), doja::scratchpad_limit)));
+        const std::shared_ptr<const mshelf::Cartridge> home = mshelf::open(std::filesystem::u8path(argv[1]));
+        std::shared_ptr<const mshelf::Cartridge> now = home;                 // the chapter whose map is on the screen
+        mshelf::Shelf shelf(std::filesystem::u8path(beside));                // --world: the other chapters' files
+        const auto& chapter = *home->chapter;
         std::vector<std::string> sys;
         for (const auto& m : doja::read_zip(doja::read_local_file(std::filesystem::u8path(argv[2]), 8 << 20)))
             if (m.name == "sysmes.dat" && m.valid) sys = doja::assets::system_messages(m.data);
-        const auto names = doja::assets::field_names(chapter);
-        mfield::Field fld(chapter, [&](int bank, int id) {
+        std::optional<mfield::Field> field;
+        const auto text = [&](int bank, int id) {
             mfield::Text t;
+            const auto& names = now->names;
             if (bank == 0 && id >= 0 && std::size_t(id) < names.size()) { t.text = names[std::size_t(id)].first; t.speaker = names[std::size_t(id)].second; }
             else if (bank == 1 && id >= 0 && std::size_t(id) < sys.size()) t.text = sys[std::size_t(id)];
             return t;
-        }, seed);
+        };
+        const auto at_hand = [&](int id, int map) { return id == home->id() || ((only.empty() || map < 0 || only.count({id, map})) && !beside.empty() && shelf.find(id, map) != nullptr); };
+        field.emplace(chapter, text, seed);
+        mfield::Field& fld = *field;                                         // another chapter's field takes its place
+        fld.at_hand = at_hand;
+        std::vector<doja::Bytes> left_saves;                                 // --pages: clear saves whose flags the visited chapters show
+        int visits = 0;
         fld.new_game();
         const mui::JarImages images{nullptr, nullptr, &sys};
         fld.set_images(images);
-        mparty::Progression prog(fld.tables(), fld.party);
+        const mdata::Tables probe_tables = fld.tables();                     // outlives a field that is left for another chapter
+        mparty::Progression prog(probe_tables, fld.party);
         if (level > 0)
             for (auto& m : fld.party.members) {
                 m.level = std::min(std::max(level - 1, 0), fld.party.max_level - 1);
@@ -474,7 +537,10 @@ int main(int argc, char** argv) {
             std::cout << (resume ? "continues from" : "starts from") << " a save of chapter " << info->chapter << ", cleared " << info->cleared
                       << (msave::can_inherit(fld.tables(), chapter.chapter_id(), *info) || resume ? "" : " (the original would refuse it)") << (raise_level ? ", recommended level" : "") << '\n';
         }
+        for (const auto& name : page_saves) left_saves.push_back(doja::read_local_file(std::filesystem::u8path(name), msave::slot_size));
+        mshelf::fill_pages(fld.state, left_saves, fld.tables(), home->id());
         Bot bot(fld);
+        bot.all_pages = !beside.empty();
         bot.avoid = avoid; bot.order = order; bot.random_ += std::uint64_t(order) * 0x9E3779B97F4A7C15ull;
         bot.verbose = trace ? (std::getenv("TRAINMAN_STORY_STEPS") ? 1 + std::max(1, std::atoi(std::getenv("TRAINMAN_STORY_STEPS"))) : 1) : 0;
         std::unique_ptr<mbattle::Battle> battle;
@@ -489,6 +555,18 @@ int main(int argc, char** argv) {
         bool fleeing = false, flee_failed = false;
         std::array<int, 13> aimed{}, hp_seen{};
         int turn = 0;
+        std::set<std::string> ghosts;
+        const auto cross = [&](std::shared_ptr<const mshelf::Cartridge> next) {   // on into another chapter's file
+            const auto luggage = fld.leave();
+            ghosts.insert(fld.ghosts.begin(), fld.ghosts.end());
+            now = std::move(next);
+            field.emplace(*now->chapter, text, seed + std::uint64_t(++visits));
+            fld.at_hand = at_hand;
+            fld.arrive(luggage);
+            bot.world = now == home ? 0 : (now->id() + 1) * 100000;
+            bot.have_plan = false;
+            chapters_seen.insert(now->id());
+        };
         std::string verdict = "ticks used up";
         std::uint32_t script_key = 0;
         int leaders = 0;                                                      // changes of the leader (the party's order in the menu)
@@ -591,8 +669,8 @@ int main(int argc, char** argv) {
                 if (battle->finished()) {
                     if (battle->next_mode() == 1) {                           // the party fell
                         show_battle(battle_ticks);
-                        if (!carry_on) { verdict = "game over in formation " + std::to_string(formation) + " on map " + std::to_string(fld.map_id()); break; }
-                        std::cout << "tick " << t << " battle " << formation << " LOST on map " << fld.map_id() << " after " << battle_ticks << " frames; taken as won\n";
+                        if (!carry_on) { verdict = "game over in formation " + std::to_string(formation) + " on map " + std::to_string(bot.here()); break; }
+                        std::cout << "tick " << t << " battle " << formation << " LOST on map " << bot.here() << " after " << battle_ticks << " frames; taken as won\n";
                         ++lost[formation];
                         battle.reset();
                         restore();
@@ -611,7 +689,7 @@ int main(int argc, char** argv) {
                 } else if (battle_ticks > battle_limit) {                    // Fight alone does not end it (an enemy only magic hurts, say)
                     show_battle(battle_ticks);
                     if (!carry_on) { verdict = "battle did not end (formation " + std::to_string(formation) + ")"; break; }
-                    std::cout << "tick " << t << " battle " << formation << " NOT ENDED on map " << fld.map_id() << " after " << battle_ticks << " frames; taken as won\n";
+                    std::cout << "tick " << t << " battle " << formation << " NOT ENDED on map " << bot.here() << " after " << battle_ticks << " frames; taken as won\n";
                     ++endless[formation];
                     battle.reset();
                     restore();
@@ -625,7 +703,7 @@ int main(int argc, char** argv) {
                     formation = ui->args[0]; ++battles; ++formations[formation];
                     if (skip_battles) { fld.skip_battle(); break; }
                     if (gear) dress();
-                    battle = std::make_unique<mbattle::Battle>(chapter, fld.tables(), fld.party, fld.rng(), images);
+                    battle = std::make_unique<mbattle::Battle>(*now->chapter, fld.tables(), fld.party, fld.rng(), images);
                     battle->begin(mbattle::Start{ui->args, fld.battle_fixed_party()});
                     battle_ticks = 0; last_enemy_hp = -1; unhurt = 0; fleeing = flee_failed = false; aimed.fill(0); hp_seen.fill(0);
                     break;
@@ -634,16 +712,31 @@ int main(int argc, char** argv) {
                 case mfield::Field::chapter_save: {                         // the clear save the next chapter can start from
                     auto moment = fld.slot_state(int(t / 15));
                     moment.map = ui->resume.map; moment.layer = ui->resume.layer; moment.x = ui->resume.x; moment.y = ui->resume.y; moment.dir = ui->resume.dir;
-                    clear_save = msave::save(fld.tables(), chapter.chapter_id(), fld.party, fld.state, moment);
+                    clear_save = msave::save(fld.tables(), now->id(), fld.party, fld.state, moment);
                     fld.finish_ui(true);
                     break;
                 }
                 case mfield::Field::save: fld.finish_ui(true); break;
-                case mfield::Field::chapter_end: verdict = "the chapter's end"; ended = true; break;
+                case mfield::Field::chapter_end:
+                    if (ui->args[0] >= 2 && now != home && ui->args[1] == home->id()) { cross(home); break; }   // the gate back into the chapter that is played
+                    verdict = ui->args[0] >= 2 ? "the way to chapter " + std::to_string(ui->args[1]) : "the chapter's end"; ended = true;
+                    if (ui->args[0] >= 2) clear_save = msave::save(fld.tables(), now->id(), fld.party, fld.state, fld.slot_state(int(t / 15)));
+                    break;
+                case mfield::Field::other_chapter: {
+                    const int id = ui->args[0], map = ui->resume.map;
+                    if (trace) std::cout << "  crossing " << now->id() << " -> " << id << ":" << map << " page " << fld.state.page << " home " << fld.state.home_page << " f1:200.. " << (fld.state.flags[1][6] >> 8 & 511) << std::endl;
+                    if (const auto next = ui->args[1] ? nullptr : id == home->id() ? home : shelf.find(id, map)) {
+                        cross(next);
+                    } else {
+                        closed.insert({id, map});
+                        fld.stay();
+                    }
+                    break;
+                }
                 default: fld.finish_ui(); break;
                 }
                 if (ended) break;
-                if (battle) continue;
+                if (battle || !fld.loaded()) continue;
             }
             mfield::Input in;
             const int mode = fld.mode();
@@ -656,9 +749,10 @@ int main(int argc, char** argv) {
                 bot.want_leader = false;
                 in = bot.free_frame();
             }
+            else if (mode != 131329 && fld.next_mode() == 131329) in = {};      // a choice opens in this frame: a key would take its first answer
             else if (mode == 131329) {                                         // a choice: the answers in turn
                 const int n = std::max(fld.choice_count(), 1);
-                if (bot.choice_goal < 0) { int& next = bot.answered[{fld.map_id(), bot.local(), n}]; bot.choice_goal = next % n; ++next; }
+                if (bot.choice_goal < 0) { int& next = bot.answered[{bot.here(), n > 2 ? std::uint64_t(fld.choice_target()) : bot.local(), n}]; bot.choice_goal = next % n; ++next; if (trace) std::cout << "  choice " << bot.choice_goal << " of " << n << " on map " << bot.here() << std::endl; }   // a list of places goes on where it stopped, whatever happened since
                 if (t % 2 == 0) in.held = in.pressed = in.repeat = fld.choice_cursor() == bot.choice_goal ? mfield::keys::confirm : mfield::keys::down;
             } else if (const std::uint32_t asked = fld.awaited_keys(); asked && mode == 131328) {   // a script reads the keys itself (a game, a lever): any of them, a few frames each
                 static constexpr std::uint32_t some[5] = {dir_key[0], dir_key[1], dir_key[2], dir_key[3], mfield::keys::confirm};
@@ -677,42 +771,42 @@ int main(int argc, char** argv) {
                 fld.tracing = false;
                 if (!ok) { verdict = "field error: " + fld.error(); break; }
             } else
-            if (!fld.update(in)) { verdict = "field error: " + fld.error() + " (map " + std::to_string(fld.map_id()) + ")"; break; }
+            if (!fld.update(in)) { verdict = "field error: " + fld.error() + " (map " + std::to_string(bot.here()) + ")"; break; }
             if (bot.verbose > 2) std::cout << "      t " << t << " keys " << in.held << " mode " << mode << " -> at " << fld.player().w[3] << ',' << fld.player().w[4] << " w30 " << fld.player().w[30] << " dir " << fld.player().w[23] << " pend " << bot.pending_step << '\n';
             bot.after_frame();
             bot.observe();
-            if (fld.map_id() != last_map) {
-                last_map = fld.map_id();
+            if (bot.here() != last_map) {
+                last_map = bot.here();
                 if (maps.insert(last_map).second) quiet = 0;                // a map never seen before
                 bot.have_plan = false;
                 if (trace || quiet == 0) std::cout << "tick " << t << " map " << last_map << " at " << fld.player().w[3] << ',' << fld.player().w[4] << " (" << maps.size() << " maps seen)\n";
             }
             if (const std::uint64_t s = bot.story(); s != last_story) {
                 last_story = s; bot.refused.clear();
-                if (stories.insert(s).second) { quiet = 0; if (trace) std::cout << "tick " << t << " story state " << stories.size() << " on map " << fld.map_id() << '\n'; }
+                if (stories.insert(s).second) { quiet = 0; if (trace) std::cout << "tick " << t << " story state " << stories.size() << " on map " << bot.here() << '\n'; }
             }
-            if (bot.alone > 40 && teleport >= 0 && fld.dungeon()[0] > 0 && mode == 131072 && fld.next_mode() == 131072 && teleports[fld.map_id()] < 20) {
-                ++teleports[fld.map_id()];                                    // as a player casting Teleport would: the spell's field event
-                if (trace) std::cout << "tick " << t << " dead end on map " << fld.map_id() << " at " << fld.player().w[3] << ',' << fld.player().w[4] << ": Teleport\n";
+            if (bot.alone > 40 && teleport >= 0 && fld.dungeon()[0] > 0 && fld.exit_allowed() && mode == 131072 && fld.next_mode() == 131072 && teleports[bot.here()] < 20) {
+                ++teleports[bot.here()];                                    // as a player casting Teleport would: the spell's field event
+                if (trace) std::cout << "tick " << t << " dead end on map " << bot.here() << " at " << fld.player().w[3] << ',' << fld.player().w[4] << ": Teleport\n";
                 fld.use_event(int(teleport));
                 bot.alone = 0; bot.have_plan = false;
             }
-            if (bot.alone > 3000) { verdict = "dead end: nothing can be reached on map " + std::to_string(fld.map_id()) + " from " + std::to_string(fld.player().w[3]) + "," + std::to_string(fld.player().w[4]); break; }
-            if (++quiet > quiet_limit) { verdict = "nothing new for " + std::to_string(quiet_limit) + " frames on map " + std::to_string(fld.map_id()); break; }
+            if (bot.alone > 3000) { verdict = "dead end: nothing can be reached on map " + std::to_string(bot.here()) + " from " + std::to_string(fld.player().w[3]) + "," + std::to_string(fld.player().w[4]); break; }
+            if (++quiet > quiet_limit) { verdict = "nothing new for " + std::to_string(quiet_limit) + " frames on map " + std::to_string(bot.here()); break; }
         }
         if (const auto p = msave::preview(clear_save)) {
             std::cout << "clear save: chapters played " << p->played << " cleared " << p->cleared << (p->is_clear() ? " (this one too)" : " (NOT this one)") << '\n';
             if (!save_out.empty()) std::ofstream(std::filesystem::u8path(save_out), std::ios::binary).write(reinterpret_cast<const char*>(clear_save.data()), std::streamsize(clear_save.size()));
         }
         std::cout << "story states " << stories.size() << "\n";
-        std::cout << "stopped at tick " << t << ": " << verdict << "\nmap " << fld.map_id() << " player " << fld.player().w[3] << ',' << fld.player().w[4]
+        std::cout << "stopped at tick " << t << ": " << verdict << "\nmap " << bot.here() << " player " << fld.player().w[3] << ',' << fld.player().w[4]
                   << " mode " << fld.mode() << "; maps seen " << maps.size() << "; battles " << battles << " (won " << won << "); names " << names_given
                   << "; shops " << shops << "; leaders changed " << leaders;
         std::cout << '\n';
         show_party();
         std::cout << "return point (op 0x5e, class_20.field_1011): " << fld.dungeon()[0] << ' ' << fld.dungeon()[1] << ' ' << fld.dungeon()[2] << ' ' << fld.dungeon()[3];
         std::cout << "\ntried on this map (event: times):";
-        for (const auto& [key, n] : bot.tried_ever) if (key.first == fld.map_id()) std::cout << ' ' << key.second << ':' << n;
+        for (const auto& [key, n] : bot.tried_ever) if (key.first == bot.here()) std::cout << ' ' << key.second << ':' << n;
         {
             std::vector<int> from, prev, dist;
             bot.reach(from, prev, dist);
@@ -743,6 +837,14 @@ int main(int argc, char** argv) {
         for (const auto& [id, n] : formations) std::cout << ' ' << id << 'x' << n;
         std::cout << "\nbattle port skipped:";
         for (const auto& [what, where] : unported) { std::cout << " [" << what << ':'; for (int id : where) std::cout << ' ' << id; std::cout << ']'; }
+        ghosts.insert(fld.ghosts.begin(), fld.ghosts.end());
+        if (!ghosts.empty()) { std::cout << "\nfigures that scripts named and the map lacks:"; for (const auto& g : ghosts) std::cout << ' ' << g << ';'; }
+        if (visits) {
+            std::cout << "\nother chapters opened: " << visits << " times (";
+            for (const int id : chapters_seen) std::cout << ' ' << id;
+            std::cout << " )";
+        }
+        if (!closed.empty()) { std::cout << "\nways that stayed closed (chapter:map):"; for (const auto& [id, map] : closed) std::cout << ' ' << id << ':' << map; }
         std::cout << "\nleft by Teleport (map x times):";
         for (const auto& [id, n] : teleports) std::cout << ' ' << id << 'x' << n;
         std::cout << "\nfled from:";
@@ -752,6 +854,6 @@ int main(int argc, char** argv) {
         std::cout << "\nnot ended (taken as won):";
         for (const auto& [id, n] : endless) std::cout << ' ' << id << 'x' << n;
         std::cout << '\n';
-        return verdict == "the chapter's end" ? 0 : 1;
+        return ended ? 0 : 1;
     } catch (const std::exception& e) { std::cout << "error " << e.what() << '\n'; return 1; }
 }

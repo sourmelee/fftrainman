@@ -7,6 +7,20 @@ canonical version is `VERSION` (mirrored in `CMakeLists.txt` and
 
 ## [Unreleased]
 
+## [0.0.36] - 2026-12-25
+
+### Added
+- The open world of the Finale (rebuilt chapters): a door into another chapter opens that chapter's file, with its own page of flags and variables, its own sounds and pictures; saving and loading work there. Docs: `docs/trainman/OPEN_WORLD.md`.
+- The gate at a chapter's end goes on with the next chapter when its file lies beside the running one.
+- Clear saves are kept (`saves/cleared_N.slot`); Dusk starts from two saves, one of each side, as the phone's table asks. Save format 5; 3 and 4 are still read.
+- Story probe: `--world`, `--only`, `--pages`, ways across chapters, landing from ships, choices one after the other, a list of figures that scripts name and the map lacks.
+- `verify_field.py --stalls` says in which frames the original stood still; the field probe names figures that are missing.
+
+### Fixed
+- Found by comparing the nine rebuilt chapters with the original program: a jump that turns the figure in the air (commands 20 to 25 inside 48 to 49), and the chapter's number as a value for scripts (reference 11, group 2), which decides among
+  others which encounters a map has from chapter 10 on.
+- A fade over zero frames divided by zero; a battle whose background is not in the file stopped the program; a script that names a figure the map does not have stopped the field (the phone stops there, FFTrainman goes on).
+
 ## [0.0.35] - 2026-12-24
 
 ### Added

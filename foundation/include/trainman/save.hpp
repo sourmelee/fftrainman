@@ -31,6 +31,9 @@ struct Game {
     // (pause menu, suspend), which loads the way its suspend record does.
     Bytes image;
     bool anywhere = true;
+    // v5: the open world of the Finale. The chapter whose map the party visits (-1 = the save's own chapter), and the
+    // flags and variables of the other chapters (events.pages).
+    int visit = -1;
 };
 Bytes encode(const Game&);
 Game decode(const Bytes&);              // throws std::runtime_error on any structural error

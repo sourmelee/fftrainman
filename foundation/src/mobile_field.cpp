@@ -193,6 +193,9 @@ void Field::finish_ui(bool saved) {
 }
 
 int Field::c16(int i) const { return std::int16_t(c(i) << 8 | c(i + 1)); }
+// A script names a figure that is not on the map. The phone's program stops there (a null reference); Android's passes over it, and
+// chapters rebuilt from Android's scripts rely on that. Passed over and noted (ENHANCEMENT); no run of a dumped chapter comes here.
+void Field::ghost(const char* what, int id) { if (ghosts.size() < 64) ghosts.insert(std::string(what) + ' ' + std::to_string(map_id_) + ':' + std::to_string(id)); }
 void Field::fail(const std::string& why) { throw std::runtime_error(why); }
 
 // ------------------------------------------------------------------------------- map load
@@ -768,6 +771,12 @@ bool Field::step(Chara& ch) {                                               // m
         int x = clamp_px(ch.w[2], ch.w[21] - dx * p / len, dx * n / len, true);
         int y = clamp_px(ch.w[2], ch.w[22] - dy * p / len, dy * n / len, false);
         int h = ch.w[5] - (dh * p / len + arc(p)) + dh * n / len + arc(n);
+        const int turned = ch.w[37] * n / len, before = ch.w[37] * p / len;      // commands 20 to 25 inside a jump: quarter turns in the air
+        if (turned != before) {
+            int d = ch.w[24];
+            for (int k = 0; k < std::abs(turned - before); ++k) d = turn[d][turned > 0 ? 1 : 0];
+            set_facing(ch, d, false);
+        }
         if (n == ch.w[26]) { x = (x / 16 << 4) + 8; y = (y / 16 << 4) + 8; h = h / 16 << 4; }
         ch.w[21] = x; ch.w[22] = y; ch.w[5] = h;
     } else if (ch.w[30] == 7 || ch.w[30] == 8) {
@@ -1082,6 +1091,7 @@ void Field::new_game() {
     state.bank5_flags = 0;
     save_flags = chapters_played = 0;
     dungeon_ = {-1, 0, 0, 0};                                               // method_861
+    state.home_page = state.page = field::page_of(chapter_.chapter_id());
     refresh_leader();
 }
 msave::Slot Field::slot_state(int seconds) const {
@@ -1107,10 +1117,47 @@ bool Field::continue_slot(const Bytes& image, int* seconds) {
 bool Field::start_from(const std::vector<Bytes>& images, bool raise) {
     msave::Slot s;
     if (!msave::inherit(images, chapter_, tables(), party, state, s)) return false;
+    state.home_page = state.page = field::page_of(chapter_.chapter_id());
     if (raise) msave::raise_level(images, tables(), chapter_.chapter_id(), party);
     take(s);
     request_map(start_map(), -1, 0, 0, 0);                                  // class_10.method_176
     return true;
+}
+Field::Traveller Field::leave() const {
+    if (!ui_ || (ui_->kind != other_chapter && (ui_->kind != chapter_end || ui_->args[0] < 2))) throw std::runtime_error("arrival_without_way");
+    Traveller t{party, state, save_flags, chapters_played, timer_flags_, timer_, menu_rows, dungeon_, ui_->resume};
+    if (ui_->kind == chapter_end) {                                         // through a gate: the chapter's beginning, as its program would start
+        t.to = Transition{start_map(), -1, 0, 0, 0, 0, false};
+        for (auto& w : t.state.flags[0]) w = 0;
+        for (auto& v : t.state.variables[0]) v = 0;
+        t.menu_rows = -1;
+    }
+    return t;
+}
+void Field::arrive(const Traveller& t) {
+    party = t.party;
+    state = t.state;
+    state.bank5_variables = {int(chapter_.chapter_id()), int(chapter_.chapter_id())};
+    state.other_chapter = -1;
+    state.home_page = field::page_of(chapter_.chapter_id());
+    state.turn_page(state.home_page);
+    save_flags = t.save_flags; chapters_played = t.chapters_played;
+    timer_flags_ = t.timer_flags; timer_ = t.timer;
+    dungeon_ = t.dungeon;
+    menu_rows = t.menu_rows;
+    refresh_leader();
+    request_map(t.to.map, t.to.layer, t.to.x, t.to.y, t.to.dir, t.to.mode, t.to.keep);
+}
+void Field::stay() {
+    if (!ui_ || ui_->kind != other_chapter) return;
+    ui_.reset();
+    state.other_chapter = -1;
+    state.turn_page(state.home_page);
+    const auto& p = stood_;                                                 // not where the script led since
+    const int back = p[3] ^ 1;                                              // turned round, a step before the door
+    std::array<int, 3> to{p[1], p[2], p[0]};
+    if (step_blocked(p[0], p[1], p[2], back) == 0) to = step_cell(p[0], p[1], p[2], back);
+    request_map(map_id_, to[2], to[0], to[1], back, 0);
 }
 int Field::start_map() const { return tables().chapters.at(chapter_.chapter_id()).v943; }
 void Field::take(const msave::Slot& s) {
@@ -1208,7 +1255,7 @@ std::int32_t Field::system_value(int group, int sel) {
         default: return 0;
         }
     }
-    case 2: return 0;                                                        // class_20.field_987 (LOW: not modelled)
+    case 2: return state.bank5_variables[0];                                 // class_20.field_987: the chapter
     case 3: return sel == 8 ? 240 : sel == 9 ? 320 : 0;
     case 4:
         if (sel >= 0 && sel <= 2) {
@@ -1239,7 +1286,7 @@ std::int32_t Field::system_value(int group, int sel) {
 std::int32_t Field::event_query(int id, int group, int sel) {
     const bool player = id == c(11);
     const int index = event_index(id);
-    if (!player && index < 0) fail("event_query_missing_event_" + std::to_string(id));
+    if (!player && index < 0) { ghost("ask", id); return 0; }
     const Event* e = player ? nullptr : &events_[std::size_t(index)];
     auto frame = [&](int off) -> std::array<int, 7> {                       // method_453
         if (op_[0] == index && index >= 0) {
@@ -1527,7 +1574,7 @@ void Field::command(const Bytes& c) {                                       // m
         const int keep = c.at(1);
         int v[6]; masked_u8(c, 2, 6, v);
         Chara* ch = find_chara(v[0]);
-        if (!ch) fail("teleport_missing_chara_" + std::to_string(v[0]));
+        if (!ch) { ghost("place", v[0]); break; }
         const int cur[5] = {ch->w[2], ch->w[3], ch->w[4], ch->w[23], ch->w[5] / 16};
         for (int k = 0; k < 5; ++k) if (!(keep & (1 << k))) v[k + 1] = cur[k];
         v[2] = std::min(std::max(v[2], 0), width_ - 1);
@@ -1617,12 +1664,12 @@ void Field::command(const Bytes& c) {                                       // m
         const int kind = c.at(1), keepf = c.at(2);
         int v[5]; masked_u8(c, 3, 5, v);
         Chara* ch = find_chara(v[0]);
-        if (!ch) fail("sprite_change_missing_chara_" + std::to_string(v[0]));
+        if (!ch) { ghost("dress", v[0]); break; }
         int rec = ch->w[43], sheet = pictures_[std::size_t(std::max(ch->w[1], 0))][0], pal = pictures_[std::size_t(std::max(ch->w[1], 0))][1], anim = ch->w[7];
         if (kind == 0) { rec = v[1]; sheet = v[2]; pal = v[3]; anim = v[4]; }
         else if (kind == 3) {
             Chara* o = find_chara(v[1]);
-            if (!o) fail("sprite_change_missing_source");
+            if (!o) { ghost("dress", v[1]); break; }
             rec = o->w[43]; sheet = pictures_[std::size_t(o->w[1])][0]; pal = pictures_[std::size_t(o->w[1])][1]; anim = o->w[7];
         } else if (kind == 1 || kind == 2) {                                 // a member's own look (by id / by party slot)
             const Member* m = kind == 2 ? party.at(v[1]) : v[1] >= 0 && v[1] < 20 ? &party.members[std::size_t(v[1])] : nullptr;
@@ -1668,7 +1715,7 @@ void Field::command(const Bytes& c) {                                       // m
         const int flags = c.at(3), n = c.at(4);
         const int id = flags & 4 ? state.variable(2, c.at(1)) : c.at(1);
         Chara* ch = find_chara(id);
-        if (!ch) fail("entity_action_missing_chara_" + std::to_string(id));
+        if (!ch) { ghost("move", id); break; }
         ch->cmds.fill(0);
         for (int k = 0; k < n && k < 32; ++k) ch->cmds[std::size_t(k)] = c.at(std::size_t(5 + k));
         ch->w[28] = op_[2]; ch->w[16] = c.at(2); ch->w[34] = std::min(n, 32); ch->w[33] = 0;

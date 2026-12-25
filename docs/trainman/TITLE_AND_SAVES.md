@@ -107,13 +107,14 @@ These are FFTrainman-defined files in the saves folder (`saves` beside the worki
 via the launcher, `--saves DIR` to change). They never touch the Mobile `.sp` save slots and
 are git-ignored.
 
-- `slot1.ftsave` .. `slot3.ftsave`: `FTSAVE01`, u16 version **4** (0.0.33; v3 is still read), chapter CRC32 (of the `.sp`),
+- `slot1.ftsave` .. `slot3.ftsave`: `FTSAVE01`, u16 version **5** (0.0.36; v3 and v4 are still read), chapter CRC32 (of the `.sp`),
   map, layer, x, y, facing, steps, 15 Hz ticks, unix time, all five event variable and flag banks
   (sizes checked), bank 5, the whole party state (every MEMBER_STATUS field of 20 members, both
   sides' slots, gil, inventories, learned magic/abilities, unlocked jobs, memory pool, chapter
   caps; [PARTY_STATE.md](PARTY_STATE.md)), the return point (op 0x5e), trailing CRC32. Slots,
   sides, jobs, equipment and ability counts are range-checked on load. Saving is allowed from the pause menu
   while the field is idle, from the original menu's save row where the map allows it, and at the scripted save points (free mode, no blocking event, message, fade, menu or map change).
+  v5 adds the visited chapter and the flag pages of the open world ([OPEN_WORLD.md](OPEN_WORLD.md)).
   v4 adds the original's 4,450-byte slot image of the same moment (`msave::save`) and one byte that
   says whether the save was made where the original has none. Saves made at save points, from the
   menu's save row and at the chapter's end load through the image with load mode 1, as the original

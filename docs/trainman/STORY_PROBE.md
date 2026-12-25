@@ -54,6 +54,9 @@ the recommended level where the original offers it; `--resume` continues the sav
 save as a 4,450-byte slot image, taken at the save the chapter's last script asks for. Such files
 hold names and progress and stay local.
 
+**Across chapters (0.0.36).** `--world FOLDER` lets the explorer go through the doors of the Finale into the other chapters of that folder ([OPEN_WORLD.md](OPEN_WORLD.md)); `--only CH:MAP` (repeatable)
+keeps it to some places, `--pages SAVE` (repeatable) gives clear saves of earlier chapters. Visited maps count as (chapter + 1) * 100000 + map. At the end it lists figures that a script named and the map does not have.
+
 ## Result on Chapter 1 (0.0.30)
 
 Ten orders, `--heal --level 30 --sustain --avoid 2:8 --order 0..9`: each reaches the chapter's end

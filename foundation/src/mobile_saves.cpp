@@ -241,6 +241,12 @@ bool can_inherit(const mdata::Tables& t, int chapter, const Preview& p) {
     return (p.cleared & record(t, chapter).v944) != 0 && p.is_clear();
 }
 
+int sources(const mdata::Tables& t, int chapter) { return record(t, chapter).v942[1] > 0 ? 2 : 1; }
+bool fits(const mdata::Tables& t, int chapter, int k, const Preview& p) {
+    if (!can_inherit(t, chapter, p) || k < 0 || k >= sources(t, chapter)) return false;
+    return sources(t, chapter) == 1 || record(t, p.chapter).v936 == record(t, chapter).v942[std::size_t(k)];
+}
+
 bool inherit(const std::vector<Bytes>& images, const doja::assets::Chapter& ch, const mdata::Tables& t, mparty::GameState& g, field::EventState& e, Slot& s) {
     const int chapter = ch.chapter_id();
     const auto& r = record(t, chapter);

@@ -78,7 +78,7 @@ int main() {
         need(msave::can_inherit(t, 3, *msave::preview(first)) && msave::offers_level({first}, t, 3), "the Prologue's clear save: the level is offered");
         need(!msave::can_inherit(t, 1, *msave::preview(first)), "a chapter without a mask takes none");
 
-        // ftsave v4 carries the image; v3 files are still read.
+        // ftsave v4 carries the image; v3 files are still read. v5 adds five bytes and the pages of the open world.
         save::Game file4;
         file4.chapter_crc = 7; file4.map = 522; file4.layer = 1; file4.party = g; file4.events = e; file4.image = image; file4.anywhere = false;
         const Bytes v4 = save::encode(file4);
@@ -91,10 +91,28 @@ int main() {
             for (int k = 24; k >= 0; k -= 8) b.push_back(std::uint8_t(crc >> k));
             return b;
         };
-        const auto old = save::decode(patched(v4, 3 + msave::slot_size, 3));
+        const auto old = save::decode(patched(v4, 5 + 3 + msave::slot_size, 3));
         need(old.image.empty() && old.anywhere && old.map == 522, "a v3 file is read: no image, loaded as before");
+        const auto four = save::decode(patched(v4, 5, 4));
+        need(four.image == image && four.visit == -1 && four.events.pages.empty(), "a v4 file is read: no visit, no pages");
+        auto world = file4;
+        world.visit = 6;
+        world.events.home_page = world.events.page = 4;
+        world.events.control_flag(1, 65, 1); world.events.set_variable(4, 3, 12);
+        world.events.turn_page(1); world.events.control_flag(3, 169, 1); world.events.set_variable(1, 9, 31);
+        world.events.turn_page(4);
+        const auto visited = save::decode(save::encode(world));
+        need(visited.visit == 6 && visited.events.pages.size() == 1 && visited.events.pages.at(1).f3 == world.events.pages.at(1).f3 &&
+             visited.events.pages.at(1).v1[9] == 31 && visited.events.flag(1, 65), "ftsave v5: the visited chapter and the pages");
+
+        // Dusk asks for two saves, one of each side.
+        auto two = tables();
+        two.chapters[3].v942 = {3, 4, 0, 0, 1, 0, 0, 0}; two.chapters[0].v936 = 3; two.chapters[2].v936 = 4;
+        need(msave::sources(t, 3) == 1 && msave::sources(two, 3) == 2, "how many saves a chapter starts from");
+        need(msave::fits(two, 3, 0, *msave::preview(first)) && !msave::fits(two, 3, 1, *msave::preview(first)) &&
+             msave::fits(two, 3, 1, *msave::preview(clear)) && !msave::fits(two, 3, 2, *msave::preview(clear)), "each save from the side that is asked");
         bool threw = false;
-        try { save::decode(patched(v4, 3 + msave::slot_size, 2)); } catch (const std::exception&) { threw = true; }
+        try { save::decode(patched(v4, 5 + 3 + msave::slot_size, 2)); } catch (const std::exception&) { threw = true; }
         need(threw, "a v2 file is refused");
         file4.image[100] ^= 1; threw = false;
         try { save::decode(save::encode(file4)); } catch (const std::exception&) { threw = true; }

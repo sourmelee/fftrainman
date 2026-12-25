@@ -1,7 +1,7 @@
 # FFTrainman handoff
 
-Entry point for anyone continuing FFTrainman, human or agent. Updated 2026-12-24
-for **0.0.35**. Original code is now GPL-3.0-or-later. See [NOTICE.md](NOTICE.md). Rules for changes are in [AGENTS.md](AGENTS.md).
+Entry point for anyone continuing FFTrainman, human or agent. Updated 2026-12-25
+for **0.0.36**. Original code is now GPL-3.0-or-later. See [NOTICE.md](NOTICE.md). Rules for changes are in [AGENTS.md](AGENTS.md).
 
 ## Reviewed field reference contract
 
@@ -114,7 +114,14 @@ dirty checkout; use a separate clean clone if the active one has edits.
 - Order: visible bugs, then battles, then audio as a native MFi/MLD synthesizer (snd.dat).
 - Tags cannot be pushed from Claude's environment: releases need a tag pushed by Jack.
 
-## Latest results (0.0.35)
+## Latest results (0.0.36)
+
+- The rebuilt chapters run in the original program: `verify_field.py --chapter R02 --inherit ... --raise --keys walk --tour ...` enters every map of each (LATER_CHAPTERS.md, "Against the original program"). This found faults in the
+  builder (FFOracle, `ffd/bridge`), which stopped the phone, and three in FFTrainman, all fixed.
+- The Finale's open world works across chapter files ([OPEN_WORLD.md](docs/trainman/OPEN_WORLD.md)).
+- Next: battles of the rebuilt chapters against the jar, and the English texts. Open: the jar's own save screens, 3D pixels, the server screens.
+
+## Results (0.0.35)
 
 - Chapter files up to 4 MiB are read (`doja::scratchpad_limit`). FFOracle (0.58.0 and later) rebuilds the nine lost
   chapters from Android's data (`tools/bridge.py build lost`, its `docs/development/bridge.md`); eight of them

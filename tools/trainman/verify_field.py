@@ -30,6 +30,7 @@ def main():
     ap.add_argument("--slot", type=int, help="continue from this save slot of the chapter's dump instead of New Game (class_20.method_1094, class_10.method_177)")
     ap.add_argument("--inherit", help="CHAPTER:SLOT = start the chapter from another dump's save (class_20.method_1099, class_10.method_176)")
     ap.add_argument("--raise", dest="level", action="store_true", help="with --inherit: take the recommended level (load screen state 122)")
+    ap.add_argument("--stalls", action="store_true", help="say in which frames the original's field stood still")
     ap.add_argument("--reuse", action="store_true", help="compare again with the recorded run")
     a = ap.parse_args()
     out = Path(a.out); out.mkdir(parents=True, exist_ok=True)
@@ -156,6 +157,7 @@ def record(a, rec, out):
                 if r["class_20.field_1080"]: jvm.call(m1069[0], m1069[1], m1069[2])
             now = r["class_10.field_318"]
             if now == last318:
+                if a.stalls: print("no field frame", k, {n: r.get(n) for n in ("class_20.field_897", "class_5.field_91", "class_20.field_1080", "class_10.field_312")}, jvm.state().get("errors"))
                 pending = extra
                 continue
             last318 = now

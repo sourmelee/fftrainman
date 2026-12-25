@@ -13,6 +13,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -101,16 +102,25 @@ public:
     int save_flags = 0, chapters_played = 0;                         // class_20.field_989, 991
     // Screens the field hands to the shell (modes 196608.., 262144.., 1048576..). The field stays
     // frozen until the shell reports the end with finish_ui / finish_name / finish_battle.
-    enum Screen { name_input = 1, battle = 2, menu = 3, party_swap = 4, shop = 5, help = 6, save = 7, chapter_save = 8, chapter_end = 9 };
+    enum Screen { name_input = 1, battle = 2, menu = 3, party_swap = 4, shop = 5, help = 6, save = 7, chapter_save = 8, chapter_end = 9, other_chapter = 10 };
     struct UiRequest {
         int kind = 0, member = 0;
         std::string title, initial;                                  // name input; title also = the shop's keeper line
-        std::array<int, 7> args{};                                   // battle operands; help: first, last page, flag; chapter_end: variant
+        std::array<int, 7> args{};                                   // battle operands; help: first, last page, flag; chapter_end: variant (2, 3 = go on with chapter args[1]); other_chapter: its number
         std::vector<int> goods;                                      // shop: field_928
         bool magic_shop = false;                                     // shop: field_925
-        Transition resume{};                                         // chapter_save: where the next chapter starts
+        Transition resume{};                                         // chapter_save: where the next chapter starts; other_chapter: the place in it
     };
     const std::optional<UiRequest>& ui_request() const { return ui_; }
+    // Ways to other chapters (docs/trainman/OPEN_WORLD.md, ENHANCEMENT). Whoever has the other files answers whether chapter
+    // `id` is at hand (map >= 0: with that map); without an answer the ways stay closed. A script of the Finale's world that
+    // leads to a map of another chapter then ends in the request other_chapter: a fresh Field on that file goes on with
+    // what leave() gave to arrive(). stay() refuses: back to where the player stood.
+    std::function<bool(int id, int map)> at_hand;
+    struct Traveller { Party party; EventState state; int save_flags = 0, chapters_played = 0, timer_flags = 0, timer = 0, menu_rows = -1; std::array<int, 4> dungeon{}; Transition to; };
+    Traveller leave() const;
+    void arrive(const Traveller&);
+    void stay();
     // Mode 200704: the class_5 / save screen closed. `saved` = class_20.field_1090 after a save.
     void finish_ui(bool saved = false);
     void finish_name(const std::string& name);
@@ -141,6 +151,7 @@ public:
     int gil() const { return party.gil[std::size_t(party.item_side)]; }      // method_891
     // A command the runtime does not implement stops the field with this error.
     const std::string& error() const { return error_; }
+    std::set<std::string> ghosts;                                     // figures that scripts named and the map does not have ("move 813:16")
     // Map changes the caller must handle itself (none yet; kept for battles/menus).
     int map_id() const { return map_id_; }
     bool loaded() const { return map_id_ >= 0; }
@@ -167,6 +178,7 @@ public:
     int cell_kind(int layer, int x, int y) const { return chip(layer, x, y)[9]; }        // what a vehicle's landing looks at
     int next_mode() const { return mode_request_; }                   // field_314: the mode the next update enters
     int choice_count() const { return choice_[3]; }
+    int choice_target() const { return choice_rows_[0][1]; }                   // where the first answer leads: tells lists of the same length apart
     int cell_attribute(int layer, int x, int y) const { return attribute(layer, x, y); }   // method_270
     int cell_ways(int layer, int x, int y) const { return chip(layer, x, y)[1]; }        // the chip's open sides (bits up, down, left, right)
     int choice_cursor() const { return choice_[2]; }
@@ -266,6 +278,7 @@ private:
     std::array<int, 2> softkeys_{};
     bool volume_key_ = false;
     std::optional<UiRequest> next_ui_;                          // prepared by the command, opened by the mode
+    std::array<int, 4> stood_{};                                // where the player last stood free: layer, x, y, direction (stay)
     std::array<int, 4> gate_{};                                 // field_433
     // choices (field_288, field_289): bank, unused, cursor, rows, item id, item count
     int save_result_ = 0;                                       // class_20.field_1090
@@ -347,6 +360,7 @@ private:
     int c(int i) const { return i >= 0 && std::size_t(i) < constants_.size() ? constants_[std::size_t(i)] : 0; }
     int c16(int i) const;
     bool flag(int bits) const { return (flags_ & bits) != 0; }
+    void ghost(const char* what, int id);
     [[noreturn]] void fail(const std::string&);
 
     void load_map(const Transition&, bool fresh);

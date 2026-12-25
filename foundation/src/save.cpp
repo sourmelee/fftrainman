@@ -8,7 +8,7 @@ namespace trainman::save {
 namespace {
 constexpr char game_magic[8] = {'F', 'T', 'S', 'A', 'V', 'E', '0', '1'};
 constexpr char options_magic[8] = {'F', 'T', 'O', 'P', 'T', '0', '0', '1'};
-constexpr std::uint16_t game_version = 4, options_version = 3;   // game 3: no slot image; options 1: no volume, 2: no soft key labels
+constexpr std::uint16_t game_version = 5, options_version = 3;   // game 3: no slot image; options 1: no volume, 2: no soft key labels
 constexpr std::size_t max_file = 256 * 1024;
 
 struct Writer {
@@ -146,6 +146,13 @@ Bytes encode(const Game& g) {
     w.u8(g.anywhere ? 1 : 0);
     w.u16(unsigned(g.image.size()));
     w.b.insert(w.b.end(), g.image.begin(), g.image.end());
+    w.i32(g.visit);
+    w.u8(unsigned(g.events.pages.size()));
+    for (const auto& [number, p] : g.events.pages) {
+        w.u8(unsigned(number));
+        for (const auto* bank : {&p.v1, &p.v4}) for (auto v : *bank) w.i32(v);
+        for (const auto* bank : {&p.f1, &p.f3, &p.f4}) for (auto v : *bank) w.u32(v);
+    }
     return w.finish();
 }
 Game decode(const Bytes& data) {
@@ -177,6 +184,18 @@ Game decode(const Bytes& data) {
         g.image.resize(size);
         for (auto& b : g.image) b = std::uint8_t(r.u8());
         if (size != 0 && !msave::valid(g.image)) throw std::runtime_error("save_bad_image");
+    }
+    if (r.version_read >= 5) {
+        g.visit = r.i32();
+        const unsigned pages = r.u8();
+        if (g.visit < -1 || g.visit > 31 || pages > 5) throw std::runtime_error("save_bad_pages");
+        for (unsigned k = 0; k < pages; ++k) {
+            const unsigned number = r.u8();
+            if (number > 4 || g.events.pages.count(int(number))) throw std::runtime_error("save_bad_pages");
+            auto& p = g.events.pages[int(number)];
+            for (auto* bank : {&p.v1, &p.v4}) for (auto& v : *bank) v = r.i32();
+            for (auto* bank : {&p.f1, &p.f3, &p.f4}) for (auto& v : *bank) v = r.u32();
+        }
     }
     r.end();
     return g;

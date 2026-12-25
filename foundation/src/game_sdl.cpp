@@ -13,6 +13,7 @@
 #include "trainman/mobile_logo.hpp"
 #include "trainman/mobile_menu.hpp"
 #include "trainman/mobile_saves.hpp"
+#include "trainman/mobile_shelf.hpp"
 #include "trainman/mobile_screen_change.hpp"
 #include <functional>
 #include "trainman/mobile_sound.hpp"
@@ -130,20 +131,12 @@ public:
     explicit App(const Config& config)
         : cfg_(config),
           font_(doja::read_local_file(config.font.empty() ? default_font() : config.font, 8 * 1024 * 1024)) {
-        const auto sp_bytes = doja::read_local_file(cfg_.scratchpad, doja::scratchpad_limit);
-        chapter_crc_ = doja::crc32(sp_bytes);
-        chapter_ = std::make_unique<doja::assets::Chapter>(doja::read_scratchpad(sp_bytes));
-        for (int k = 0; k < msave::slot_count; ++k) sp_slots_[std::size_t(k)] = msave::slot_image(sp_bytes, k);
+        home_ = mshelf::open(cfg_.scratchpad);
         saves_ = cfg_.saves.empty() ? base_path() / "saves" : cfg_.saves;
         options_ = save::read_options(saves_);
-        names_ = doja::assets::field_names(*chapter_);
-        try { tables_ = mdata::read_tables(*chapter_); } catch (const std::exception&) {}
-        // class_1.method_27: the chapter's snd.dat (the Mobile game's own MFi banks).
-        if (const doja::Bytes* snd = chapter_->find("snd.dat")) {
-            try { mixer_ = std::make_unique<msynth::Mixer>(msynth::Bank(*snd)); } catch (const std::exception&) { mixer_.reset(); }
-        }
-        sound_.attach(mixer_.get());
-        apply_volume();
+        try { tables_ = mdata::read_tables(*home_->chapter); } catch (const std::exception&) {}
+        shelf_ = mshelf::Shelf(cfg_.scratchpad.parent_path());
+        use_sound();
         if (!cfg_.jar.empty())
             for (const auto& m : doja::read_zip(doja::read_local_file(cfg_.jar, 8 << 20)))
                 if (m.name == "sysmes.dat" && m.valid) system_ = doja::assets::system_messages(m.data);
@@ -159,23 +152,27 @@ public:
 private:
     const Config& cfg_;
     field::PanelFont font_;
-    std::uint32_t chapter_crc_ = 0;
-    std::unique_ptr<doja::assets::Chapter> chapter_;
-    std::array<doja::Bytes, msave::slot_count> sp_slots_;   // the dump's own save slots (read only)
-    // The other chapters beside this one: their save slots can start a later chapter.
-    struct Beside { std::string name; std::uint32_t crc = 0; int chapter = -1; std::array<doja::Bytes, msave::slot_count> slots; };
-    std::optional<std::vector<Beside>> beside_;
-    const std::vector<Beside>& beside();
+    // The chapter that is played, the one whose map is on the screen while the party visits another (the Finale's open world:
+    // docs/trainman/OPEN_WORLD.md), and all files in the folder: their saves can start a later chapter, their maps be visited.
+    std::shared_ptr<const mshelf::Cartridge> home_, guest_;
+    mshelf::Shelf shelf_;
+    const mshelf::Cartridge& here() const { return guest_ ? *guest_ : *home_; }
+    void use_sound();                                       // class_1.method_27: the snd.dat of the chapter on the screen
+    void visit(std::shared_ptr<const mshelf::Cartridge>);   // the world goes on in that file (null = back home)
+    void come_home();                                       // a new start or a load ends the visit
+    void go_on(int chapter);                                // the gate 0x61: the next chapter begins with this party
+    std::filesystem::path cleared_path(int chapter) const;   // the last clear save of a chapter, kept apart from the slots
+    void keep_clear(const doja::Bytes& image, int chapter);
+    std::vector<doja::Bytes> clear_images();                // every clear save at hand, for the flags of the visited chapters
     // One line of the slot screens: a native slot, a dump's slot, a start without a save, or Back.
     struct Row { enum Kind { native, dump, cold, back } kind = back; int slot = -1; std::string label; doja::Bytes image; bool usable = false; };
     std::vector<Row> rows_;
-    std::vector<doja::Bytes> carried_;                      // the chosen earlier save, while the level question is open
+    std::vector<doja::Bytes> carried_;                      // the chosen earlier saves (Dusk: one of each side), while the level question is open
     void open_rows(Mode mode);                              // load, save or start
     std::string dump_label(const std::string& name, int slot, const doja::Bytes& image) const;
     doja::Bytes image_of(const save::Game&);
     std::filesystem::path saves_;
     save::Options options_;
-    std::vector<std::pair<std::string, std::string>> names_;
     std::vector<std::string> system_;
     std::optional<mdata::Tables> tables_;
 
@@ -318,11 +315,11 @@ void App::load_title() {
     // j.java case 1: the chapter record (§0 fields 938..941) names three bank-7 effects; they
     // run to their end and are drawn over the background colour into a 256 x 336 picture.
     try {
-        if (!tables_ || chapter_->chapter_id() >= tables_->chapters.size()) return;
-        const auto& rec = tables_->chapters[chapter_->chapter_id()];
+        if (!tables_ || home_->id() >= tables_->chapters.size()) return;
+        const auto& rec = tables_->chapters[home_->id()];
         std::array<std::array<int, 2>, 3> pos{};
         for (std::size_t k = 0; k < 3; ++k) pos[k] = {rec.v941[k][0], rec.v941[k][1]};
-        title_ = mfx::compose_title(*chapter_, rec.v940, pos, mfx::jar_colour(rec.v938));
+        title_ = mfx::compose_title(*home_->chapter, rec.v940, pos, mfx::jar_colour(rec.v938));
         title_text_ = mfx::jar_colour(rec.v939);
     } catch (const std::exception&) {}
 }
@@ -380,68 +377,65 @@ std::string App::slot_label(int slot) const {
         text += p->map_name;
     }
     text += detail;
-    if (game->chapter_crc != chapter_crc_) text += options_.language ? "  [other chapter]" : "  [別チャプター]";
+    if (game->chapter_crc != home_->crc) text += options_.language ? "  [other chapter]" : "  [別チャプター]";
     return text;
 }
 
-const std::vector<App::Beside>& App::beside() {
-    if (beside_) return *beside_;
-    beside_.emplace();
-    std::error_code ec;
-    std::vector<std::filesystem::path> files;
-    auto folder = cfg_.scratchpad.parent_path();
-    if (folder.empty()) folder = ".";
-    for (const auto& entry : std::filesystem::directory_iterator(folder, ec)) {
-        auto ext = entry.path().extension().u8string();
-        for (auto& c : ext) if (c >= 'A' && c <= 'Z') c = char(c + 32);
-        if (ext == ".sp" && files.size() < 64) files.push_back(entry.path());
-    }
-    std::sort(files.begin(), files.end());
-    for (const auto& f : files) {
-        try {
-            const auto bytes = doja::read_local_file(f, doja::scratchpad_limit);
-            Beside b;
-            b.name = f.stem().u8string(); b.crc = doja::crc32(bytes);
-            b.chapter = doja::assets::Chapter(doja::read_scratchpad(bytes)).chapter_id();
-            for (int k = 0; k < msave::slot_count; ++k) b.slots[std::size_t(k)] = msave::slot_image(bytes, k);
-            beside_->push_back(std::move(b));
-        } catch (const std::exception&) {}                      // not a chapter: passed over
-    }
-    return *beside_;
+void App::use_sound() {
+    const int bgm = sound_.current_bgm_;
+    sound_.request_bgm(0);
+    sound_.attach(nullptr);
+    mixer_.reset();
+    if (const doja::Bytes* snd = here().chapter->find("snd.dat"))
+        try { mixer_ = std::make_unique<msynth::Mixer>(msynth::Bank(*snd)); } catch (const std::exception&) { mixer_.reset(); }
+    sound_.attach(mixer_.get());
+    apply_volume();
+    if (bgm > 0) sound_.request_bgm(bgm);                                 // the same song goes on until the map names its own
+}
+std::vector<doja::Bytes> App::clear_images() {
+    std::vector<doja::Bytes> out;
+    for (const auto& c : shelf_.all()) for (const auto& image : c->slots) if (msave::valid(image)) out.push_back(image);
+    refresh_slots();
+    for (const auto& game : slot_cache_) if (game) if (auto image = image_of(*game); !image.empty()) out.push_back(std::move(image));
+    for (int k = 0; k < 16; ++k)                                          // written at every chapter's end (write_slot)
+        try { if (auto image = doja::read_local_file(cleared_path(k), msave::slot_size); msave::valid(image)) out.push_back(std::move(image)); } catch (const std::exception&) {}
+    return out;
 }
 std::string App::dump_label(const std::string& name, int slot, const doja::Bytes& image) const {
     const auto p = msave::preview(image);
     if (!p) return name;
     char time[32];
     std::snprintf(time, sizeof time, "%d:%02d", p->seconds / 3600, p->seconds / 60 % 60);
-    return name + " #" + std::to_string(slot + 1) + (p->is_clear() ? tr("  クリア", "  cleared") : "") + "\n   " + p->map_name + "  " + time;
+    return name + (slot < 0 ? std::string() : " #" + std::to_string(slot + 1)) + (p->is_clear() ? tr("  クリア", "  cleared") : "") + "\n   " + p->map_name + "  " + time;
 }
 // A native slot as the original's slot image. A v3 file has none: it is made from the stored
 // state when the chapter it belongs to lies beside this one.
 doja::Bytes App::image_of(const save::Game& game) {
     if (!game.image.empty() || !tables_) return game.image;
-    for (const auto& b : beside()) {
+    if (game.visit >= 0) return {};                                       // a place in another chapter: the original has no such save
+    for (const auto& c : shelf_.all()) {
+        const auto& b = *c;
         if (b.crc != game.chapter_crc) continue;
         msave::Slot s;
         s.seconds = int(game.ticks / 15); s.map = game.map; s.layer = game.layer; s.x = game.x; s.y = game.y; s.dir = game.facing; s.dungeon = game.dungeon;
         auto events = game.events;
-        events.bank5_variables = {b.chapter, b.chapter};
-        try { return msave::save(*tables_, b.chapter, game.party, events, s); } catch (const std::exception&) { return {}; }
+        events.bank5_variables = {b.id(), b.id()};
+        try { return msave::save(*tables_, b.id(), game.party, events, s); } catch (const std::exception&) { return {}; }
     }
     return {};
 }
 void App::open_rows(Mode mode) {
     refresh_slots();
     rows_.clear();
-    const int chapter = chapter_->chapter_id();
+    const int chapter = home_->id();
     const auto takes = [&](const doja::Bytes& image) {
         if (image.empty() || !tables_) return false;
         const auto p = msave::preview(image);
-        return p && msave::can_inherit(*tables_, chapter, *p);
+        return p && (mode == Mode::start ? msave::fits(*tables_, chapter, int(carried_.size()), *p) : msave::sources(*tables_, chapter) == 1 && msave::can_inherit(*tables_, chapter, *p));
     };
     for (int i = 0; i < save::slot_count; ++i) {
         const auto& game = slot_cache_[std::size_t(i)];
-        const bool here = game && game->chapter_crc == chapter_crc_;
+        const bool here = game && game->chapter_crc == home_->crc;
         Row row{Row::native, i, slot_label(i), {}, mode == Mode::save || here};
         if (game && mode != Mode::save && (mode == Mode::start || !here)) {
             row.image = image_of(*game);
@@ -452,12 +446,18 @@ void App::open_rows(Mode mode) {
     }
     if (mode == Mode::load)
         for (int k = 0; k < msave::slot_count; ++k)
-            if (const auto& image = sp_slots_[std::size_t(k)]; msave::valid(image))
+            if (const auto& image = home_->slots[std::size_t(k)]; msave::valid(image))
                 rows_.push_back({Row::dump, k, dump_label(cfg_.scratchpad.stem().u8string(), k, image), image, true});
     if (mode == Mode::start) {
-        for (const auto& b : beside())
+        for (const auto& b : shelf_.all())
             for (int k = 0; k < msave::slot_count; ++k)
-                if (takes(b.slots[std::size_t(k)])) rows_.push_back({Row::dump, k, dump_label(b.name, k, b.slots[std::size_t(k)]), b.slots[std::size_t(k)], true});
+                if (takes(b->slots[std::size_t(k)])) rows_.push_back({Row::dump, k, dump_label(b->path.stem().u8string(), k, b->slots[std::size_t(k)]), b->slots[std::size_t(k)], true});
+        for (int k = 15; k >= 0; --k)                                     // the latest chapter first
+            try {
+                const auto image = doja::read_local_file(cleared_path(k), msave::slot_size);
+                if (takes(image) && std::none_of(rows_.begin(), rows_.end(), [&](const Row& r) { return r.image == image; }))
+                    rows_.push_back({Row::dump, k, dump_label(std::string(tr("クリア記録 ", "Kept clear save ")) + std::to_string(k), -1, image), image, true});
+            } catch (const std::exception&) {}
         rows_.push_back({Row::cold, -1, tr("引き継がずに始める\n   (原作にはない)", "Start without a save\n   (not in the original)"), {}, true});
     }
     rows_.push_back({Row::back, -1, tr("もどる", "Back"), {}, true});
@@ -465,17 +465,54 @@ void App::open_rows(Mode mode) {
 }
 
 std::unique_ptr<mfield::Field> App::make_world() {
-    auto w = std::make_unique<mfield::Field>(*chapter_, [this](int bank, int id) {
+    auto w = std::make_unique<mfield::Field>(*here().chapter, [this](int bank, int id) {
         mfield::Text t;
+        const auto& names_ = here().names;
         if (bank == 0 && id >= 0 && std::size_t(id) < names_.size()) { t.text = names_[std::size_t(id)].first; t.speaker = names_[std::size_t(id)].second; }
         else if (bank == 1 && id >= 0 && std::size_t(id) < system_.size()) t.text = system_[std::size_t(id)];
         return t;
     }, std::uint64_t(std::time(nullptr)));
     w->new_game();                      // class_20 method_860 + method_932 (party state of a new game)
     w->set_images(jar_images());
+    w->at_hand = [this](int id, int map) { return id == home_->id() || shelf_.find(id, map) != nullptr; };
     return w;
 }
+// A way of the Finale's world into a map of another chapter, and back: a fresh field on that chapter's file goes on with the
+// party, the flags and the place (ENHANCEMENT; Android loads the other chapter's data at the same moment).
+void App::visit(std::shared_ptr<const mshelf::Cartridge> next) {
+    const auto luggage = world_->leave();
+    menu_.reset();
+    const bool other = next.get() != guest_.get();
+    guest_ = next.get() == home_.get() ? nullptr : std::move(next);
+    if (other) use_sound();
+    world_ = make_world();
+    world_->arrive(luggage);
+    mshelf::fill_pages(world_->state, clear_images(), world_->tables());
+}
+void App::go_on(int chapter) {
+    const auto next = shelf_.find(chapter, -1);
+    if (!next || !tables_) { go_title(); return; }
+    try {
+        auto image = msave::save(world_->tables(), here().id(), world_->party, world_->state, world_->slot_state(int(play_ticks_ / 15)));
+        keep_clear(image, here().id());
+        world_.reset(); menu_.reset();
+        guest_.reset(); home_ = next;
+        use_sound();
+        tables_ = mdata::read_tables(*home_->chapter);
+        load_title();
+        carried_ = {std::move(image)};
+        begin_carried(false);
+    } catch (const std::exception& e) { world_.reset(); show_notice(std::string(tr("次の章を始められません: ", "Cannot begin the next chapter: ")) + e.what()); }
+}
+std::filesystem::path App::cleared_path(int chapter) const { return saves_ / ("cleared_" + std::to_string(chapter) + ".slot"); }
+void App::keep_clear(const doja::Bytes& image, int chapter) {
+    std::error_code ec;
+    std::filesystem::create_directories(saves_, ec);
+    std::ofstream out(cleared_path(chapter), std::ios::binary | std::ios::trunc);
+    out.write(reinterpret_cast<const char*>(image.data()), std::streamsize(image.size()));
+}
 void App::new_game() {
+    come_home();
     // Chapter start map: boot section 0 detail field_943, which is 0 in all six dumps; the
     // header entry places the player (layer -1).
     try {
@@ -492,6 +529,7 @@ void App::new_game() {
     }
 }
 void App::start_prototype() {
+    come_home();
     try {
         menu_.reset();
         world_ = make_world();
@@ -507,16 +545,23 @@ void App::start_prototype() {
 void App::load_slot(int slot) {
     const auto& game = slot_cache_[std::size_t(slot)];
     if (!game) return;
-    if (game->chapter_crc != chapter_crc_) {
+    if (game->chapter_crc != home_->crc) {
         show_notice(tr("このセーブは別のチャプターのものです。", "This save belongs to a different chapter."));
         return;
     }
     try {
         menu_.reset();
+        come_home();
+        if (game->visit >= 0) {
+            guest_ = shelf_.find(game->visit, game->map);
+            if (!guest_) { show_notice(std::string(tr("この章のファイルがありません: ", "The file of this chapter is not in the folder: ")) + std::to_string(game->visit)); return; }
+            use_sound();
+        }
         world_ = make_world();
         sound_.request_bgm(0);
         if (!game->anywhere && !game->image.empty()) {                      // a save the original also has: its own way in
             if (!world_->continue_slot(game->image)) throw std::runtime_error("save_image_refused");
+            world_->state.pages = game->events.pages;
             play_ticks_ = game->ticks;
             mode_ = Mode::play;
             return;
@@ -524,7 +569,8 @@ void App::load_slot(int slot) {
         world_->save_flags = world_->chapters_played = 0;
         if (!game->image.empty()) if (const auto p = msave::preview(game->image)) { world_->save_flags = p->flags; world_->chapters_played = p->played; }
         world_->state = game->events;
-        if (game->image.empty()) world_->state.bank5_variables = {chapter_->chapter_id(), chapter_->chapter_id()};   // v3 files left them at 0
+        world_->state.home_page = world_->state.page = field::page_of(here().id());
+        if (game->image.empty()) world_->state.bank5_variables = {here().id(), here().id()};   // v3 files left them at 0
         world_->party = game->party;
         world_->dungeon() = game->dungeon;
         world_->request_map(game->map, game->layer, game->x, game->y, game->facing, 2);   // the continue load (method_189 mode 2)
@@ -537,6 +583,7 @@ void App::load_slot(int slot) {
 void App::load_image(const doja::Bytes& image) {                          // class_20.method_1094 + class_10.method_177
     try {
         menu_.reset();
+        come_home();
         world_ = make_world();
         sound_.request_bgm(0);
         int seconds = 0;
@@ -548,17 +595,26 @@ void App::load_image(const doja::Bytes& image) {                          // cla
         show_notice(std::string(tr("ロードできません: ", "Cannot load: ")) + e.what());
     }
 }
+void App::come_home() {
+    if (!guest_) return;
+    guest_.reset();
+    use_sound();
+}
 void App::carry(const doja::Bytes& image) {
-    carried_ = {image};
-    if (tables_ && msave::offers_level(carried_, *tables_, chapter_->chapter_id())) { mode_ = Mode::level; cursor_ = 0; return; }   // class_20 state 122
+    if (mode_ != Mode::start) carried_.clear();
+    carried_.push_back(image);
+    if (tables_ && int(carried_.size()) < msave::sources(*tables_, home_->id())) { open_rows(Mode::start); return; }   // Dusk: now the save of the other side
+    if (tables_ && msave::offers_level(carried_, *tables_, home_->id())) { mode_ = Mode::level; cursor_ = 0; return; }   // class_20 state 122
     change_screen(3, 0, 3, [this] { begin_carried(false); });
 }
 void App::begin_carried(bool raise) {                                     // class_20.method_1099 + class_10.method_176
     try {
         menu_.reset();
+        come_home();
         world_ = make_world();
         sound_.request_bgm(0);
         if (!world_->start_from(carried_, raise)) throw std::runtime_error("save_image_refused");
+        if (home_->id() >= 11) mshelf::fill_pages(world_->state, clear_images(), world_->tables(), home_->id());
         play_ticks_ = 0;
         mode_ = Mode::play;
     } catch (const std::exception& e) {
@@ -569,12 +625,13 @@ void App::begin_carried(bool raise) {                                     // cla
 void App::write_slot(int slot) {
     save::Game game;
     const auto& p = world_->player().w;
-    game.chapter_crc = chapter_crc_;
+    game.chapter_crc = home_->crc;
     game.map = world_->map_id(); game.layer = p[2]; game.x = p[3]; game.y = p[4]; game.facing = p[23] & 3;
     game.ticks = play_ticks_;
     game.saved_at = std::uint64_t(std::time(nullptr));
     game.events = world_->state;
     game.party = world_->party;
+    if (guest_) game.visit = guest_->id();
     game.dungeon = world_->dungeon();
     std::string error;
     auto moment = world_->slot_state(int(play_ticks_ / 15));
@@ -586,9 +643,11 @@ void App::write_slot(int slot) {
     }
     game.anywhere = !(ui && (ui->kind == mfield::Field::save || ui->kind == mfield::Field::chapter_save)) &&
                     !(after_slots_ == Mode::menu && menu_ && menu_->want == mmenu::Want::save);
-    try { game.image = msave::save(world_->tables(), chapter_->chapter_id(), world_->party, world_->state, moment); }
+    try { if (!guest_) game.image = msave::save(world_->tables(), home_->id(), world_->party, world_->state, moment); }
     catch (const std::exception&) { game.image.clear(); game.anywhere = true; }
+    if (guest_) game.anywhere = true;
     const bool written = save::write_slot(saves_, slot, game, &error);
+    if (!game.image.empty() && ui && ui->kind == mfield::Field::chapter_save) keep_clear(game.image, home_->id());
     if (written) toast_ = tr("セーブしました", "Game saved");
     else toast_ = std::string(tr("セーブできません: ", "Cannot save: ")) + error;
     toast_ticks_ = 45;
@@ -606,7 +665,7 @@ void App::press_title(Key key) {
         refresh_slots();                                       // the jar starts on Load when a save exists
         cursor_ = 0;
         for (std::size_t i = 0; i < slot_cache_.size(); ++i)
-            if (slot_cache_[i] && slot_cache_[i]->chapter_crc == chapter_crc_) { cursor_ = 1; break; }
+            if (slot_cache_[i] && slot_cache_[i]->chapter_crc == home_->crc) { cursor_ = 1; break; }
         return;
     }
     constexpr int count = 4;
@@ -615,7 +674,7 @@ void App::press_title(Key key) {
     else if (key == Key::confirm) {
         switch (cursor_) {
         case 0:
-            if (tables_ && msave::needs(*tables_, chapter_->chapter_id()).required) { after_slots_ = Mode::title; open_rows(Mode::start); break; }
+            if (tables_ && msave::needs(*tables_, home_->id()).required) { after_slots_ = Mode::title; carried_.clear(); open_rows(Mode::start); break; }
             change_screen(3, 0, 3, [this] { new_game(); }); break;        // method_189 from the title: method_1013(3, 0, 3)
         case 1: after_slots_ = Mode::title; open_rows(Mode::load); break;
         case 2: after_slots_ = Mode::title; mode_ = Mode::options; cursor_ = 0; break;
@@ -904,14 +963,27 @@ void App::open_screen() {
         break;
     case mfield::Field::battle:
         cursor_ = 0; mode_ = Mode::battle;
-        battle_ = std::make_unique<mbattle::Battle>(*chapter_, world_->tables(), world_->party, world_->rng(), jar_images());
+        battle_ = std::make_unique<mbattle::Battle>(*here().chapter, world_->tables(), world_->party, world_->rng(), jar_images());
         battle_->begin(mbattle::Start{ui.args, world_->battle_fixed_party()});
         break;
     case mfield::Field::save: case mfield::Field::chapter_save:           // the jar's save screen -> FFTrainman's slots (ENHANCEMENT)
         after_slots_ = Mode::play; open_rows(Mode::save);
         break;
+    case mfield::Field::other_chapter: {                                  // a way of the Finale's world
+        const auto next = ui.args[1] ? nullptr : ui.args[0] == home_->id() ? home_ : shelf_.find(ui.args[0], ui.resume.map);
+        if (next) { visit(next); break; }
+        toast_ = std::string(tr("この先の章のファイルがありません: ", "The file of that chapter is not in the folder: ")) + std::to_string(ui.args[0]);
+        toast_ticks_ = 60;
+        world_->stay();
+        break;
+    }
     case mfield::Field::chapter_end:                                      // mode 1052672: method_1013(field_311[k], 0, 0)
-        change_screen(1, 0, 0, [this] { world_.reset(); sound_.request_bgm(0); go_title(); });
+        if (ui.args[0] >= 2) {                                            // through the gate 0x61 to another chapter
+            if (guest_ && ui.args[1] == home_->id()) change_screen(3, 0, 3, [this] { visit(home_); });
+            else change_screen(3, 0, 3, [this, chapter = ui.args[1]] { go_on(chapter); });
+            break;
+        }
+        change_screen(1, 0, 0, [this] { world_.reset(); sound_.request_bgm(0); come_home(); go_title(); });
         break;
     default: world_->finish_ui();
     }
@@ -1023,7 +1095,8 @@ void App::draw_options() {
 }
 void App::draw_slots() {
     draw_panel(mode_ == Mode::load ? tr("ロードゲーム", "Load Game") : mode_ == Mode::save ? tr("セーブ", "Save")
-                                   : tr("引き継ぐクリアデータ", "Carry over a clear save"), 24, 0, 8, true);
+                                   : !tables_ || msave::sources(*tables_, home_->id()) == 1 ? tr("引き継ぐクリアデータ", "Carry over a clear save")
+                                   : carried_.empty() ? tr("引き継ぐクリアデータ (光)", "Carry over: the side of light") : tr("引き継ぐクリアデータ (闇)", "Carry over: the side of darkness"), 24, 0, 8, true);
     constexpr int shown = 7;
     const int first = std::clamp(cursor_ - shown + 2, 0, std::max(0, int(rows_.size()) - shown));
     for (int i = first; i < int(rows_.size()) && i < first + shown; ++i) {
@@ -1032,7 +1105,7 @@ void App::draw_slots() {
     }
 }
 void App::draw_level() {
-    const int level = tables_ ? msave::needs(*tables_, chapter_->chapter_id()).level : 0;
+    const int level = tables_ ? msave::needs(*tables_, home_->id()).level : 0;
     draw_panel(tr("途中の章のクリアデータがありません。\nレベルを推奨レベルまで上げますか？", "A chapter in between was not cleared.\nRaise the party to the recommended level?"), 38, 0, 96, true);
     const std::string yes = std::string(tr("はい (レベル ", "Yes (level ")) + std::to_string(level) + ")";
     for (int i = 0; i < 2; ++i) draw_panel((i == cursor_ ? "> " : "  ") + (i == 0 ? yes : std::string(tr("いいえ", "No"))), 24, 0, 150 + i * 28, i == cursor_);

@@ -34,5 +34,18 @@ int main() {
         Program bad_jump{{0x3f,0xff,0xff}}; need(!runner.start(bad_jump));
         Program bad_mode{{0,0,7,0,0,0,0}}; need(!runner.start(bad_mode));
         runner.reset(); need(!runner.state.flag(1,9) && runner.status()==EventStatus::idle);
+        // The open world of the Finale: variable 5:2 turns the page of banks 1, 3 and 4, 5:3 names another chapter.
+        EventState world;
+        world.set_variable(5,2,1); world.set_variable(5,3,6);
+        need(world.page==-1 && world.pages.empty() && world.other_chapter==-1); // the phone's program knows neither
+        need(page_of(0)==0 && page_of(4)==1 && page_of(7)==2 && page_of(10)==3 && page_of(11)==4 && page_of(14)==4);
+        world.home_page=world.page=page_of(11);
+        world.control_flag(1,65,1); world.control_flag(0,3,1); world.set_variable(4,2,7); world.set_variable(3,1,8);
+        world.set_variable(5,2,1);
+        need(world.page==1 && !world.flag(1,65) && world.flag(0,3) && world.variable(4,2)==0 && world.variable(3,1)==8);
+        world.control_flag(1,65,1); world.control_flag(1,66,1);
+        world.set_variable(5,2,255); need(world.page==4 && world.flag(1,65) && !world.flag(1,66) && world.variable(4,2)==7);
+        world.set_variable(5,2,1); need(world.flag(1,66));
+        world.set_variable(5,3,6); need(world.other_chapter==6);
     } catch(const std::exception& e) { std::cerr << e.what() << '\n'; return 1; }
 }

@@ -66,7 +66,7 @@ add_library(trainman_mobile_assets src/mobile_assets.cpp src/mobile_image.cpp sr
 target_link_libraries(trainman_mobile_assets PUBLIC trainman_mobile_import)
 add_library(trainman_mobile_data src/mobile_data.cpp)
 target_link_libraries(trainman_mobile_data PUBLIC trainman_mobile_assets)
-add_library(trainman_mobile_party src/mobile_party.cpp src/mobile_saves.cpp)
+add_library(trainman_mobile_party src/mobile_party.cpp src/mobile_saves.cpp src/mobile_shelf.cpp)
 target_link_libraries(trainman_mobile_party PUBLIC trainman_mobile_data trainman_field_events)
 add_executable(trainman_party_probe src/party_probe.cpp)
 target_link_libraries(trainman_party_probe PRIVATE trainman_mobile_party)

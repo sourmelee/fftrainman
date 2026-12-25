@@ -97,6 +97,10 @@ void Picture::tween_alpha(int a, int b, int n) {
 void Picture::tick() {
     ++ticks;
     if (flags & 48) return;
+    // A monster that changes its form while it fades gives the new picture its flags but not the fade (class_16.method_649, `var3`):
+    // the phone's program divides by zero there and stops. Here such a fade is over at once (ENHANCEMENT; formation 11 of the last chapter).
+    if ((flags & 128) && tw[9] == 0) clear_flag(128);
+    if ((flags & 64) && atw[3] == 0) clear_flag(64);
     if (special != 0) ++special_t;
     if ((kind == 0 || kind == 2 || kind == 3) && (flags & 128)) {
         const int t = tw[8], n = tw[9];

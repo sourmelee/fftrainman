@@ -49,6 +49,17 @@ std::int32_t EventState::variable(int bank, int index) const {
 void EventState::set_variable(int bank, int index, std::int32_t value) {
     if (bank>=0 && bank<5) indexed(variables[bank],index)=value;
     else if (bank==5 && index>=0 && index<2) bank5_variables[index]=value;
+    else if (bank==5 && home_page>=0 && index==2) turn_page(value<0 || value>=255 ? home_page : value);
+    else if (bank==5 && home_page>=0 && index==3) other_chapter=value;
+}
+void EventState::turn_page(int to) {
+    if (page>=0 && page!=to) pages[page]={variables[1],variables[4],flags[1],flags[3],flags[4]};
+    if (page>=0 && page!=to) {
+        Page p;
+        if (const auto it=pages.find(to); it!=pages.end()) { p=it->second; pages.erase(it); }
+        variables[1]=p.v1; variables[4]=p.v4; flags[1]=p.f1; flags[3]=p.f3; flags[4]=p.f4;
+    }
+    page=to;
 }
 bool EventState::flag(int bank, int index) const {
     std::uint32_t word=0;
