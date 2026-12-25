@@ -12,6 +12,7 @@ canonical version is `VERSION` (mirrored in `CMakeLists.txt` and
   - An effect that a battle script lays on the background (the prologue's battle, the last boss) is drawn twice and runs at double speed.
   - A monster that changes its form a second time vanished.
   - A defeated boss sinks into the ground, trembling; another kind of defeat tears the picture into three strips; a member who is hard to hit has after-images. None of the three was drawn.
+  - The count above the head of whoever is sentenced to death, and floating members (they bob, with a shadow), were not drawn. All bits of the four status words now look the same in both programs.
   - The flags of worn items that a battle asks for are the item's last field (the jar build; the research decompile names another), and the flag "no limit to the damage" belongs to the main action only.
 - An event that is stopped while it waits still counts as waiting for the scene's lock, and scripts read the line where an event ended: the original works in the stack's own array. Found in rebuilt chapters 9 and 10 against the original program.
 

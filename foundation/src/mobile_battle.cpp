@@ -3,6 +3,7 @@
 // and compared frame by frame with the original jar under FFOracle's JVM oracle
 // (docs/trainman/BATTLE.md). Java int semantics as in mobile_battle_math.
 #include "trainman/mobile_battle.hpp"
+#include "trainman/sine.hpp"
 #include <algorithm>
 #include <functional>
 #include <cmath>
@@ -799,12 +800,17 @@ void Battle::frame() {                                                    // met
         }
     }
     if (f578) top_tick();                                                 // method_594
-    // method_562: the floating bob (no floating actors at layer 1) and the overlays' clocks
+    // method_562: floating members and the overlays' clocks
     for (int k = 0; k < 13; ++k) {
         Actor& a = actors[std::size_t(k)];
         if (!a.f683) continue;
         mfx::Picture& pic = gfx[std::size_t(k)].obj->pic;
         pic.oy = 0;
+        if (a.f687 == 0 && (a.f721 & (8192 | 192)) == 8192 && (a.f722 & 1024) == 0 && a.f794) {   // floating: up and down
+            const int wave = sine(((f598 + a.f684 * 3) % 20 << 8) / 20), high = std::min(6, pic.rh / 8);
+            a.f815 = ((wave + 256) << 3) / 1024;
+            pic.oy = (wave * high >> 8) - high - 3;
+        }
         if ((a.f721 & 192) == 0 && (a.f722 & 1024) == 0 && (pic.flags & 32) == 0 && a.f794) {
             mfx::Picture& ov = gfx[std::size_t(k)].overlay;
             ov.x = pic.x; ov.y = pic.y; ov.ox = pic.ox; ov.oy = pic.oy;
@@ -1051,6 +1057,18 @@ void Battle::draw(Image& screen, const field::PanelFont& font) {           // me
         if (!a.f683 || (a.f721 & 192) || (a.f722 & 1024)) continue;
         if (gfx[std::size_t(k)].obj->pic.flags & 32) continue;
         if ((gfx[std::size_t(k)].overlay.flags & 32) == 0 && overlays.size() < 16) overlays.push_back(&gfx[std::size_t(k)].overlay);
+        const mfx::Picture& pic = gfx[std::size_t(k)].obj->pic;
+        const int left = ((pic.flags & 1) ? 240 - pic.x : pic.x) - pic.rw / 2;
+        if ((a.f722 & 1) && !a.f793) {                                    // the count of a death sentence
+            const int x = left + (a.f687 == 1 ? pic.rw / 2 - 8 : 0), y = pic.y + pic.oy - pic.rh / 2 - (a.f687 == 1 ? 8 : 0);
+            const int tens = a.f761[16] / 10 % 10, ones = a.f761[16] % 10;
+            if (tens > 0) add(7, [&p, x, y, tens] { p.system(x, y, tens << 3, 16, 8, 8); });
+            add(7, [&p, x, y, ones] { p.system(x + 8, y, ones << 3, 16, 8, 8); });
+        }
+        if (a.f687 == 0 && (a.f721 & 8192)) {                             // the shadow of a floating member
+            const int y = pic.y + pic.rh / 2 - 3;
+            add(0, [&p, left, y] { p.system(left, y, 16, 51, 16, 2); });
+        }
     }
     for (const mfx::Picture* pic : fx_->draw_list()) add(pic->prio, [&cv, pic, &images] { mfx::draw_picture(cv, *pic, images); });   // method_627
     for (const mfx::Picture* ov : overlays) add(ov->prio, [&cv, ov, &images] { mfx::draw_picture(cv, *ov, images); });
