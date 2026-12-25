@@ -7,6 +7,18 @@ canonical version is `VERSION` (mirrored in `CMakeLists.txt` and
 
 ## [Unreleased]
 
+## [0.0.38] - 2026-12-25
+
+### Added
+- **Rebuild the lost chapters** (Title > Story select): opens a small window that makes the nine chapters of which no dump is known, and the dumped ones with the doors of the Finale, from your own
+  Android `main.obb` and your `.sp` files. About five minutes. The window is FFOracle's `tools/chapter_rebuilder.py`, packed into the Windows and Linux packages at a pinned commit; it can also be started by itself (`rebuilder/`).
+- **Story select** on the title (the jar's entry; its server list is the chapter files in the folder here). The chapter is remembered; New Game, Load Game and the title picture belong to it.
+- Load Game opens the chapter that a save belongs to, also when that chapter was rebuilt since.
+- `--game FOLDER` (also several): all chapters of a folder; the launchers use it, so Chapter 1 is no longer required.
+
+### Changed
+- The packages grow by about 42 MB (the rebuilder brings its own Python).
+
 ## [0.0.37] - 2026-12-25
 
 ### Fixed

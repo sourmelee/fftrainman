@@ -34,8 +34,21 @@ jobs:
         run: cmake --build build --config Release --parallel
       - name: Test
         run: ctest --test-dir build -C Release --output-on-failure
+      - name: Read the pinned FFOracle commit
+        id: oracle
+        shell: bash
+        run: echo "commit=$(python -c "import json; print(json.load(open('packaging/rebuilder/fforacle.json'))['commit'])")" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with:
+          repository: sourmelee/FFOracle
+          ref: ${{ steps.oracle.outputs.commit }}
+          path: local/fforacle
+      - name: Pack the chapter rebuilder
+        run: |
+          python -m pip install -r packaging/rebuilder/requirements.txt
+          python -B tools/trainman/build_rebuilder.py --oracle local/fforacle --out build/rebuilder
       - name: Package
-        run: python -B tools/trainman/package_release.py --build build --platform windows --out dist --sdl-license local/deps/SDL2-2.32.10/LICENSE.txt
+        run: python -B tools/trainman/package_release.py --build build --platform windows --out dist --rebuilder build/rebuilder/rebuilder --sdl-license local/deps/SDL2-2.32.10/LICENSE.txt
       - uses: actions/upload-artifact@v4
         with:
           name: fftrainman-windows
@@ -47,6 +60,9 @@ jobs:
     runs-on: ubuntu-22.04          # older glibc: the binaries run on more distributions
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5            # with Tk and a shared library, for the rebuilder
+        with:
+          python-version: "3.12"
       - name: Install build dependencies
         run: |
           sudo apt-get update
@@ -57,6 +73,19 @@ jobs:
         run: cmake --build build --parallel
       - name: Test
         run: ctest --test-dir build --output-on-failure
+      - name: Read the pinned FFOracle commit
+        id: oracle
+        shell: bash
+        run: echo "commit=$(python -c "import json; print(json.load(open('packaging/rebuilder/fforacle.json'))['commit'])")" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with:
+          repository: sourmelee/FFOracle
+          ref: ${{ steps.oracle.outputs.commit }}
+          path: local/fforacle
+      - name: Pack the chapter rebuilder
+        run: |
+          python -m pip install -r packaging/rebuilder/requirements.txt
+          python -B tools/trainman/build_rebuilder.py --oracle local/fforacle --out build/rebuilder
       - name: Fetch appimagetool (pinned)
         run: |
           curl -sSfL -o appimagetool https://github.com/AppImage/appimagetool/releases/download/1.9.0/appimagetool-x86_64.AppImage
@@ -65,7 +94,7 @@ jobs:
       - name: Package
         run: |
           SDL_LIB=$(ldd build/foundation/fftrainman_game | awk '/libSDL2-2.0.so.0/{print $3}')
-          python3 -B tools/trainman/package_release.py --build build --platform linux --out dist \
+          python3 -B tools/trainman/package_release.py --build build --platform linux --out dist --rebuilder build/rebuilder/rebuilder \
             --appimagetool ./appimagetool --sdl-lib "$SDL_LIB" --sdl-license /usr/share/doc/libsdl2-2.0-0/copyright
       - uses: actions/upload-artifact@v4
         with:

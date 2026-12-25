@@ -12,7 +12,7 @@ original jar running under FFOracle's JVM oracle (limits in [EFFECTS.md](EFFECTS
 | Screen | What it does | Evidence |
 | --- | --- | --- |
 | Logos | The two logos before the title, faded in and out on white; the confirm key ends them. Needs `--jar` | M-VERIFIED (below) |
-| Title | The jar's title: picture, copyright, PUSH ANY KEY, then the menu window with New Game, Load Game, Options, 試作マップ | Picture M-VERIFIED; window, positions, colours HIGH (jar); font, entries 3 and 4 ENHANCEMENT |
+| Title | The jar's title: picture, copyright, PUSH ANY KEY, then the menu window with New Game, Load Game, ストーリー選択, Options, 試作マップ | Picture M-VERIFIED; window, positions, colours HIGH (jar); font, entries 4 and 5 ENHANCEMENT |
 | New Game | Runs the chapter through the native Mobile field runtime (below) | Runtime HIGH/MEDIUM per [MOBILE_FIELD_RUNTIME.md](MOBILE_FIELD_RUNTIME.md) |
 | Name entry, menu, shops | The original's screens (class_5), opened when the field asks; the menu's save row and suspend save open the slots below | M-VERIFIED, [MOBILE_MENU.md](MOBILE_MENU.md); the slot screen is ENHANCEMENT |
 | Battle notice | Shown when a script starts a battle (op 0x50): debug continue or back to title | ENHANCEMENT; no battle system |
@@ -21,6 +21,7 @@ original jar running under FFOracle's JVM oracle (limits in [EFFECTS.md](EFFECTS
 | Quit question (X on PUSH ANY KEY) | The jar's question and its answers | Window, text, labels HIGH (seen beside the jar's picture) |
 | Options | Window scale (auto, 1x-6x), fullscreen, help panel, soft key labels, language (ja/en), volume | ENHANCEMENT |
 | Pause (Esc / Tab in play) | Resume, Save (only while the field is idle), Options, Back to title | ENHANCEMENT |
+| Story select | The chapter files in the folder, one for each chapter, and the start of the rebuilder ([LOST_CHAPTERS.md](LOST_CHAPTERS.md)); `saves/chapter.txt` remembers the choice. A save opens its own chapter | Entry HIGH (jar, text 378); the list ENHANCEMENT (the phone asked its server) |
 | Prototype Map | The runtime on map 500 with member 4 as a debug party | ENHANCEMENT start; runtime as New Game |
 
 Keys: arrows/WASD move and move the cursor; Enter/Z/Space confirm and talk; X/Backspace is the handset's

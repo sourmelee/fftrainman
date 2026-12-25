@@ -25,14 +25,25 @@ README = """FFTrainman {version} ({platform})
 FFTrainman is an independent engine for the i-mode (DoJa) Final Fantasy Legends.
 It contains NO game files. You need your own copy of:
 
-  Chapter1.sp                  (required, the Chapter 1 scratchpad)
+  Chapter1.sp                  (at least one chapter's scratchpad, .sp)
   Final_Fantasy_Legends.jar    (recommended: system messages and menu text)
 
 Setup
 -----
 1. Make a folder named "game" {where}.
-2. Copy Chapter1.sp and Final_Fantasy_Legends.jar into it.
+2. Copy your .sp chapters and Final_Fantasy_Legends.jar into it.
 3. {run}
+
+Chapters: Title > Story select shows every .sp in the "game" folder and remembers the
+one you play. Load Game opens the chapter that a save belongs to.
+
+The lost chapters: only six .sp files are known (Chapters 1, 3, 4, 5, the Gladiators'
+Hall and an older Prologue). Title > Story select > "Rebuild the lost chapters..."
+opens a small window that makes the other nine from YOUR Android version of the game
+(Final Fantasy Dimensions, main.obb; put it into "game" or choose it) and your .sp
+files. It takes about five minutes. They are new work after the Android version, not
+recovered originals; README.txt and report.json beside them say what stands in for
+what. Do not share them: they hold game data.
 
 Saves go to a "saves" folder {where}. Saves from versions before 0.0.10 are refused.
 
@@ -83,7 +94,7 @@ def common_files(stage, platform):
     (stage / "README-RELEASE.txt").write_text(text.replace("\n", newline), encoding="utf-8", newline="")
     (stage / "game").mkdir(exist_ok=True)
     (stage / "game" / "PUT-YOUR-GAME-FILES-HERE.txt").write_text(
-        "Copy your own Chapter1.sp and Final_Fantasy_Legends.jar into this folder.\n", encoding="utf-8")
+        "Copy your own .sp chapters and Final_Fantasy_Legends.jar into this folder.\n", encoding="utf-8")
 
 
 def sdl_license(stage, sdl_license_file):
@@ -94,7 +105,13 @@ def sdl_license(stage, sdl_license_file):
             "SDL2 (https://libsdl.org) is distributed under the zlib licence.\n", encoding="utf-8")
 
 
-def windows(build, out, sdl_license_file):
+def add_rebuilder(folder, rebuilder):
+    """The program that makes the lost chapters (tools/trainman/build_rebuilder.py) goes beside the engine."""
+    if rebuilder:
+        shutil.copytree(rebuilder, folder / "rebuilder", symlinks=True)
+
+
+def windows(build, out, sdl_license_file, rebuilder=None):
     name = f"fftrainman-{version()}-windows-x64"
     stage = out / name
     shutil.rmtree(stage, ignore_errors=True)
@@ -107,6 +124,7 @@ def windows(build, out, sdl_license_file):
     shutil.copy2(dll, stage / "SDL2.dll")
     shutil.copy2(ROOT / "packaging" / "windows" / "play-fftrainman.cmd", stage / "play-fftrainman.cmd")
     common_files(stage, "windows")
+    add_rebuilder(stage, rebuilder)
     sdl_license(stage, sdl_license_file)
     archive = out / f"{name}.zip"
     with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as z:
@@ -115,7 +133,7 @@ def windows(build, out, sdl_license_file):
     return [archive]
 
 
-def linux(build, out, appimagetool, sdl_lib, sdl_license_file):
+def linux(build, out, appimagetool, sdl_lib, sdl_license_file, rebuilder=None):
     name = f"fftrainman-{version()}-linux-x86_64"
     stage = out / name
     shutil.rmtree(stage, ignore_errors=True)
@@ -126,6 +144,7 @@ def linux(build, out, appimagetool, sdl_lib, sdl_license_file):
     for f in ("fftrainman_game", "play-fftrainman.sh"):
         os.chmod(stage / f, 0o755)
     common_files(stage, "linux")
+    add_rebuilder(stage, rebuilder)
     sdl_license(stage, sdl_license_file)
     archive = out / f"{name}.tar.gz"
 
@@ -144,6 +163,7 @@ def linux(build, out, appimagetool, sdl_lib, sdl_license_file):
         (appdir / "usr" / "bin").mkdir(parents=True)
         (appdir / "usr" / "lib").mkdir(parents=True)
         shutil.copy2(binary, appdir / "usr" / "bin" / "fftrainman_game")
+        add_rebuilder(appdir / "usr" / "bin", rebuilder)
         shutil.copy2(ROOT / "third_party" / "pixelmplus" / "PixelMplus12-Regular.ttf",
                      appdir / "usr" / "bin" / "PixelMplus12-Regular.ttf")
         shutil.copy2(Path(sdl_lib).resolve(), appdir / "usr" / "lib" / "libSDL2-2.0.so.0")
@@ -175,13 +195,14 @@ def main():
     parser.add_argument("--appimagetool")
     parser.add_argument("--sdl-lib")
     parser.add_argument("--sdl-license")
+    parser.add_argument("--rebuilder", help="folder made by tools/trainman/build_rebuilder.py")
     args = parser.parse_args()
     build, out = Path(args.build).resolve(), Path(args.out).resolve()
     out.mkdir(parents=True, exist_ok=True)
     if args.platform == "windows":
-        files = windows(build, out, args.sdl_license)
+        files = windows(build, out, args.sdl_license, args.rebuilder)
     else:
-        files = linux(build, out, args.appimagetool, args.sdl_lib, args.sdl_license)
+        files = linux(build, out, args.appimagetool, args.sdl_lib, args.sdl_license, args.rebuilder)
     with open(out / "SHA256SUMS.txt", "a", encoding="utf-8") as sums:
         for f in files:
             digest = hashlib.sha256(f.read_bytes()).hexdigest()

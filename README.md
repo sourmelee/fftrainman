@@ -1,4 +1,4 @@
-# FFTrainman v0.0.37
+# FFTrainman v0.0.38
 
 Independent preservation engine for Final Fantasy Legends Mobile (DoJa).
 It reads your own recovered JAR and scratchpads natively and offers a walkable field
@@ -23,13 +23,14 @@ Scene export is disabled with the option. See [the contract](HANDOFF.md#reviewed
 
 Ready-made Windows and Linux builds: [Releases](https://github.com/sourmelee/fftrainman/releases)
 (bring your own chapter `.sp` files and `Final_Fantasy_Legends.jar`; see `README-RELEASE.txt` in the
-package). To build it yourself: [BUILDING.md](BUILDING.md).
+package). **The nine lost chapters** can be rebuilt from your own Android `main.obb` and the known `.sp` dumps:
+Title > Story select > Rebuild the lost chapters ([how](docs/trainman/LOST_CHAPTERS.md)). To build it yourself: [BUILDING.md](BUILDING.md).
 
 On the prepared Windows checkout (built with SDL2, see [BUILD.md](docs/trainman/BUILD.md)):
 
 - `Run FFTrainman.cmd` shows the logos (Enter skips them) and opens the original title screen (press any key for the menu): New Game (runs Chapter 1 natively, including
   the 3D airship and world map, name entry and a debug continue past the first battle), Load
-  Game, Options and the Prototype Map. Saves live in `saves\` (saves older than 0.0.10 are refused).
+  Game, Story select (every chapter in the folders), Options and the Prototype Map. Saves live in `saves\` (saves older than 0.0.10 are refused).
   See [title and saves](docs/trainman/TITLE_AND_SAVES.md).
 - `Run FFTrainman Chapter 1.cmd` builds Lux Village from `..\Mobile\Scratchpads\Chapter1.sp`
   in C++ at startup. Villagers whose scripts fit the supported opcodes speak, with

@@ -1,12 +1,13 @@
 @echo off
 setlocal
 cd /d "%~dp0"
+rem Dumps in Scratchpads, rebuilt chapters in Rebuilt_Chapters (Title, Story select).
 set "SP=..\Mobile\Scratchpads\Chapter1.sp"
 set "JAR=..\Mobile\Final_Fantasy_Legends.jar"
 if not exist "build-field\foundation\Release\fftrainman_game.exe" goto missing
 if not exist "%SP%" goto nodata
 if not exist "%JAR%" goto nodata
-"build-field\foundation\Release\fftrainman_game.exe" --sp "%SP%" --jar "%JAR%" --saves "saves"
+"build-field\foundation\Release\fftrainman_game.exe" --game "..\Mobile\Scratchpads" --game "..\Mobile\Rebuilt_Chapters" --jar "%JAR%" --saves "saves"
 if errorlevel 1 pause
 exit /b
 :missing

@@ -28,28 +28,56 @@ bool has_doors(const doja::assets::Chapter& chapter) {
     }
     return false;
 }
+Shelf::Listing Shelf::listing() const {
+    std::error_code ec;
+    Listing files;
+    for (const auto& folder : folders_) for (const auto& entry : std::filesystem::directory_iterator(folder.empty() ? std::filesystem::path(".") : folder, ec)) {
+        auto ext = entry.path().extension().u8string();
+        for (auto& c : ext) if (c >= 'A' && c <= 'Z') c = char(c + 32);
+        if (ext == ".sp" && files.size() < 64)
+            files.push_back({entry.path(), {std::filesystem::file_size(entry.path(), ec), std::filesystem::last_write_time(entry.path(), ec)}});
+    }
+    std::sort(files.begin(), files.end());
+    return files;
+}
+void Shelf::refresh() {
+    if (all_ && listing() != read_) { all_.reset(); doors_.clear(); }
+}
 const std::vector<std::shared_ptr<const Cartridge>>& Shelf::all() {
     if (all_) return *all_;
     all_.emplace();
-    std::error_code ec;
-    std::vector<std::filesystem::path> files;
-    for (const auto& entry : std::filesystem::directory_iterator(folder_.empty() ? std::filesystem::path(".") : folder_, ec)) {
-        auto ext = entry.path().extension().u8string();
-        for (auto& c : ext) if (c >= 'A' && c <= 'Z') c = char(c + 32);
-        if (ext == ".sp" && files.size() < 64) files.push_back(entry.path());
-    }
-    std::sort(files.begin(), files.end());
-    for (const auto& f : files) try { all_->push_back(open(f)); } catch (const std::exception&) {}   // no chapter: passed over
+    read_ = listing();
+    for (const auto& f : read_) try { all_->push_back(open(f.first)); } catch (const std::exception&) {}   // no chapter: passed over
     return *all_;
+}
+bool Shelf::doors(const std::shared_ptr<const Cartridge>& c) {
+    const auto known = doors_.find(c.get());
+    return known != doors_.end() ? known->second : (doors_[c.get()] = has_doors(*c->chapter));
+}
+std::vector<std::shared_ptr<const Cartridge>> Shelf::stories() {
+    std::map<int, std::shared_ptr<const Cartridge>> one;
+    for (const auto& c : all()) {
+        auto& kept = one[c->id()];
+        if (!kept || (c->id() < 11 && doors(kept) && !doors(c))) kept = c;
+    }
+    std::vector<std::shared_ptr<const Cartridge>> out;
+    for (auto& [id, c] : one) out.push_back(std::move(c));
+    return out;
+}
+std::string story_name(int id, bool english) {
+    static constexpr const char* names[16][2] = {
+        {"序章・暁の章", "Prologue"}, {}, {"竜騎士編", "Dragoon"}, {"レンジャー編", "Ranger"}, {"吟遊詩人編", "Bard"}, {"暗黒騎士編", "Dark Knight"},
+        {"メモリスト編", "Memorist"}, {"踊り子編", "Dancer"}, {"ナイト編", "Paladin"}, {"忍者編", "Ninja"}, {"黄昏の章", "Dusk"},
+        {"終章 前編", "Finale, part 1"}, {"終章 後編", "Finale, part 2"}, {}, {"エンディング", "Ending"}, {"剣闘士の館", "Gladiators' Hall"}};
+    const char* name = id >= 0 && id < 16 ? names[id][english] : nullptr;
+    return name ? name : (english ? "Chapter " : "チャプター ") + std::to_string(id);
 }
 std::shared_ptr<const Cartridge> Shelf::find(int id, int map) {
     std::shared_ptr<const Cartridge> other;
     for (const auto& c : all()) {
         if (c->id() != id) continue;
         try { if (map >= 0 && doja::assets::map_bytes(*c->chapter, map).empty()) continue; } catch (const std::exception&) { continue; }
-        const auto known = doors_.find(c.get());
-        const bool doors = known != doors_.end() ? known->second : (doors_[c.get()] = has_doors(*c->chapter));
-        if (doors) return c;
+        if (doors(c)) return c;
         if ((map < 0 || id > 10) && !other) other = c;
     }
     return other;

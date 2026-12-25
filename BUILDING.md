@@ -73,9 +73,9 @@ build/foundation/fftrainman_game --sp /path/to/Chapter1.sp --jar /path/to/Final_
 ```
 
 (Windows: `build-field\foundation\Release\fftrainman_game.exe` with the same options.) Run it without
-arguments for the full option list. `--jar` is optional but supplies system text.
+arguments for the full option list. `--game FOLDER` in place of `--sp` offers every chapter in that folder (Title > Story select). `--jar` is optional but supplies system text.
 
-From a release package: create a `game` folder next to the launcher, copy your `Chapter1.sp` and
+From a release package: create a `game` folder next to the launcher, copy your `.sp` chapters and
 `Final_Fantasy_Legends.jar` into it, then run `play-fftrainman.cmd` (Windows),
 `./play-fftrainman.sh` (Linux tar.gz; needs `libsdl2-2.0-0`) or the AppImage
 (`chmod +x FFTrainman-*.AppImage`; the `game` folder goes next to the AppImage, or set
@@ -96,6 +96,15 @@ python -B tools/trainman/package_release.py --build build-field --platform windo
 # Linux tar.gz (add --appimagetool PATH --sdl-lib PATH/libSDL2-2.0.so.0 for the AppImage)
 python3 -B tools/trainman/package_release.py --build build --platform linux --out dist
 ```
+
+`--rebuilder build/rebuilder/rebuilder` adds the program that rebuilds the lost chapters. Make it first, with a Python that has Tk:
+
+```sh
+python -m pip install -r packaging/rebuilder/requirements.txt
+python -B tools/trainman/build_rebuilder.py --oracle path/to/FFOracle --out build/rebuilder
+```
+
+`packaging/rebuilder/fforacle.json` pins the FFOracle commit; raise it when the rebuilt chapters improve there.
 
 Each package holds the game executable, `SDL2.dll` (Windows) or the bundled SDL2 library
 (AppImage only), the PixelMplus font, the launcher, `LICENSE`, `NOTICE.md`, third-party licences,

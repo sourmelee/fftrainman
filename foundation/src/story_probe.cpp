@@ -493,7 +493,7 @@ int main(int argc, char** argv) {
     try {
         const std::shared_ptr<const mshelf::Cartridge> home = mshelf::open(std::filesystem::u8path(argv[1]));
         std::shared_ptr<const mshelf::Cartridge> now = home;                 // the chapter whose map is on the screen
-        mshelf::Shelf shelf(std::filesystem::u8path(beside));                // --world: the other chapters' files
+        mshelf::Shelf shelf({std::filesystem::u8path(beside)});                // --world: the other chapters' files
         const auto& chapter = *home->chapter;
         std::vector<std::string> sys;
         for (const auto& m : doja::read_zip(doja::read_local_file(std::filesystem::u8path(argv[2]), 8 << 20)))

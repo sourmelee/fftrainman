@@ -1,7 +1,7 @@
 # FFTrainman handoff
 
 Entry point for anyone continuing FFTrainman, human or agent. Updated 2026-12-25
-for **0.0.37**. Original code is now GPL-3.0-or-later. See [NOTICE.md](NOTICE.md). Rules for changes are in [AGENTS.md](AGENTS.md).
+for **0.0.38**. Original code is now GPL-3.0-or-later. See [NOTICE.md](NOTICE.md). Rules for changes are in [AGENTS.md](AGENTS.md).
 
 ## Reviewed field reference contract
 
@@ -72,7 +72,7 @@ ctest --test-dir build-field -C Release --output-on-failure
 & '.\Run FFTrainman Chapter 1.cmd'   # straight into Lux Village
 ```
 
-Linux also builds and passes all 25 CTest groups (GCC 13, system SDL2 2.30):
+Linux also builds and passes all 26 CTest groups (GCC 13, system SDL2 2.30):
 `cmake -S . -B build -DTRAINMAN_WITH_SDL2=ON && cmake --build build -j && ctest --test-dir build`.
 Use `SDL_VIDEODRIVER=dummy` with `--smoke --replay ... --capture x.bmp` for headless runs.
 
@@ -114,7 +114,15 @@ dirty checkout; use a separate clean clone if the active one has edits.
 - Order: visible bugs, then battles, then audio as a native MFi/MLD synthesizer (snd.dat).
 - Tags cannot be pushed from Claude's environment: releases need a tag pushed by Jack.
 
-## Latest results (0.0.37)
+## Latest results (0.0.38)
+
+- Players rebuild the lost chapters themselves: Title > Story select > "Rebuild the lost chapters..." starts `rebuilder/chapter_rebuilder` with the folders filled in ([LOST_CHAPTERS.md](docs/trainman/LOST_CHAPTERS.md)). CI packs it from
+  FFOracle at `packaging/rebuilder/fforacle.json` (`tools/trainman/build_rebuilder.py`); that commit is separate from the research pin of the verification tools. The packed program writes the same bytes as FFOracle's source (13 of 13 files).
+- Story select, `--game FOLDER`, the remembered chapter (`saves/chapter.txt`), Load Game across chapters.
+- Decisions (owner, 2026-12-25): unreviewed monster drafts may be used in rebuilt chapters; the English texts are next.
+- Releases: the workflow publishes on a `v*` tag only, and that tag is pushed by the owner.
+
+## Results (0.0.37)
 
 - All nine rebuilt chapters are played to their ends and equal the original program: every map, 1,095 battles without an exception, 61 battles pixel by pixel ([LATER_CHAPTERS.md](docs/trainman/LATER_CHAPTERS.md)).
 - **Fight the battles, do not only watch them**: `verify_battle.py` with `--keys` (a pressing player) and `--poke FRAME:ACTOR:696=HP` (weak monsters) found six faults in the battle port that

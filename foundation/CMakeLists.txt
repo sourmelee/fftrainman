@@ -35,7 +35,7 @@ if(TRAINMAN_WITH_SDL2)
       ${CMAKE_CURRENT_SOURCE_DIR}/../third_party/pixelmplus/PixelMplus12-Regular.ttf
       ${CMAKE_CURRENT_SOURCE_DIR}/../third_party/pixelmplus/LICENSE_E
       $<TARGET_FILE_DIR:fftrainman_field>)
-  add_executable(fftrainman_game src/game_sdl.cpp)
+  add_executable(fftrainman_game src/game_sdl.cpp src/launch.cpp)
   target_link_libraries(fftrainman_game PRIVATE trainman_mobile_menu trainman_mobile_field trainman_mobile_battle_runtime trainman_save trainman_mobile_audio SDL2::SDL2)
   target_compile_definitions(fftrainman_game PRIVATE
     "TRAINMAN_SOURCE_FONT=\"${CMAKE_CURRENT_SOURCE_DIR}/../third_party/pixelmplus/PixelMplus12-Regular.ttf\"")
@@ -107,6 +107,10 @@ target_link_libraries(trainman_save PUBLIC trainman_field_events trainman_mobile
 add_executable(trainman_mobile_saves_tests tests/mobile_saves_tests.cpp)
 target_link_libraries(trainman_mobile_saves_tests PRIVATE trainman_save)
 add_test(NAME trainman_mobile_saves_contracts COMMAND trainman_mobile_saves_tests)
+add_executable(trainman_shelf_tests tests/shelf_tests.cpp src/launch.cpp)
+target_link_libraries(trainman_shelf_tests PRIVATE trainman_mobile_party)
+target_compile_definitions(trainman_shelf_tests PRIVATE "TRAINMAN_CMAKE=\"${CMAKE_COMMAND}\"")
+add_test(NAME trainman_shelf_contracts COMMAND trainman_shelf_tests)
 add_library(trainman_mobile_effects src/mobile_effects.cpp)
 target_link_libraries(trainman_mobile_effects PUBLIC trainman_mobile_assets)
 add_executable(trainman_mobile_effects_tests tests/mobile_effects_tests.cpp)

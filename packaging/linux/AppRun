@@ -5,11 +5,12 @@ appdir="$(dirname "$(readlink -f "$0")")"
 base="$(dirname "${APPIMAGE:-$appdir}")"
 game="${FFTRAINMAN_GAME_DIR:-$base/game}"
 export LD_LIBRARY_PATH="$appdir/usr/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
-if [ ! -f "$game/Chapter1.sp" ]; then
-  echo "Put your Chapter1.sp (and Final_Fantasy_Legends.jar) in $game," >&2
+found=
+for sp in "$game"/*.sp "$game"/*.SP; do [ -f "$sp" ] && found=1; done
+if [ -z "$found" ]; then
+  echo "Put your chapters (.sp) and Final_Fantasy_Legends.jar in $game," >&2
   echo "or set FFTRAINMAN_GAME_DIR. FFTrainman includes no game files." >&2
   exit 1
 fi
-set -- --sp "$game/Chapter1.sp" --saves "$base/saves" "$@"
 [ -f "$game/Final_Fantasy_Legends.jar" ] && set -- --jar "$game/Final_Fantasy_Legends.jar" "$@"
-exec "$appdir/usr/bin/fftrainman_game" "$@"
+exec "$appdir/usr/bin/fftrainman_game" --game "$game" --saves "$base/saves" "$@"

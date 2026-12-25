@@ -13,6 +13,7 @@
 #include "trainman/mobile_logo.hpp"
 #include "trainman/mobile_menu.hpp"
 #include "trainman/mobile_saves.hpp"
+#include "trainman/launch.hpp"
 #include "trainman/mobile_shelf.hpp"
 #include "trainman/mobile_screen_change.hpp"
 #include <functional>
@@ -39,6 +40,7 @@ using field::Surface;
 using Image = doja::assets::Image;
 
 struct Config {
+    std::vector<std::filesystem::path> folders;    // chapter files; the rebuilder writes into the last one
     std::filesystem::path scratchpad, jar, font, saves, capture, report, references;
     std::string replay;
     int map = 500;                 // the prototype map offered on the title screen
@@ -49,11 +51,12 @@ Config parse_args(int argc, char** argv) {
     for (int i = 1; i < argc; ++i) {
         const std::string arg = argv[i];
         if (arg == "--smoke") { c.smoke = true; continue; }
-        if (arg != "--sp" && arg != "--jar" && arg != "--font" && arg != "--saves" && arg != "--map" &&
+        if (arg != "--sp" && arg != "--game" && arg != "--jar" && arg != "--font" && arg != "--saves" && arg != "--map" &&
             arg != "--capture" && arg != "--report" && arg != "--replay" && arg != "--field-references")
             throw std::runtime_error("unknown option: " + arg);
         if (++i == argc) throw std::runtime_error("missing option value");
-        if (arg == "--sp") c.scratchpad = std::filesystem::u8path(argv[i]);
+        if (arg == "--sp") { c.scratchpad = std::filesystem::u8path(argv[i]); c.folders.clear(); }   // the last of the two counts
+        else if (arg == "--game") { c.folders.push_back(std::filesystem::u8path(argv[i])); c.scratchpad.clear(); }
         else if (arg == "--jar") c.jar = std::filesystem::u8path(argv[i]);
         else if (arg == "--font") c.font = std::filesystem::u8path(argv[i]);
         else if (arg == "--field-references") c.references = std::filesystem::u8path(argv[i]);
@@ -68,8 +71,8 @@ Config parse_args(int argc, char** argv) {
             c.map = std::stoi(value);
         }
     }
-    if (c.scratchpad.empty())
-        throw std::runtime_error("usage: fftrainman_game --sp Chapter1.sp [--field-references DIR] [--jar game.jar] [--font font.ttf] [--saves DIR] [--map ID] "
+    if (c.scratchpad.empty() && c.folders.empty())
+        throw std::runtime_error("usage: fftrainman_game --game FOLDER [--game FOLDER] | --sp Chapter1.sp  [--field-references DIR] [--jar game.jar] [--font font.ttf] [--saves DIR] [--map ID] "
                                  "[--smoke --replay UDLRIBMWKO. --capture image.bmp --report session.json]");
     if (c.replay.size() > 8192 || c.replay.find_first_not_of("UDLRIBMWKO.") != std::string::npos || (!c.smoke && !c.replay.empty()))
         throw std::runtime_error("invalid smoke replay");
@@ -103,7 +106,7 @@ std::filesystem::path default_font() {
 }
 
 
-enum class Mode { logo, quit, title, options, load, save, pause, play, menu, battle, notice, start, level };
+enum class Mode { logo, quit, title, story, options, load, save, pause, play, menu, battle, notice, start, level };
 enum class Key { up, down, left, right, confirm, back };
 
 std::string local_time(std::uint64_t seconds) {
@@ -131,11 +134,21 @@ public:
     explicit App(const Config& config)
         : cfg_(config),
           font_(doja::read_local_file(config.font.empty() ? default_font() : config.font, 8 * 1024 * 1024)) {
-        home_ = mshelf::open(cfg_.scratchpad);
         saves_ = cfg_.saves.empty() ? base_path() / "saves" : cfg_.saves;
         options_ = save::read_options(saves_);
+        shelf_ = mshelf::Shelf(cfg_.folders.empty() ? std::vector{cfg_.scratchpad.parent_path()} : cfg_.folders);
+        if (cfg_.folders.empty()) home_ = mshelf::open(cfg_.scratchpad);
+        else {                                               // the chapter of the last time, else the first
+            const auto last = std::filesystem::u8path(remembered());
+            if (!last.empty() && last == last.filename())
+                for (const auto& f : cfg_.folders) if (!home_) try { home_ = mshelf::open(f / last); } catch (const std::exception&) {}
+            if (!home_) {
+                const auto stories = shelf_.stories();
+                if (stories.empty()) throw std::runtime_error("no chapter (.sp) in " + cfg_.folders.front().u8string());
+                home_ = stories.front();
+            }
+        }
         try { tables_ = mdata::read_tables(*home_->chapter); } catch (const std::exception&) {}
-        shelf_ = mshelf::Shelf(cfg_.scratchpad.parent_path());
         use_sound();
         if (!cfg_.jar.empty())
             for (const auto& m : doja::read_zip(doja::read_local_file(cfg_.jar, 8 << 20)))
@@ -165,10 +178,17 @@ private:
     void keep_clear(const doja::Bytes& image, int chapter);
     std::vector<doja::Bytes> clear_images();                // every clear save at hand, for the flags of the visited chapters
     // One line of the slot screens: a native slot, a dump's slot, a start without a save, or Back.
-    struct Row { enum Kind { native, dump, cold, back } kind = back; int slot = -1; std::string label; doja::Bytes image; bool usable = false; };
+    struct Row { enum Kind { native, dump, cold, back, story, rebuild } kind = back; int slot = -1; std::string label; doja::Bytes image; bool usable = false; };
     std::vector<Row> rows_;
     std::vector<doja::Bytes> carried_;                      // the chosen earlier saves (Dusk: one of each side), while the level question is open
     void open_rows(Mode mode);                              // load, save or start
+    // The jar's ストーリー選択 (class_20 state 4 asked its server for the list): here the chapter files in the folder.
+    void open_stories();
+    void take_story(std::shared_ptr<const mshelf::Cartridge>);   // another chapter is the one that is played
+    void rebuild_chapters();                                // starts the converter that makes the lost chapters
+    std::string remembered() const;
+    std::shared_ptr<const mshelf::Cartridge> owner(const save::Game&);   // the file a slot belongs to, null = none here
+    std::vector<std::shared_ptr<const mshelf::Cartridge>> stories_;
     std::string dump_label(const std::string& name, int slot, const doja::Bytes& image) const;
     doja::Bytes image_of(const save::Game&);
     std::filesystem::path saves_;
@@ -370,14 +390,16 @@ std::string App::slot_label(int slot) const {
     const unsigned minutes = game->ticks / (15 * 60);
     char detail[96];
     std::snprintf(detail, sizeof detail, "map %d  (%d,%d)  %u:%02u", game->map, game->x, game->y, minutes / 60, minutes % 60);
-    std::string text = head + local_time(game->saved_at) + "\n   ";
     const auto p = msave::preview(game->image);
+    std::string text = head + local_time(game->saved_at);
+    if (p && p->chapter != home_->id()) text += "  " + mshelf::story_name(p->chapter, options_.language != 0);
+    else if (!p && game->chapter_crc != home_->crc) text += tr("  別チャプター", "  other chapter");
+    text += "\n   ";
     if (p && !p->map_name.empty()) {                                        // the original's place name (class_10.field_292)
         std::snprintf(detail, sizeof detail, "  %u:%02u", minutes / 60, minutes % 60);
         text += p->map_name;
     }
     text += detail;
-    if (game->chapter_crc != home_->crc) text += options_.language ? "  [other chapter]" : "  [別チャプター]";
     return text;
 }
 
@@ -435,19 +457,21 @@ void App::open_rows(Mode mode) {
     };
     for (int i = 0; i < save::slot_count; ++i) {
         const auto& game = slot_cache_[std::size_t(i)];
-        const bool here = game && game->chapter_crc == home_->crc;
+        const auto of = game ? owner(*game) : nullptr;
+        const bool here = of && of->id() == home_->id();
         Row row{Row::native, i, slot_label(i), {}, mode == Mode::save || here};
         if (game && mode != Mode::save && (mode == Mode::start || !here)) {
             row.image = image_of(*game);
             if (!takes(row.image)) row.image.clear();
-            row.usable = !row.image.empty() || (here && mode == Mode::load);
+            if (mode == Mode::load && !row.image.empty()) row.label += tr(" 引き継ぐ", " carry over");
+            row.usable = !row.image.empty() || (of && mode == Mode::load);
         }
         if (mode != Mode::start || !row.image.empty()) rows_.push_back(std::move(row));
     }
     if (mode == Mode::load)
         for (int k = 0; k < msave::slot_count; ++k)
             if (const auto& image = home_->slots[std::size_t(k)]; msave::valid(image))
-                rows_.push_back({Row::dump, k, dump_label(cfg_.scratchpad.stem().u8string(), k, image), image, true});
+                rows_.push_back({Row::dump, k, dump_label(home_->path.stem().u8string(), k, image), image, true});
     if (mode == Mode::start) {
         for (const auto& b : shelf_.all())
             for (int k = 0; k < msave::slot_count; ++k)
@@ -462,6 +486,69 @@ void App::open_rows(Mode mode) {
     }
     rows_.push_back({Row::back, -1, tr("もどる", "Back"), {}, true});
     mode_ = mode; cursor_ = 0;
+}
+
+std::string App::remembered() const {
+    try { const auto b = doja::read_local_file(saves_ / "chapter.txt", 1024); return std::string(b.begin(), b.end()); } catch (const std::exception&) { return {}; }
+}
+std::shared_ptr<const mshelf::Cartridge> App::owner(const save::Game& game) {
+    if (game.chapter_crc == home_->crc) return home_;
+    for (const auto& c : shelf_.all()) if (c->crc == game.chapter_crc) return c;
+    const auto p = msave::preview(game.image);                            // a chapter that was rebuilt since has another checksum
+    if (!p) return nullptr;
+    if (p->chapter == home_->id()) return home_;
+    for (const auto& c : shelf_.stories()) if (c->id() == p->chapter) return c;
+    return nullptr;
+}
+void App::open_stories() {
+    shelf_.refresh();                                                     // files may have come since
+    stories_ = shelf_.stories();
+    rows_.clear();
+    cursor_ = 0;
+    for (std::size_t i = 0; i < stories_.size(); ++i) {
+        const auto& c = *stories_[i];
+        std::error_code ec;
+        const bool made = std::filesystem::file_size(c.path, ec) > 800064;   // more than a phone holds: no dump
+        if (c.id() == home_->id()) cursor_ = int(i);
+        rows_.push_back({Row::story, int(i), mshelf::story_name(c.id(), options_.language != 0) + (made ? tr("  (復元)", "  (rebuilt)") : ""), {}, true});
+    }
+    rows_.push_back({Row::rebuild, -1, tr("失われた章を復元する…", "Rebuild the lost chapters..."), {}, true});
+    rows_.push_back({Row::back, -1, tr("もどる", "Back"), {}, true});
+    after_slots_ = Mode::title;
+    mode_ = Mode::story;
+}
+void App::take_story(std::shared_ptr<const mshelf::Cartridge> next) {
+    world_.reset(); menu_.reset(); battle_.reset(); guest_.reset(); carried_.clear();
+    home_ = std::move(next);
+    use_sound();
+    tables_.reset();
+    try { tables_ = mdata::read_tables(*home_->chapter); } catch (const std::exception&) {}
+    load_title();
+    if (cfg_.smoke) return;
+    std::error_code ec;
+    std::filesystem::create_directories(saves_, ec);
+    std::ofstream(saves_ / "chapter.txt", std::ios::binary | std::ios::trunc) << home_->path.filename().u8string();
+}
+void App::rebuild_chapters() {
+#ifdef _WIN32
+    const auto program = base_path() / "rebuilder" / "chapter_rebuilder.exe";
+#else
+    const auto program = base_path() / "rebuilder" / "chapter_rebuilder";
+#endif
+    std::error_code ec;
+    const auto whole = [&ec](const std::filesystem::path& p) { return std::filesystem::absolute(p.empty() ? std::filesystem::path(".") : p, ec); };
+    const auto folder = whole(shelf_.folders().front()), out = whole(shelf_.folders().back());
+    std::vector<std::string> arguments{"--dumps", folder.u8string(), "--out", out.u8string()};
+    if (!cfg_.jar.empty()) { arguments.push_back("--jar"); arguments.push_back(std::filesystem::absolute(cfg_.jar, ec).u8string()); }
+    for (const auto& entry : std::filesystem::directory_iterator(folder, ec))
+        if (entry.path().extension() == ".obb") { arguments.push_back("--obb"); arguments.push_back(entry.path().u8string()); break; }
+    if (!cfg_.smoke && start_program(program, arguments)) {
+        if (options_.fullscreen) SDL_MinimizeWindow(window_);
+        toast_ = tr("別のウィンドウで開きました", "Opened in its own window"); toast_ticks_ = 45;
+        return;
+    }
+    show_notice(std::string(tr("この版には復元ツールがありません。\nFFOracle の Ports > Lost chapters で作り、\nつぎのフォルダに入れてください:\n",
+                               "This build has no rebuilder. Make the\nchapters with FFOracle (Ports > Lost\nchapters) and put them into this folder:\n")) + out.u8string());
 }
 
 std::unique_ptr<mfield::Field> App::make_world() {
@@ -545,10 +632,12 @@ void App::start_prototype() {
 void App::load_slot(int slot) {
     const auto& game = slot_cache_[std::size_t(slot)];
     if (!game) return;
-    if (game->chapter_crc != home_->crc) {
-        show_notice(tr("このセーブは別のチャプターのものです。", "This save belongs to a different chapter."));
+    const auto of = owner(*game);
+    if (!of) {
+        show_notice(tr("このセーブのチャプターのファイルが\nフォルダにありません。", "The chapter file of this save is not in\nthe folder."));
         return;
     }
+    if (of->id() != home_->id() || (of->crc != home_->crc && of->crc == game->chapter_crc)) take_story(of);
     try {
         menu_.reset();
         come_home();
@@ -665,10 +754,10 @@ void App::press_title(Key key) {
         refresh_slots();                                       // the jar starts on Load when a save exists
         cursor_ = 0;
         for (std::size_t i = 0; i < slot_cache_.size(); ++i)
-            if (slot_cache_[i] && slot_cache_[i]->chapter_crc == home_->crc) { cursor_ = 1; break; }
+            if (slot_cache_[i]) if (const auto of = owner(*slot_cache_[i]); of && of->id() == home_->id()) { cursor_ = 1; break; }
         return;
     }
-    constexpr int count = 4;
+    constexpr int count = 5;
     if (key == Key::up) cursor_ = (cursor_ + count - 1) % count;
     else if (key == Key::down) cursor_ = (cursor_ + 1) % count;
     else if (key == Key::confirm) {
@@ -677,7 +766,8 @@ void App::press_title(Key key) {
             if (tables_ && msave::needs(*tables_, home_->id()).required) { after_slots_ = Mode::title; carried_.clear(); open_rows(Mode::start); break; }
             change_screen(3, 0, 3, [this] { new_game(); }); break;        // method_189 from the title: method_1013(3, 0, 3)
         case 1: after_slots_ = Mode::title; open_rows(Mode::load); break;
-        case 2: after_slots_ = Mode::title; mode_ = Mode::options; cursor_ = 0; break;
+        case 2: open_stories(); break;
+        case 3: after_slots_ = Mode::title; mode_ = Mode::options; cursor_ = 0; break;
         default: change_screen(3, 0, 3, [this] { start_prototype(); }); break;
         }
     } else if (key == Key::back) title_menu_ = false;
@@ -716,11 +806,13 @@ void App::press_slots(Key key) {
     if (key == Key::up) cursor_ = (cursor_ + count - 1) % count;
     else if (key == Key::down) cursor_ = (cursor_ + 1) % count;
     else if (key == Key::back || (key == Key::confirm && row.kind == Row::back)) {
-        cursor_ = mode_ == Mode::start ? 0 : 1; mode_ = after_slots_;
+        cursor_ = mode_ == Mode::start ? 0 : mode_ == Mode::story ? 2 : 1; mode_ = after_slots_;
         if (mode_ == Mode::menu && menu_) menu_->resume(false);
         else if (mode_ == Mode::play && world_ && world_->ui_request()) world_->finish_ui(false);
     } else if (key == Key::confirm) {
-        if (mode_ == Mode::save) write_slot(row.slot);
+        if (row.kind == Row::story) { if (stories_.at(std::size_t(row.slot))->crc != home_->crc) take_story(stories_[std::size_t(row.slot)]); go_title(); }
+        else if (row.kind == Row::rebuild) rebuild_chapters();
+        else if (mode_ == Mode::save) write_slot(row.slot);
         else if (row.kind == Row::cold) change_screen(3, 0, 3, [this] { new_game(); });
         else if (mode_ == Mode::start) carry(row.image);
         else if (row.kind == Row::dump) change_screen(3, 0, 3, [this, image = row.image] { load_image(image); });
@@ -771,7 +863,7 @@ void App::press(Key key) {
     case Mode::quit: press_quit(key); break;
     case Mode::title: press_title(key); break;
     case Mode::options: press_options(key); break;
-    case Mode::load: case Mode::save: case Mode::start: press_slots(key); break;
+    case Mode::load: case Mode::save: case Mode::start: case Mode::story: press_slots(key); break;
     case Mode::level: press_level(key); break;
     case Mode::pause: press_pause(key); break;
     case Mode::battle: press_battle(key); break;
@@ -858,7 +950,7 @@ void App::soft_keys() {
     switch (mode_) {
     case Mode::logo: case Mode::notice: keys.set(0, 0); break;
     case Mode::title: keys.set(0, title_menu_ ? 1 : 3); volume = true; break;
-    case Mode::quit: case Mode::options: case Mode::load: case Mode::save: case Mode::start: case Mode::level: case Mode::pause: keys.set(0, 1); break;
+    case Mode::quit: case Mode::options: case Mode::load: case Mode::save: case Mode::start: case Mode::story: case Mode::level: case Mode::pause: keys.set(0, 1); break;
     case Mode::play: if (world_) { keys = world_->labels(); volume = world_->volume_key(); } break;
     case Mode::menu: if (menu_) keys = menu_->labels; break;
     case Mode::battle: if (battle_) { keys = battle_->labels; volume = battle_->volume_key(); } break;
@@ -991,11 +1083,11 @@ void App::open_screen() {
 
 // ---------------------------------------------------------------------------- drawing
 // The jar's title (j.c(Graphics), V 1 and 2). Text is FFTrainman's font (ENHANCEMENT); the
-// picture, icons, positions, colours and window are the jar's. Menu entries 3 and 4 are
-// FFTrainman's (the jar offers story select, server save, help and the official site).
+// picture, icons, positions, colours and window are the jar's. Story select is the jar's
+// too; Options and the map are FFTrainman's (the jar also has server save, help and the official site).
 std::vector<std::string> App::title_entries() const {
     return {options_.language ? "New Game" : sysmes(375, "ニューゲーム"), options_.language ? "Load Game" : sysmes(376, "ロードゲーム"),
-            tr("オプション", "Options"), tr("試作マップ", "Prototype Map")};
+            options_.language ? "Story select" : sysmes(378, "ストーリー選択"), tr("オプション", "Options"), tr("試作マップ", "Prototype Map")};
 }
 void App::present() {
     if (!frame_) frame_ = Texture(checked(SDL_CreateTexture(r_, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, 240, 320)), SDL_DestroyTexture);
@@ -1094,14 +1186,15 @@ void App::draw_options() {
     draw_panel(tr("左右 / Enter: 変更   Esc: もどる", "Left/Right/Enter: change   Esc: back"), 24, 0, 234, false);
 }
 void App::draw_slots() {
-    draw_panel(mode_ == Mode::load ? tr("ロードゲーム", "Load Game") : mode_ == Mode::save ? tr("セーブ", "Save")
+    draw_panel(mode_ == Mode::story ? tr("ストーリー選択", "Story select") : mode_ == Mode::load ? tr("ロードゲーム", "Load Game") : mode_ == Mode::save ? tr("セーブ", "Save")
                                    : !tables_ || msave::sources(*tables_, home_->id()) == 1 ? tr("引き継ぐクリアデータ", "Carry over a clear save")
                                    : carried_.empty() ? tr("引き継ぐクリアデータ (光)", "Carry over: the side of light") : tr("引き継ぐクリアデータ (闇)", "Carry over: the side of darkness"), 24, 0, 8, true);
-    constexpr int shown = 7;
+    const bool list = mode_ == Mode::story;                                // one line each
+    const int shown = list ? 14 : 7, step = list ? 20 : 38;
     const int first = std::clamp(cursor_ - shown + 2, 0, std::max(0, int(rows_.size()) - shown));
     for (int i = first; i < int(rows_.size()) && i < first + shown; ++i) {
         const Row& row = rows_[std::size_t(i)];
-        draw_panel((i == cursor_ ? "> " : "  ") + row.label, row.label.find('\n') == std::string::npos ? 24 : 34, 0, 38 + (i - first) * 38, i == cursor_ && row.usable);
+        draw_panel((i == cursor_ ? "> " : "  ") + row.label, row.label.find('\n') == std::string::npos ? list ? 20 : 24 : 34, 0, 38 + (i - first) * step, i == cursor_ && row.usable);
     }
 }
 void App::draw_level() {
@@ -1187,7 +1280,7 @@ void App::render() {
         case Mode::quit: draw_quit(); break;
         case Mode::title: draw_title(); break;
         case Mode::options: if (world_) draw_world(); draw_options(); break;
-        case Mode::load: case Mode::save: case Mode::start: draw_slots(); break;
+        case Mode::load: case Mode::save: case Mode::start: case Mode::story: draw_slots(); break;
         case Mode::level: draw_level(); break;
         case Mode::pause: draw_pause(); break;
         case Mode::play: draw_world(); break;
@@ -1220,7 +1313,10 @@ void App::handle(const SDL_Event& event) {
     if (event.type == SDL_QUIT) running_ = false;
     if (event.type == SDL_WINDOWEVENT) {
         if (event.window.event == SDL_WINDOWEVENT_FOCUS_LOST) focused_ = false;
-        if (event.window.event == SDL_WINDOWEVENT_FOCUS_GAINED) focused_ = true;
+        if (event.window.event == SDL_WINDOWEVENT_FOCUS_GAINED) {
+            focused_ = true;
+            if (mode_ == Mode::story) { const int at = cursor_; open_stories(); cursor_ = std::min(at, int(rows_.size()) - 1); }   // back from the rebuilder
+        }
     }
     if (event.type != SDL_KEYDOWN) return;
     const auto key = event.key.keysym.sym;

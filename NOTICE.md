@@ -10,7 +10,7 @@ This software is distributed in the hope that it will be useful, but WITHOUT ANY
 
 ## Credits
 
-The anonymous maintainer and contributors developed the Mobile preservation prototype. It builds on FFSeraph code and [FFOracle research](https://github.com/sourmelee/FFOracle/blob/main/docs/reference/credits.md), including GuyPerfect’s Mobile format research and PowerPanda’s sprite analysis. SDL, itouhiro’s PixelMplus and the stb contributors supply platform, font and decoding components. See [third-party files](third_party/).
+The anonymous maintainer and contributors developed the Mobile preservation prototype. It builds on FFSeraph code and [FFOracle research](https://github.com/sourmelee/FFOracle/blob/main/docs/reference/credits.md), including GuyPerfect’s Mobile format research and PowerPanda’s sprite analysis. SDL, itouhiro’s PixelMplus and the stb contributors supply platform, font and decoding components. See [third-party files](third_party/). Release packages also carry FFOracle's chapter rebuilder (GPL-3.0) with Python, NumPy, Pillow, python-soundfile and libsndfile; its folder `rebuilder` names the commit and holds the licences.
 
 [Square Enix, Matrix Software and the original development team](https://www.matrixsoft.co.jp/products/979/) created the original game. All game names, trademarks, artwork, music, scripts, binaries and other original game material belong to their respective owners.
 
