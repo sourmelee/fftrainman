@@ -1389,9 +1389,13 @@ bool Field::run_event(int index, bool clear) {                              // m
     if (depth_[std::size_t(index)] == 0) return clear;
     std::array<int, 7> f = *pop_frame(index);
     if (!clear && f[4] == 0) return false;
+    const auto keep = [&](int st) {                                         // the jar works in the stack's own array: what is left there is read after the event
+        auto& slot = stacks_[std::size_t(index)][std::size_t(std::min(depth_[std::size_t(index)], 9))];
+        slot = f; slot[0] = 0; slot[3] = st;                                // (its line by event_query, its state by mode_field)
+    };
     unsigned budget = 0;
     for (;;) {
-        if (leaving() && (mode_request_ & ~0xFFFF) != 0x30000 && (mode_request_ & ~0xFFFF) != 0x50000 && (mode_request_ & ~0xFFFF) != 0x60000) return clear;
+        if (leaving() && (mode_request_ & ~0xFFFF) != 0x30000 && (mode_request_ & ~0xFFFF) != 0x50000 && (mode_request_ & ~0xFFFF) != 0x60000) { keep(f[3]); return clear; }
         if (++budget > 20000) fail("event_command_budget");
         switch (f[3]) {
         case 0: f[3] = 1; continue;
@@ -1491,6 +1495,7 @@ bool Field::run_event(int index, bool clear) {                              // m
         }
         case 5: {
             if (depth_[std::size_t(index)] > 0) { f = *pop_frame(index); f[3] = 1; continue; }
+            keep(5);
             return clear;
         }
         default: f[3] = 1; continue;

@@ -260,7 +260,7 @@ void Field::mode_field(const Input& in) {                                   // m
             if (row != -1) { queue(7, row); stay = false; }
         } else if (!leaving()) {
             const std::size_t owner = std::size_t(std::clamp(mode_owner_, 0, int(depth_.size()) - 1));
-            stay = !depth_.empty() && ((depth_[owner] > 0 && stacks_[owner][0][3] == 3) || depth_[owner] > 1);
+            stay = !depth_.empty() && (stacks_[owner][0][3] == 3 || depth_[owner] > 1);   // also for an event that was stopped while it waited
         }
         if (!stay) set_mode_request(0x20000, 0);
     }

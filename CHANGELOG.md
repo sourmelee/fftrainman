@@ -7,6 +7,9 @@ canonical version is `VERSION` (mirrored in `CMakeLists.txt` and
 
 ## [Unreleased]
 
+### Fixed
+- An event that is stopped while it waits still counts as waiting for the scene's lock, and scripts read the line where an event ended: the original works in the stack's own array. Found in rebuilt chapters 9 and 10 against the original program.
+
 ## [0.0.36] - 2026-12-25
 
 ### Added
