@@ -7,6 +7,17 @@ canonical version is `VERSION` (mirrored in `CMakeLists.txt` and
 
 ## [Unreleased]
 
+## [0.0.39] - 2026-12-25
+
+### Added
+- **The game in English**: story, names, menus, shops, battles, help and name entry, with the texts of the Android version from your own `main.obb`. Story select > Rebuild the lost chapters > *English texts only* makes
+  `english.ftlang` in some seconds; Options > Language: English uses it. Japanese stays the default and equals the original as before. See [ENGLISH.md](docs/trainman/ENGLISH.md).
+- Saves work in both languages.
+
+### Fixed
+- A battle that began while the game drew fewer frames than it played (a slow machine, a window being moved) could crash: the picture that the transition starts from was never drawn.
+- The rebuilder makes door files that keep their own dump's battle pictures, whatever was built before them, and the Dancer chapter shows its name on the title.
+
 ## [0.0.38] - 2026-12-25
 
 ### Added

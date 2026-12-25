@@ -1,4 +1,4 @@
-# FFTrainman v0.0.38
+# FFTrainman v0.0.39
 
 Independent preservation engine for Final Fantasy Legends Mobile (DoJa).
 It reads your own recovered JAR and scratchpads natively and offers a walkable field
@@ -24,7 +24,8 @@ Scene export is disabled with the option. See [the contract](HANDOFF.md#reviewed
 Ready-made Windows and Linux builds: [Releases](https://github.com/sourmelee/fftrainman/releases)
 (bring your own chapter `.sp` files and `Final_Fantasy_Legends.jar`; see `README-RELEASE.txt` in the
 package). **The nine lost chapters** can be rebuilt from your own Android `main.obb` and the known `.sp` dumps:
-Title > Story select > Rebuild the lost chapters ([how](docs/trainman/LOST_CHAPTERS.md)). To build it yourself: [BUILDING.md](BUILDING.md).
+Title > Story select > Rebuild the lost chapters ([how](docs/trainman/LOST_CHAPTERS.md)).
+**In English**: the same window makes a language pack from your Android version ([how](docs/trainman/ENGLISH.md)). To build it yourself: [BUILDING.md](BUILDING.md).
 
 On the prepared Windows checkout (built with SDL2, see [BUILD.md](docs/trainman/BUILD.md)):
 
@@ -66,7 +67,7 @@ menu, cancel); C the left soft key (volume, save points, sorting); Q and E the p
 ## Ground rules
 
 Portable C++17, Windows first, SDL2 behind a hardware-independent renderer. Japanese
-and original episodic behavior are defaults; English menu labels are available.
+and original episodic behavior are defaults; [English](docs/trainman/ENGLISH.md) is an option.
 Android restoration is opt-in. The latest recoverable DoJa release of each chapter is
 canonical, with documented earlier differences preserved. Retail files, prepared
 bundles and captured screens stay local and must never be committed.

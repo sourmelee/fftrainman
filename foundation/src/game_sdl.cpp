@@ -13,6 +13,7 @@
 #include "trainman/mobile_logo.hpp"
 #include "trainman/mobile_menu.hpp"
 #include "trainman/mobile_saves.hpp"
+#include "trainman/language.hpp"
 #include "trainman/launch.hpp"
 #include "trainman/mobile_shelf.hpp"
 #include "trainman/mobile_screen_change.hpp"
@@ -129,6 +130,27 @@ constexpr int prototype_member = 4;
 constexpr SDL_Rect picture{0, 0, 240, 320};
 constexpr int strip_height = 16;
 
+// Two captions of icon_all.bmp are drawn words (ジョブアビリティ, アビリティ): the English ones are put in their place.
+void small_words(Image& im, int x, int y, int w, const char* text) {
+    static const std::map<char, std::array<std::uint8_t, 6>> letters = {
+        {'A', {6, 9, 15, 9, 9, 9}}, {'B', {14, 9, 14, 9, 9, 14}}, {'I', {14, 4, 4, 4, 4, 14}}, {'J', {1, 1, 1, 1, 9, 6}},
+        {'L', {8, 8, 8, 8, 8, 15}}, {'O', {6, 9, 9, 9, 9, 6}}, {'T', {31, 4, 4, 4, 4, 4}}, {'Y', {17, 10, 4, 4, 4, 4}}};
+    if (x + w > int(im.width) || y + 8 > int(im.height)) return;
+    std::uint32_t ink = 0;
+    const auto at = [&](int i, int j) -> std::uint32_t& { return im.pixels[std::size_t(y + j) * im.width + std::size_t(x + i)]; };
+    for (int j = 0; j < 8; ++j) for (int i = 0; i < w; ++i) {
+        if ((at(i, j) >> 24) && (at(i, j) & 0xFFFFFF) > (ink & 0xFFFFFF)) ink = at(i, j);
+        at(i, j) = 0;
+    }
+    for (int px = 0; *text; ++text) {
+        const auto it = letters.find(*text);
+        if (it == letters.end()) { px += 4; continue; }
+        const int n = *text == 'T' || *text == 'Y' ? 5 : 4;
+        for (int j = 0; j < 6; ++j) for (int i = 0; i < n; ++i)
+            if ((it->second[std::size_t(j)] >> (n - 1 - i) & 1) && px + i < w) at(px + i, j + 1) = ink;
+        px += n + 1;
+    }
+}
 class App {
 public:
     explicit App(const Config& config)
@@ -150,16 +172,18 @@ public:
         }
         try { tables_ = mdata::read_tables(*home_->chapter); } catch (const std::exception&) {}
         use_sound();
+        find_language();
         if (!cfg_.jar.empty())
             for (const auto& m : doja::read_zip(doja::read_local_file(cfg_.jar, 8 << 20)))
-                if (m.name == "sysmes.dat" && m.valid) system_ = doja::assets::system_messages(m.data);
+                if (m.name == "sysmes.dat" && m.valid) system_japanese_ = doja::assets::system_messages(m.data);
                 else if (m.name == "icon_all.bmp" && m.valid) {
-                    if (const auto ix = doja::assets::decode_indexed(m.data.data(), m.data.size())) icons_ = doja::assets::render_indexed(*ix);
+                    if (const auto ix = doja::assets::decode_indexed(m.data.data(), m.data.size())) icons_japanese_ = doja::assets::render_indexed(*ix);
                 } else if ((m.name == "se_logo.bmp" || m.name == "matrix.bmp") && m.valid) {
                     if (const auto ix = doja::assets::decode_indexed(m.data.data(), m.data.size())) logos_[m.name == "matrix.bmp"] = doja::assets::render_indexed(*ix);
                 } else if (m.name == "btl_system.bmp" && m.valid) {
                     if (const auto ix = doja::assets::decode_indexed(m.data.data(), m.data.size())) btl_system_ = doja::assets::render_indexed(*ix);
                 }
+        apply_language();
     }
     int run();
 private:
@@ -187,13 +211,17 @@ private:
     void take_story(std::shared_ptr<const mshelf::Cartridge>);   // another chapter is the one that is played
     void rebuild_chapters();                                // starts the converter that makes the lost chapters
     std::string remembered() const;
+    std::filesystem::path pack_file_;
+    std::filesystem::file_time_type pack_time_{};
     std::shared_ptr<const mshelf::Cartridge> owner(const save::Game&);   // the file a slot belongs to, null = none here
     std::vector<std::shared_ptr<const mshelf::Cartridge>> stories_;
     std::string dump_label(const std::string& name, int slot, const doja::Bytes& image) const;
     doja::Bytes image_of(const save::Game&);
     std::filesystem::path saves_;
     save::Options options_;
-    std::vector<std::string> system_;
+    std::vector<std::string> system_japanese_, system_;       // the jar's sysmes.dat, and as it is shown
+    void find_language();                                     // the pack (.ftlang) in the folders
+    void apply_language();                                    // after a change of options_.language
     std::optional<mdata::Tables> tables_;
 
     SDL_Window* window_ = nullptr;
@@ -201,7 +229,7 @@ private:
     std::map<std::string, Texture> panels_, lines_;
     Image title_{256, 336, 0xFFFFFFFFu};           // the jar's 256 x 336 title picture (t.a(0))
     std::uint32_t title_text_ = 0xFF000000u;       // record field 939 (j.ab)
-    std::optional<Image> icons_;                   // icon_all.bmp from the jar (j.a[0])
+    std::optional<Image> icons_japanese_, icons_;                   // icon_all.bmp from the jar (j.a[0])
     std::optional<Image> btl_system_;              // btl_system.bmp from the jar (j.a[1])
     std::array<std::optional<Image>, 2> logos_;    // se_logo.bmp, matrix.bmp from the jar (j.a[2], [4])
     mui::Logo logo_;                               // class_20's state 0
@@ -397,7 +425,7 @@ std::string App::slot_label(int slot) const {
     text += "\n   ";
     if (p && !p->map_name.empty()) {                                        // the original's place name (class_10.field_292)
         std::snprintf(detail, sizeof detail, "  %u:%02u", minutes / 60, minutes % 60);
-        text += p->map_name;
+        text += lang::tr(lang::place, p->map_name);
     }
     text += detail;
     return text;
@@ -428,7 +456,7 @@ std::string App::dump_label(const std::string& name, int slot, const doja::Bytes
     if (!p) return name;
     char time[32];
     std::snprintf(time, sizeof time, "%d:%02d", p->seconds / 3600, p->seconds / 60 % 60);
-    return name + (slot < 0 ? std::string() : " #" + std::to_string(slot + 1)) + (p->is_clear() ? tr("  クリア", "  cleared") : "") + "\n   " + p->map_name + "  " + time;
+    return name + (slot < 0 ? std::string() : " #" + std::to_string(slot + 1)) + (p->is_clear() ? tr("  クリア", "  cleared") : "") + "\n   " + lang::tr(lang::place, p->map_name) + "  " + time;
 }
 // A native slot as the original's slot image. A v3 file has none: it is made from the stored
 // state when the chapter it belongs to lies beside this one.
@@ -488,6 +516,26 @@ void App::open_rows(Mode mode) {
     mode_ = mode; cursor_ = 0;
 }
 
+void App::find_language() {
+    std::error_code ec;
+    std::filesystem::path found;
+    for (const auto& folder : shelf_.folders())
+        for (const auto& entry : std::filesystem::directory_iterator(folder.empty() ? std::filesystem::path(".") : folder, ec))
+            if (entry.path().extension() == ".ftlang" && (found.empty() || entry.path() < found)) found = entry.path();
+    if (found == pack_file_ && (found.empty() || std::filesystem::last_write_time(found, ec) == pack_time_)) return;
+    pack_file_ = found;
+    pack_time_ = found.empty() ? std::filesystem::file_time_type{} : std::filesystem::last_write_time(found, ec);
+    try { lang::load(found.empty() ? nullptr : std::make_shared<const lang::Pack>(doja::read_local_file(found, 16 << 20))); }
+    catch (const std::exception&) { lang::load(nullptr); }
+}
+void App::apply_language() {
+    lang::use(options_.language != 0);
+    icons_ = icons_japanese_;
+    if (icons_ && lang::active()) { small_words(*icons_, 96, 40, 62, "JOB ABILITY"); small_words(*icons_, 96, 48, 40, "ABILITY"); }
+    system_ = system_japanese_;
+    for (auto& t : system_) t = lang::tr(lang::system, t);
+    if (world_) world_->change_language();
+}
 std::string App::remembered() const {
     try { const auto b = doja::read_local_file(saves_ / "chapter.txt", 1024); return std::string(b.begin(), b.end()); } catch (const std::exception&) { return {}; }
 }
@@ -502,6 +550,8 @@ std::shared_ptr<const mshelf::Cartridge> App::owner(const save::Game& game) {
 }
 void App::open_stories() {
     shelf_.refresh();                                                     // files may have come since
+    find_language();
+    apply_language();
     stories_ = shelf_.stories();
     rows_.clear();
     cursor_ = 0;
@@ -661,6 +711,7 @@ void App::load_slot(int slot) {
         world_->state.home_page = world_->state.page = field::page_of(here().id());
         if (game->image.empty()) world_->state.bank5_variables = {here().id(), here().id()};   // v3 files left them at 0
         world_->party = game->party;
+        for (auto& m : world_->party.members) m.name = lang::shown_name(m.name);
         world_->dungeon() = game->dungeon;
         world_->request_map(game->map, game->layer, game->x, game->y, game->facing, 2);   // the continue load (method_189 mode 2)
         play_ticks_ = game->ticks;
@@ -792,7 +843,7 @@ void App::press_options(Key key) {
         case 1: options_.fullscreen = !options_.fullscreen; break;
         case 2: options_.show_help = !options_.show_help; break;
         case 3: options_.soft_keys = !options_.soft_keys; break;
-        case 4: options_.language = options_.language ? 0 : 1; break;
+        case 4: options_.language = options_.language ? 0 : 1; apply_language(); break;
         case 5: options_.volume = (options_.volume + 4 + step) % 4; apply_volume(); break;   // as soft key 1 in the jar (method_35)
         default: break;
         }
@@ -1177,7 +1228,7 @@ void App::draw_options() {
         std::string(tr("フルスクリーン: ", "Fullscreen: ")) + (options_.fullscreen ? tr("オン", "on") : tr("オフ", "off")),
         std::string(tr("操作ヘルプ: ", "Help panel: ")) + (options_.show_help ? tr("オン", "on") : tr("オフ", "off")),
         std::string(tr("ソフトキー表示: ", "Soft key labels: ")) + (options_.soft_keys ? tr("オン", "on") : tr("オフ", "off")),
-        std::string("言語 / Language: ") + (options_.language ? "English" : "日本語"),
+        std::string("言語 / Language: ") + (!options_.language ? "日本語" : lang::loaded() ? "English" : "English (menus only)"),
         std::string(tr("音量: ", "Volume: ")) + (mixer_ ? std::to_string(std::array<int, 4>{0, 33, 66, 100}[std::size_t(std::clamp(options_.volume, 0, 3))]) : tr("(snd.dat なし)", "(no snd.dat)")),
         tr("もどる", "Back"),
     };

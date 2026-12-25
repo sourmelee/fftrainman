@@ -1,5 +1,6 @@
 // The Mobile menus' logic (class_5.method_87 and its screens, class_20's lists and dialog);
 // see mobile_menu.hpp. Method and field numbers in comments are the decompile's.
+#include "trainman/language.hpp"
 #include "trainman/mobile_menu.hpp"
 #include <algorithm>
 #include <climits>
@@ -56,6 +57,14 @@ Menu::Menu(mfield::Field& field, mui::JarImages jar)
             const std::size_t len = std::min<std::size_t>(std::size_t(u8()), h.size() - p);
             topic.push_back(doja::assets::cp932_to_utf8(h.data() + p, len));
             p += len;
+        }
+        if (lang::active()) {                                               // another language has other lines: the topic as a whole
+            std::string all;
+            for (const auto& line : topic) all += line;
+            if (const auto* t = lang::loaded()->find(lang::help, all)) {
+                topic.clear();
+                for (std::size_t s = 0; s <= t->size();) { const auto e = std::min(t->find('\n', s), t->size()); topic.push_back(t->substr(s, e - s)); s = e + 1; }
+            }
         }
         help_.push_back(std::move(topic));
     }
@@ -1763,15 +1772,17 @@ bool Menu::party_screen() {
 // ------------------------------------------------------------------------------- 15: a name
 void Menu::name_reset() {
     f129.fill(std::string());
+    name_length_ = lang::active() ? 9 : 5;
     const auto chars = characters(f133);
     f131 = int(chars.size());
-    for (std::size_t k = 0; k < chars.size() && k < 5; ++k) f129[k] = chars[k];
-    if (f131 >= 5) f131 = 4;
+    for (std::size_t k = 0; k < chars.size() && k < std::size_t(name_length_); ++k) f129[k] = chars[k];
+    if (f131 >= name_length_) f131 = name_length_ - 1;
 }
 void Menu::name_table(int hiragana) {
     for (auto& row : f130) row.fill(0);
+    static constexpr const char* latin[10] = {"ABCDEFGHIJ", "KLMNOPQRST", "UVWXYZ", "abcdefghij", "klmnopqrst", "uvwxyz", "0123456789", "'-.!?", "", ""};
     for (std::size_t r = 0; r < 10; ++r) {
-        const auto chars = characters(sys(int(r) + 213));
+        const auto chars = characters(lang::active() ? std::string(latin[r]) : sys(int(r) + 213));
         for (std::size_t c = 0; c < chars.size() && c < 10; ++c) {
             int cp = code_point(chars[c]);
             if (hiragana == 1 && cp >= 12449 && cp <= 12531) cp -= 96;
@@ -1779,6 +1790,7 @@ void Menu::name_table(int hiragana) {
         }
     }
     for (std::size_t c = 5; c < 10; ++c) { f130[7][c] = -1; f130[8][c] = c < 8 ? -2 : -3; f130[9][c] = c < 8 ? -4 : -5; }
+    if (lang::active()) for (std::size_t c = 5; c < 10; ++c) f130[8][c] = 0;   // one table of letters
 }
 bool Menu::name_screen() {
     if (f100 == 1) {
@@ -1797,10 +1809,10 @@ bool Menu::name_screen() {
         else if (key == -2 || key == -3) { name_table(key == -3); f136 = true; }
         else if (key == -4) erase = true;
         else if (key == -5) accept = true;
-        else if (f131 < 5) {
+        else if (f131 < name_length_) {
             se(1);
             f129[std::size_t(f131)] = utf8(key);
-            if (++f131 >= 5) { --f131; f97[3] = 8; f97[4] = 9; }
+            if (++f131 >= name_length_) { --f131; f97[3] = 8; f97[4] = 9; }
         }
     }
     if (accept) {
@@ -1808,7 +1820,7 @@ bool Menu::name_screen() {
         else {
             se(1);
             f132.clear();
-            for (std::size_t k = 0; k < 5 && !f129[k].empty(); ++k) f132 += f129[k];
+            for (std::size_t k = 0; k < std::size_t(name_length_) && !f129[k].empty(); ++k) f132 += f129[k];
             ask(1, f132 + sys(212), 101, 2, true);
             dialog_.sound = 2;
             f100 = 1;

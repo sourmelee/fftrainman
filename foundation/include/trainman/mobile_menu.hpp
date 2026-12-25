@@ -122,7 +122,8 @@ private:
     std::array<int, 20> f122{};
     int f123 = 0, f124 = 0, f125 = 0, f126 = 0;
     int f128 = 0;
-    std::array<std::string, 5> f129;
+    std::array<std::string, 9> f129;                        // five letters; nine half-width ones in another language (ENHANCEMENT)
+    int name_length_ = 5;
     std::array<std::array<int, 10>, 10> f130{};
     int f131 = 0;
     std::string f132, f133, f135;

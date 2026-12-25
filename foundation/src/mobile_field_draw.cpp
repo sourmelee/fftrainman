@@ -2,6 +2,7 @@
 // JVM-verified models: field_layers (cells, scroll), field_charas (order, positions, alpha),
 // field_text (message window), sentence/_box (text boxes), field_screen (fades).
 // Fonts and window corners are FFTrainman's (ENHANCEMENT): PixelMplus 12 and drawn frames.
+#include "trainman/language.hpp"
 #include "trainman/mobile_field.hpp"
 #include <algorithm>
 #include <cmath>
@@ -716,11 +717,17 @@ struct Draw {
 
 void Field::draw(Image& screen, const field::PanelFont& font) const {
     if (screen.width != 240 || screen.height != 320) screen = Image(240, 320, 0xFF000000u);
+    const auto first_picture = [&] {
+        if (blur_[0].width != 240) blur_[0] = Image(240, 320, 0xFF000000u);
+        draw_field(blur_[0], font, false);
+        blur_ready_ = true;
+    };
+    if (mode_ != 262145) blur_ready_ = false;
     if ((mode_ & ~0xFFFF) == 0x40000) {
         if (mode_ == 262144 && encounter_[0] != 0) {                        // the picture the transition works on: the field without the player
-            if (blur_[0].width != 240) blur_[0] = Image(240, 320, 0xFF000000u);
-            draw_field(blur_[0], font, false);
+            first_picture();
         } else if (mode_ == 262145) {
+            if (!blur_ready_) first_picture();                              // that frame was not shown: a slow machine draws fewer frames than it plays
             Draw d{*this, font, Canvas{screen}};
             d.cv.reset();
             d.transition();
@@ -759,7 +766,7 @@ void Field::draw_field(Image& screen, const field::PanelFont& font, bool player)
     d.minimap();
     if (show_name_) {
         d.frame(8, 4, 224, 28);
-        std::string name = map_name_;
+        std::string name = lang::tr(lang::place, map_name_);
         name.erase(std::remove(name.begin(), name.end(), '\n'), name.end());
         d.string(name, 120 - d.width(name) / 2, 12);
     }

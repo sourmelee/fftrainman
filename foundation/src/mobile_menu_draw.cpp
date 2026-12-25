@@ -1,6 +1,7 @@
 // The Mobile menus' pictures (class_5.method_135 and class_20's layout records, method_957..967),
 // from FFOracle's jar-verified model ffd/mobile/menu_text.py. A screen paints its still parts into
 // an off-screen image when field_136 asks, then copies it and paints the moving parts.
+#include "trainman/language.hpp"
 #include "trainman/mobile_menu.hpp"
 #include <algorithm>
 #include <cstdlib>
@@ -333,7 +334,7 @@ struct MenuDraw {
         const auto& s = m.t_.magic.at(std::size_t(id));
         color(white);
         text(s.name, x + 12, y + 6, 9);
-        if (s.f150 > 0 && s.f150 <= 3) text(m.sys(136 + s.f150 - 1) + "ＬＶ" + m.sys(230 + s.f151), x + 12, y + 22, 9);
+        if (s.f150 > 0 && s.f150 <= 3) text(m.sys(136 + s.f150 - 1) + (lang::active() ? " LV" : "ＬＶ") + m.sys(230 + s.f151), x + 12, y + 22, 9);
         else if (s.f150 == 16)
             for (const auto& r : m.t_.sec6) if (r.f439 == id) {                         // a spell two members cast together
                 const std::string a = recipe_part(r.f441[0], r.f441[1]), b = recipe_part(r.f441[2], r.f441[3]);
@@ -400,7 +401,8 @@ struct MenuDraw {
             color(white);
             m.u_int_[0] = m.gil();
             L(62, 64);
-            m.u_str_[0] = m.field_.map_name();
+            m.u_str_[0] = lang::tr(lang::place, m.field_.map_name());
+            if (lang::active()) m.u_str_[0] = lang::wrap(m.u_str_[0], 14);
             R(61);
             m.f136 = false;
         }
@@ -1049,8 +1051,9 @@ struct MenuDraw {
         R(406);
         const int nx = P(406, 2) + 20, ny = P(406, 3) - 6;
         color(white);
-        for (int k = 0; k < 5; ++k) { const auto& s = m.f129[std::size_t(k)]; if (s.empty()) text("＿", nx + k * 12, ny + 2, 9); else text(s, nx + k * 12, ny, 9); }
-        const int ax = nx + std::min(m.f131, 4) * 12 + 2, a = 64 + ((m.f95 >> 3 & 1) << 4);
+        const int n = m.name_length_, pitch = n > 5 ? 7 : 12;
+        for (int k = 0; k < n; ++k) { const auto& s = m.f129[std::size_t(k)]; if (s.empty()) text(n > 5 ? "_" : "＿", nx + k * pitch, ny + 2, 9); else text(s, nx + k * pitch, ny, 9); }
+        const int ax = nx + std::min(m.f131, n - 1) * pitch + (n > 5 ? -1 : 2), a = 64 + ((m.f95 >> 3 & 1) << 4);
         icon(ax, ny - 9, a + 8, 0, 8, 6);
         icon(ax, ny + 16, a, 0, 8, 6);
     }

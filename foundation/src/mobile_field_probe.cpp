@@ -1,5 +1,6 @@
 // Headless run of the Mobile field from a start map. Prints map changes, errors and counts;
 // optionally writes frames as BMP. Diagnostic only: output contains no game text.
+#include "trainman/language.hpp"
 #include "trainman/mobile_menu.hpp"
 #include <cstdio>
 #include <filesystem>
@@ -30,6 +31,7 @@ int main(int argc, char** argv) {
             if (m.name == "sysmes.dat" && m.valid) sys = doja::assets::system_messages(m.data);
             else if (m.name == "icon_all.bmp" && m.valid) { if (auto ix = doja::assets::decode_indexed(m.data.data(), m.data.size())) icon_all = doja::assets::render_indexed(*ix); }
             else if (m.name == "btl_system.bmp" && m.valid) { if (auto ix = doja::assets::decode_indexed(m.data.data(), m.data.size())) btl_system = doja::assets::render_indexed(*ix); }
+        lang::from_environment(sys);
         const auto names = doja::assets::field_names(chapter);
         const field::PanelFont font(doja::read_local_file(std::filesystem::u8path(argv[3]), 8 << 20));
         const int map = argc > 4 ? std::atoi(argv[4]) : 0, ticks = argc > 5 ? std::atoi(argv[5]) : 3000;

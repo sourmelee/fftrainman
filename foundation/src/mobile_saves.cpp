@@ -1,4 +1,5 @@
 // class_20.method_1088..1099 and class_10.method_183..185. See the header.
+#include "trainman/language.hpp"
 #include "trainman/mobile_saves.hpp"
 #include <algorithm>
 #include <stdexcept>
@@ -75,7 +76,7 @@ void read_member(mparty::Progression& prog, mparty::MemberStatus& m, const Bytes
 }
 void write_member(const mparty::MemberStatus& m, Bytes& b, std::size_t at, int cap_base) {
     const std::size_t o = member_base + at;
-    put_text(b, o, m.name);
+    put_text(b, o, lang::stored_name(m.name));
     p8(b, o + 11, m.job | m.row << 7);
     p32(b, o + 12, m.exp);
     int v = m.mp << 14 | m.hp;

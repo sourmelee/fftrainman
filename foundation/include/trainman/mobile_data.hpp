@@ -96,6 +96,7 @@ struct Tables {
 int data_version(const Bytes& boot);
 Tables read_tables(const doja::assets::Chapter&);
 Tables read_tables(const Bytes& boot);
+void translate(Tables&);                // names and descriptions in the language in use (trainman/language.hpp)
 
 // One CRC per record over every field in read order (verification against FFOracle).
 std::vector<std::uint32_t> record_signatures(const Tables&, const std::string& table);

@@ -3,6 +3,7 @@
 // operands), run it FRAMES frames and write each frame as OUT_PREFIX_NN.ppm plus a summary of
 // the actors after setup. The dump comes from the original jar under the JVM oracle
 // (tools/trainman/verify_battle.py); this probe only reads its arguments and writes OUT_PREFIX*.
+#include "trainman/language.hpp"
 #include "trainman/mobile_battle.hpp"
 #include "trainman/mobile_audio.hpp"
 #include "trainman/mobile_sound.hpp"
@@ -65,7 +66,7 @@ int main(int argc, char** argv) {
     if (argc < 5) { std::cerr << "usage: trainman_battle_probe CHAPTER.sp STATE.txt FRAMES OUT_PREFIX [JAR] [FONT]\n"; return 2; }
     try {
         const doja::assets::Chapter ch(doja::read_scratchpad(doja::read_local_file(std::filesystem::u8path(argv[1]), doja::scratchpad_limit)));
-        const auto tables = mdata::read_tables(ch);
+        auto tables = mdata::read_tables(ch);
         mparty::GameState g;
         int return_mode = 2;
         std::uint32_t held = 0;
@@ -153,6 +154,8 @@ int main(int argc, char** argv) {
                 if (m.name == "sysmes.dat") sysmes = doja::assets::system_messages(m.data);
                 if (m.name == "btl_system.bmp") if (auto ix = doja::assets::decode_indexed(m.data.data(), m.data.size())) btl_system = doja::assets::render_indexed(*ix);
             }
+        lang::from_environment(sysmes);
+        mdata::translate(tables);
         const field::PanelFont font(doja::read_local_file(argc > 6 ? std::filesystem::u8path(argv[6]) : std::filesystem::path(TRAINMAN_SOURCE_FONT), 8 << 20));
         mbattle::Battle battle(ch, tables, g, rng, {icon_all ? &*icon_all : nullptr, btl_system ? &*btl_system : nullptr, &sysmes});
         battle.return_mode = return_mode;

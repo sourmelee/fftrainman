@@ -89,6 +89,7 @@ public:
     Party party;
     // boot_data record tables, read on first use (synthetic test chapters may lack them).
     const mdata::Tables& tables() const;
+    void change_language();                                                     // after lang::use
     // New Game party state (class_20.method_860 + method_932), jar-verified (verify_party.py).
     void new_game();
     int start_map() const;                                           // class_20.field_943
@@ -233,6 +234,7 @@ private:
     int map_count_ = 0;                 // field_378
     std::optional<Transition> pending_;
     std::optional<UiRequest> ui_;
+    Text raw_text(int bank, int id) const;                      // as the chapter has it
     Text fetch(int bank, int id) const;                         // method_303 with <cha N> names
     std::string error_;
     std::map<int, unsigned> skipped_;
@@ -310,6 +312,7 @@ private:
     std::array<int, 2> encounter_{0, 15};                            // field_432 [0] type, [2] frames
     int transition_ = 0;                                        // field_432[1]
     std::vector<int> star_;                                     // this frame's draws for the star of transition type 2
+    mutable bool blur_ready_ = false;                           // blur_[0] holds the field before this battle
     mutable std::array<Image, 2> blur_;                         // class_0's work images for the blurred transitions
     void draw_field(Image& screen, const field::PanelFont& font, bool player) const;
 

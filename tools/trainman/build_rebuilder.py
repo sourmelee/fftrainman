@@ -18,7 +18,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 DATA = ("approved_ports.json", "approved_ports", "palette_shape_candidates.json", "bridge_titles.json", "custom_palettes.json", "cpk_to_mc.json",
-        "cpk_to_mc_overrides.json", "mc_overrides.json", "sheet_anim.json", "tileset_geometry_rules.json", "tileset_recipes.json", "tileset_candidates", "drafts")
+        "phone_texts.json", "cpk_to_mc_overrides.json", "mc_overrides.json", "sheet_anim.json", "tileset_geometry_rules.json", "tileset_recipes.json", "tileset_candidates", "drafts")
 UNUSED = ("scipy", "matplotlib", "cv2", "pandas", "unicorn", "capstone", "IPython", "pytest", "setuptools", "fontTools", "torch")
 
 

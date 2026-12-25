@@ -1,5 +1,6 @@
 // boot_data record tables (FFOracle ffd/mobile/tables.py, jar-verified). Every read is
 // bounds-checked; a truncated table fails with a named error.
+#include "trainman/language.hpp"
 #include "trainman/mobile_data.hpp"
 #include <sstream>
 
@@ -185,6 +186,14 @@ Tables read_tables(const Bytes& boot) {
 }
 
 Tables read_tables(const doja::assets::Chapter& chapter) { return read_tables(chapter.require("boot_data.dat")); }
+void translate(Tables& t) {
+    if (!lang::active()) return;
+    const auto both = [](auto& list, int section) {
+        for (auto& r : list) { r.name = lang::tr(lang::name + section, r.name); r.description = lang::wrap(lang::tr(lang::description + section, r.description), 36); }
+    };
+    both(t.magic, 1); both(t.abilities, 2); both(t.commands, 3); both(t.items, 4); both(t.jobs, 5);
+    for (auto& m : t.monsters) if (m) m->name = lang::tr(lang::name + 8, m->name);
+}
 
 std::vector<std::uint32_t> record_signatures(const Tables& t, const std::string& which) {
     std::vector<std::uint32_t> out;

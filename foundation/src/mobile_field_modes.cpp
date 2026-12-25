@@ -426,7 +426,7 @@ void Field::extra_command(const Bytes& c) {
     const auto member_at = [&](int id) -> Member& { if (id < 0 || id >= 20) fail("member_out_of_range_" + std::to_string(id)); return party.members[std::size_t(id)]; };
     switch (op) {
     case 0x02:                                                              // the map name window
-        if (c.at(1)) map_name_ = fetch(0, s16(c, 2)).text;
+        if (c.at(1)) map_name_ = expand(raw_text(0, s16(c, 2)).text);        // shown and saved like the maps' own
         show_name_ = true;
         break;
     case 0x05: case 0x33: case 0x45: case 0x46: case 0x47: case 0x48: case 0x49: case 0x4a: case 0x4b: case 0x4c: case 0x4d: case 0x4e:

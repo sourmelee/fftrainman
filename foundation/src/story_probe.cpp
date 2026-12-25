@@ -39,6 +39,7 @@
 // TRAINMAN_STORY_TRACE_AT=tick and TRAINMAN_STORY_TRACE_N=frames (the script commands run),
 // TRAINMAN_STORY_BATTLE_LOG=formation (each change of HP, state and phase),
 // TRAINMAN_STORY_AROUND=1 (the cells around the player at the end).
+#include "trainman/language.hpp"
 #include "trainman/mobile_battle.hpp"
 #include "trainman/mobile_menu.hpp"
 #include "trainman/mobile_shelf.hpp"
@@ -498,6 +499,7 @@ int main(int argc, char** argv) {
         std::vector<std::string> sys;
         for (const auto& m : doja::read_zip(doja::read_local_file(std::filesystem::u8path(argv[2]), 8 << 20)))
             if (m.name == "sysmes.dat" && m.valid) sys = doja::assets::system_messages(m.data);
+        lang::from_environment(sys);
         std::optional<mfield::Field> field;
         const auto text = [&](int bank, int id) {
             mfield::Text t;

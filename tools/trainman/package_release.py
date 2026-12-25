@@ -45,6 +45,9 @@ files. It takes about five minutes. They are new work after the Android version,
 recovered originals; README.txt and report.json beside them say what stands in for
 what. Do not share them: they hold game data.
 
+English: the same window has a button "English texts only". It makes english.ftlang
+from your main.obb in some seconds. Then choose English under Options.
+
 Saves go to a "saves" folder {where}. Saves from versions before 0.0.10 are refused.
 
 Controls: arrow keys / WASD move, Enter / Z / Space confirm, X / Backspace cancel and

@@ -1,7 +1,7 @@
 # FFTrainman handoff
 
 Entry point for anyone continuing FFTrainman, human or agent. Updated 2026-12-25
-for **0.0.38**. Original code is now GPL-3.0-or-later. See [NOTICE.md](NOTICE.md). Rules for changes are in [AGENTS.md](AGENTS.md).
+for **0.0.39**. Original code is now GPL-3.0-or-later. See [NOTICE.md](NOTICE.md). Rules for changes are in [AGENTS.md](AGENTS.md).
 
 ## Reviewed field reference contract
 
@@ -72,7 +72,7 @@ ctest --test-dir build-field -C Release --output-on-failure
 & '.\Run FFTrainman Chapter 1.cmd'   # straight into Lux Village
 ```
 
-Linux also builds and passes all 26 CTest groups (GCC 13, system SDL2 2.30):
+Linux also builds and passes all 27 CTest groups (GCC 13, system SDL2 2.30):
 `cmake -S . -B build -DTRAINMAN_WITH_SDL2=ON && cmake --build build -j && ctest --test-dir build`.
 Use `SDL_VIDEODRIVER=dummy` with `--smoke --replay ... --capture x.bmp` for headless runs.
 
@@ -114,7 +114,13 @@ dirty checkout; use a separate clean clone if the active one has edits.
 - Order: visible bugs, then battles, then audio as a native MFi/MLD synthesizer (snd.dat).
 - Tags cannot be pushed from Claude's environment: releases need a tag pushed by Jack.
 
-## Latest results (0.0.38)
+## Latest results (0.0.39)
+
+- The game can be played in English ([ENGLISH.md](docs/trainman/ENGLISH.md)): a pack keyed by the Japanese text, made by FFOracle's `ffd/bridge/language.py`, looked up in `trainman/language.hpp`. Nothing changes without it.
+  To look at screens: `TRAINMAN_LANGUAGE=english.ftlang` with `verify_menu.py --keep`, the field probe or the battle probe. New system texts that are too long go into FFOracle's `data/phone_texts.json`.
+- Next: a player's test of the rebuilt chapters and of the English texts; pictures with words; French (the pack exists, `tools/bridge.py texts --language fr`, without the phone's own texts). Open: the jar's own save screens, 3D pixels, the server screens.
+
+## Results (0.0.38)
 
 - Players rebuild the lost chapters themselves: Title > Story select > "Rebuild the lost chapters..." starts `rebuilder/chapter_rebuilder` with the folders filled in ([LOST_CHAPTERS.md](docs/trainman/LOST_CHAPTERS.md)). CI packs it from
   FFOracle at `packaging/rebuilder/fforacle.json` (`tools/trainman/build_rebuilder.py`); that commit is separate from the research pin of the verification tools. The packed program writes the same bytes as FFOracle's source (13 of 13 files).

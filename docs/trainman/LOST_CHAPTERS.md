@@ -13,7 +13,8 @@ Dragoon, Memorist, Dancer, Paladin, Ninja, Dusk, the two parts of the Finale and
 
 1. Title > **Story select** > **Rebuild the lost chapters...**. A window opens with the folders filled in; choose `main.obb` (one that lies in the `game` folder is found by itself).
 2. *Rebuild the chapters*. About five minutes. Your files are only read.
-3. Back in FFTrainman the new chapters are in the list, marked as rebuilt.
+3. The English texts come along ([ENGLISH.md](ENGLISH.md)); *English texts only* makes just these.
+4. Back in FFTrainman the new chapters are in the list, marked as rebuilt.
 
 Without the window: `rebuilder/chapter_rebuilder --run --obb main.obb --dumps game --out game`. The same is in FFOracle under *Ports > Lost chapters* and as `tools/bridge.py rebuild`.
 

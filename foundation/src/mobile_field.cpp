@@ -1,5 +1,6 @@
 // Native port of the Mobile field update (class_10). Method names in comments are the
 // decompile's; see docs/trainman/MOBILE_FIELD_RUNTIME.md for evidence and gaps.
+#include "trainman/language.hpp"
 #include "trainman/mobile_field.hpp"
 #include "trainman/sine.hpp"
 #include <algorithm>
@@ -134,8 +135,13 @@ Field::Field(const Chapter& chapter, TextSource text, std::uint64_t seed)
 }
 Field::~Field() = default;
 
+Text Field::raw_text(int bank, int id) const { return text_ ? text_(bank, id) : Text{}; }
 Text Field::fetch(int bank, int id) const {
-    Text t = text_ ? text_(bank, id) : Text{};
+    Text t = raw_text(bank, id);
+    if (bank == 0 && lang::active()) {
+        t.text = lang::tr(lang::story, t.text, chapter_.chapter_id(), id);
+        t.speaker = lang::tr(lang::speaker, t.speaker);
+    }
     t.text = expand(t.text); t.speaker = expand(t.speaker);
     return t;
 }
@@ -1069,14 +1075,19 @@ std::int32_t Field::reference(int target, int p2, int k, int i) {          // me
 }
 
 const mdata::Tables& Field::tables() const {
-    if (!tables_) tables_ = std::make_unique<mdata::Tables>(mdata::read_tables(chapter_));
+    if (!tables_) { tables_ = std::make_unique<mdata::Tables>(mdata::read_tables(chapter_)); mdata::translate(*tables_); }
     return *tables_;
+}
+void Field::change_language() {                                             // the tables keep their place: menus and battles point at them
+    if (tables_) { *tables_ = mdata::read_tables(chapter_); mdata::translate(*tables_); }
+    for (auto& m : party.members) m.name = lang::shown_name(m.name);
 }
 
 void Field::new_game() {
     const auto& t = tables();
     if (chapter_.chapter_id() >= t.chapters.size()) fail("chapter_id_out_of_range");
     mparty::Progression(t, party).new_game(chapter_.require("chara_set.dat"), t.chapters[chapter_.chapter_id()], chapter_.chapter_id());
+    for (auto& m : party.members) m.name = lang::shown_name(m.name);
     state.bank5_variables = {int(chapter_.chapter_id()), int(chapter_.chapter_id())};   // field_987, 988
     state.bank5_flags = 0;
     save_flags = chapters_played = 0;
@@ -1100,6 +1111,7 @@ bool Field::continue_slot(const Bytes& image, int* seconds) {
     msave::Slot s;
     if (!msave::load(image, tables(), chapter_.chapter_id(), party, state, s)) return false;
     take(s);
+    for (auto& m : party.members) m.name = lang::shown_name(m.name);
     if (seconds) *seconds = s.seconds;
     request_map(s.map, s.layer, s.x, s.y, s.dir, 1);                        // class_10.method_177
     return true;
@@ -1110,6 +1122,7 @@ bool Field::start_from(const std::vector<Bytes>& images, bool raise) {
     state.home_page = state.page = field::page_of(chapter_.chapter_id());
     if (raise) msave::raise_level(images, tables(), chapter_.chapter_id(), party);
     take(s);
+    for (auto& m : party.members) m.name = lang::shown_name(m.name);
     request_map(start_map(), -1, 0, 0, 0);                                  // class_10.method_176
     return true;
 }
@@ -1808,7 +1821,8 @@ void Field::update_fade() {
 }
 void Field::set_message(int bank, int id, int pos, int auto_close, int style, int align, int flags, bool paged, bool cont) {
     const int per = std::max(c(111), 1);
-    const Text t = fetch(bank, id);
+    Text t = fetch(bank, id);
+    if (lang::active()) t.text = lang::wrap(t.text, lang::letters);         // three lines a page, as always
     std::vector<std::string> lines;
     std::size_t s = 0;
     for (;;) {
@@ -1891,7 +1905,8 @@ void Field::sentence(const Bytes& rec) {                                    // m
         const bool flag1 = rec.at(14) != 0;
         v[14] = rec.at(15) << 16 | rec.at(16) << 8 | rec.at(17);
         v[15] = rec.at(18) << 16 | rec.at(19) << 8 | rec.at(20);
-        const Text t = fetch(0, s16(rec, 1));
+        Text t = fetch(0, s16(rec, 1));
+        if (lang::active() && v[12] >= 60) t.text = lang::wrap(t.text, v[12] / 6);
         auto& lines = box_lines_[k];
         lines.clear();
         std::size_t s = 0;

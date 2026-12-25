@@ -2,6 +2,7 @@
 // Reimplemented from the research decompile (class_16 / class_17, method numbers in comments)
 // and compared frame by frame with the original jar under FFOracle's JVM oracle
 // (docs/trainman/BATTLE.md). Java int semantics as in mobile_battle_math.
+#include "trainman/language.hpp"
 #include "trainman/mobile_battle.hpp"
 #include "trainman/sine.hpp"
 #include <algorithm>
@@ -548,6 +549,8 @@ void Battle::setup() {                                                    // met
             const std::size_t len = b[p];
             const std::size_t z = std::min(p + 1 + len, b.size());
             bem_.push_back(z == p + 1 + len ? doja::assets::cp932_to_utf8(b.data() + p + 1, len) : std::string());   // new String() fails: ""
+            bem_.back() = lang::tr(lang::battle, bem_.back());
+            if (lang::active() && bem_.back().find('\n') != std::string::npos) bem_.back() = lang::wrap(bem_.back(), 34);   // the window at the bottom
             p += 1 + len;
         }
     }
