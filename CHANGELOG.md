@@ -7,6 +7,10 @@ canonical version is `VERSION` (mirrored in `CMakeLists.txt` and
 
 ## [Unreleased]
 
+## [0.0.43] - 2026-12-26
+
+- Made the revival amount compile with devkitARM's 32-bit long return type.
+
 ## [0.0.42] - 2026-12-26
 
 - Fixed the fallback name layout and tested the visible cursor. Corrected the universal macOS architecture check and 3DS integer portability.

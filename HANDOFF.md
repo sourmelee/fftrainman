@@ -1,7 +1,9 @@
 # FFTrainman handoff
 
 Entry point for anyone continuing FFTrainman, human or agent. Updated 2026-12-26
-for **0.0.42**. Original code is now GPL-3.0-or-later. See [NOTICE.md](NOTICE.md). Rules for changes are in [AGENTS.md](AGENTS.md).
+for **0.0.43**. Original code is now GPL-3.0-or-later. See [NOTICE.md](NOTICE.md). Rules for changes are in [AGENTS.md](AGENTS.md).
+
+0.0.43 fixes template deduction for the New 3DS integer ABI. Revival still consumes one random draw and clamps the result to at least one HP.
 
 0.0.42 verifies the no-layout name screen using the bundled font and exact yellow pixels for OK, I, No and Yes. The name test uses the synthetic chapter only. The 3DS fixes retain the camera mask and wrapped gil limits. The macOS check requires both binary architectures.
 

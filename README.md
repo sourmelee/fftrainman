@@ -1,4 +1,4 @@
-# FFTrainman v0.0.42
+# FFTrainman v0.0.43
 
 [Portable player builds and controls](docs/trainman/PORTS.md) covers macOS, handhelds, consoles and Android.
 During name entry, press End or Shift+Enter for OK, then Up and Enter to confirm Yes.

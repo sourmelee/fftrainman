@@ -1271,7 +1271,7 @@ bool Menu::cast(int id, bool pay_cost) {
             if (m->condition & 128) {
                 if (!(s.f163 & 128)) continue;
                 const int part = m->totals[0] / 16;
-                heal_hp(k, std::max(part + rng.rand(std::max(0, part)), 1));
+                heal_hp(k, std::max<int>(part + rng.rand(std::max(0, part)), 1));
             } else if ((m->condition & 64) && !(s.f163 & 64)) continue;
             const int was = m->condition;
             m->condition &= ~s.f163;
