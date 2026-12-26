@@ -7,6 +7,10 @@ canonical version is `VERSION` (mirrored in `CMakeLists.txt` and
 
 ## [Unreleased]
 
+## [0.0.46] - 2026-12-26
+
+- Give Nintendo workers larger stacks and keep Wii U exception handling separate per thread.
+
 ## [0.0.45] - 2026-12-26
 
 - Use the portable monotonic timer for TLS and verify downloaded bytes from storage before installation.

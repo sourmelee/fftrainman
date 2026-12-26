@@ -1,7 +1,9 @@
 # FFTrainman handoff
 
 Entry point for anyone continuing FFTrainman, human or agent. Updated 2026-12-26
-for **0.0.45**. Original code is now GPL-3.0-or-later. See [NOTICE.md](NOTICE.md). Rules for changes are in [AGENTS.md](AGENTS.md).
+for **0.0.46**. Original code is now GPL-3.0-or-later. See [NOTICE.md](NOTICE.md). Rules for changes are in [AGENTS.md](AGENTS.md).
+
+0.0.46 (ENHANCEMENT, console updater). Give Nintendo workers larger stacks and keep Wii U exception handling separate per thread. No game timing or RNG change.
 
 0.0.45 (ENHANCEMENT, console updater). Use the portable monotonic timer for TLS and verify downloaded bytes from storage before installation. No game timing or RNG change.
 
