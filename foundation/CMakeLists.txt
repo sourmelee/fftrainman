@@ -197,6 +197,8 @@ add_executable(trainman_mobile_screen_change_tests tests/mobile_screen_change_te
 target_link_libraries(trainman_mobile_screen_change_tests PRIVATE trainman_mobile_ui)
 add_test(NAME trainman_mobile_screen_change_contracts COMMAND trainman_mobile_screen_change_tests)
 add_executable(trainman_mobile_menu_tests tests/mobile_menu_tests.cpp)
+target_compile_definitions(trainman_mobile_menu_tests PRIVATE
+  "TRAINMAN_TEST_FONT=\"${CMAKE_CURRENT_SOURCE_DIR}/../third_party/pixelmplus/PixelMplus12-Regular.ttf\"")
 target_link_libraries(trainman_mobile_menu_tests PRIVATE trainman_mobile_menu)
 add_test(NAME trainman_mobile_menu_contracts COMMAND trainman_mobile_menu_tests)
 add_executable(trainman_mobile_field_probe src/mobile_field_probe.cpp)

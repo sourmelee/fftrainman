@@ -8,6 +8,8 @@ on:
       - tools/trainman/*port.sh
       - tools/trainman/cross-unix.sh
       - tools/trainman/build-android.sh
+      - foundation/src/mobile_field.cpp
+      - foundation/src/mobile_menu_draw.cpp
       - packaging/android/**
       - foundation/src/device_sdl.hpp
 permissions:

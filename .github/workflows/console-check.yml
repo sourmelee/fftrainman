@@ -6,6 +6,8 @@ on:
     paths:
       - .github/workflows/console-check.yml
       - tools/trainman/build-console.sh
+      - foundation/src/mobile_field.cpp
+      - foundation/src/mobile_menu_draw.cpp
 permissions:
   contents: read
 jobs:

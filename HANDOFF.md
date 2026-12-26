@@ -1,7 +1,9 @@
 # FFTrainman handoff
 
 Entry point for anyone continuing FFTrainman, human or agent. Updated 2026-12-26
-for **0.0.41**. Original code is now GPL-3.0-or-later. See [NOTICE.md](NOTICE.md). Rules for changes are in [AGENTS.md](AGENTS.md).
+for **0.0.42**. Original code is now GPL-3.0-or-later. See [NOTICE.md](NOTICE.md). Rules for changes are in [AGENTS.md](AGENTS.md).
+
+0.0.42 verifies the no-layout name screen using the bundled font and exact yellow pixels for OK, I, No and Yes. The name test uses the synthetic chapter only. The 3DS fixes retain the camera mask and wrapped gil limits. The macOS check requires both binary architectures.
 
 0.0.41 adds experimental homebrew packages using the pinned FFSeraph SDL platform drivers. The player still runs Mobile code. See PORTS.md for data locations. The test target is compilation and archive validation. No timing or RNG change is intended.
 

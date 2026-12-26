@@ -5,6 +5,7 @@
 // rules read from class_5 / class_20 (docs/trainman/MOBILE_MENU.md); the screens themselves are
 // compared with the original by tools/trainman/verify_menu.py, which needs the game.
 #include "trainman/mobile_menu.hpp"
+#include "trainman/native_scene.hpp"
 #include <iostream>
 #include <stdexcept>
 
@@ -155,12 +156,23 @@ int main() {
         naming.open(request);
         n.frame();
         need(naming.entering_name() && n.get("97", 3) == 8 && n.get("97", 4) == 9, "start on OK");
+        const field::PanelFont font(doja::read_local_file(std::filesystem::u8path(TRAINMAN_TEST_FONT), 8 << 20));
+        doja::assets::Image screen;
+        naming.draw(screen, font);
+        const auto yellow = [&](int x, int y) { return screen.pixels.at(y * 240 + x) == 0xFFFFFF00u; };
+        need(yellow(190, 262) && yellow(218, 277) && yellow(184, 269), "visible OK box and fallback pointer");
         n.tap(down);
         need(n.get("97", 4) == 0, "wrap up to the Latin keyboard without a JAR");
+        naming.draw(screen, font);
+        need(!yellow(190, 262) && yellow(190, 118) && yellow(205, 133), "selection moves from OK to I");
         n.tap(ok);
         n.tap(soft2);
         need(!naming.entering_name() && n.get("1052", 4) == 101, "OK asks for confirmation on No");
+        naming.draw(screen, font);
+        need(yellow(86, 184), "No pointer visible without icon sheet");
         n.tap(up);
+        naming.draw(screen, font);
+        need(yellow(86, 170) && !yellow(86, 184), "Yes pointer moved up a row");
         n.tap(ok);
         n.frame(); n.frame();
         need(!n.open && field.party.members[0].name == "SolI", "Yes accepts the chosen letter and closes name entry");

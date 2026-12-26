@@ -60,7 +60,7 @@ case "$platform" in
   *) echo "Unsupported platform $platform" >&2; exit 2 ;;
 esac
 cmake -S . -B "$build" "${base[@]}" "${args[@]}" '-DCMAKE_CXX_FLAGS_RELEASE=-O2 -DNDEBUG'
-cmake --build "$build" --parallel 4 --target "$target"
+cmake --build "$build" --parallel 4 --target "$target" -- -k 0
 player="$build/foundation/fftrainman_game"
 out="$stage/$folder"
 mkdir -p "$out/game" "$out/licenses"
@@ -90,7 +90,7 @@ case "$platform" in
     install -m 755 "$player" "$out/fftrainman_game"
     install -m 755 packaging/linux/play-fftrainman.sh "$out/FFTrainman.command"
     if [[ $platform == macOS ]]; then
-        lipo -verify_arch arm64 x86_64 "$player"
+        lipo "$player" -verify_arch arm64 x86_64
         codesign --force --sign - "$out/fftrainman_game"
         codesign --verify "$out/fftrainman_game"
     elif [[ $platform == Linux-arm64 || $platform == ROCKNIX ]]; then

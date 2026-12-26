@@ -7,6 +7,10 @@ canonical version is `VERSION` (mirrored in `CMakeLists.txt` and
 
 ## [Unreleased]
 
+## [0.0.42] - 2026-12-26
+
+- Fixed the fallback name layout and tested the visible cursor. Corrected the universal macOS architecture check and 3DS integer portability.
+
 ## [0.0.41] - 2026-12-26
 
 - Added PS3, PS4 and Xbox 360 packages and set C++17 explicitly for SDKs that otherwise select C++20 UTF-8 paths.

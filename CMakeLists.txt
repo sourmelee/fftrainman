@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(FFTrainman VERSION 0.0.41 LANGUAGES CXX)
+project(FFTrainman VERSION 0.0.42 LANGUAGES CXX)
 if(ANDROID)
   enable_language(C)
   set(SDL_SHARED ON CACHE BOOL "" FORCE)

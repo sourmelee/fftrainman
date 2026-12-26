@@ -895,7 +895,7 @@ void Field::update_camera() {                                               // m
     for (int L = 0; L < 2; ++L) {
         scroll_[std::size_t(L + 4)] = scroll_[std::size_t(L)];
         scroll_[std::size_t(L + 6)] = scroll_[std::size_t(L + 2)];
-        const int m = camera_modes[std::min(((flags_ & (L ? 0xC0 : 0xB0)) >> 4) & 15, 12)];
+        const int m = camera_modes[std::min<int>(((flags_ & (L ? 0xC0 : 0xB0)) >> 4) & 15, 12)];
         auto follow = [&](int cur, int span, int pos, int half) {
             if (m == 0) cur = span / 2;
             if (m & 1) cur = pos - half;
@@ -1536,7 +1536,7 @@ void Field::command(const Bytes& c) {                                       // m
     case 0x04: { int v[3]; masked_s16(c, 1, 3, v); state.control_flag(v[0], v[1], v[2]); break; }
     case 0x07: {
         auto& gil = party.gil[std::size_t(party.item_side)];
-        gil = std::min(std::max(wrap32(std::int64_t(gil) + indirect(c.at(1) != 0, s32(c, 2))), 0), 99999999);
+        gil = std::clamp<std::int32_t>(wrap32(std::int64_t(gil) + indirect(c.at(1) != 0, s32(c, 2))), 0, 99999999);
         break;
     }
     case 0x10: case 0x11: {                                                 // member HP / MP (method_488 / 489)

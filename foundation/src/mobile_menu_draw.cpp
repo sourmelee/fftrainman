@@ -1042,18 +1042,24 @@ struct MenuDraw {
         return s;
     }
     void name() {                                                                       // method_147
-        const int x0 = P(403, 2), y0 = P(403, 3);
+        // Incomplete chapters can lack section 15 as well as the JAR. Keep
+        // the labels and their selection boxes on the same fallback grid.
+        const bool layout = s16(0) >= 412 && m.layout_.size() >= 2 + 412 * 12;
+        const int x0 = layout ? P(403, 2) : 0, y0 = layout ? P(403, 3) : 104;
+        const auto key_x = [&](int i) { return x0 + (layout ? P(i, 2) : (i == 409 || i == 411 ? 192 : 132)); };
+        const auto key_y = [&](int i) { return y0 + (layout ? P(i, 3) : (i == 407 ? 128 : i <= 409 ? 144 : 160)); };
         if (m.f136) {
             begin();
             color(white);
-            L(400, 403);
+            if (layout) L(400, 403);
+            else { window(4, 36, 232, 60); window(4, y0, 232, 188); }
             m.u_str_[0] = m.f135;
-            L(404, 405);
+            if (layout) L(404, 405);
             for (int i = 407; i <= 411; ++i) {
                 if ((i == 408 || i == 409) && !m.f130[8][5]) continue;
-                if (m.sys(P(i, 1)).empty()) {
-                    static const char* labels[] = {"Reset", "", "", "Del", "OK"};
-                    text(labels[i - 407], x0 + P(i, 2), y0 + P(i, 3), 9);
+                if (!layout || m.sys(P(i, 1)).empty()) {
+                    static const char* labels[] = {"Reset", "カナ", "かな", "Del", "OK"};
+                    text(labels[i - 407], key_x(i), key_y(i), 9);
                 } else R(i, x0, y0);
             }
             for (int r = 0; r < 10; ++r) for (int c = 0; c < 10; ++c)
@@ -1063,7 +1069,7 @@ struct MenuDraw {
         blit();
         const int key = m.f130[std::size_t(m.f97[4])][std::size_t(m.f97[3])];
         int x, y;
-        if (key < 0) { const int k = 407 + std::abs(key + 1); x = P(k, 2) + x0; y = P(k, 3) + y0; }
+        if (key < 0) { const int k = 407 + std::abs(key + 1); x = key_x(k); y = key_y(k); }
         else { x = x0 + 20 + m.f97[3] * 20 + (m.f97[3] >= 5 ? 12 : 0); y = y0 + 16 + (m.f97[4] << 4); }
         // Outline the active key without hiding the glyph, even on a one-pixel display.
         const int right = std::min(239, x + (key < 0 ? (key == -1 ? 60 : key == -5 || key == -3 ? 26 : 40) : 13));
@@ -1075,8 +1081,8 @@ struct MenuDraw {
         color(white);
         cursor(x - 16, y - 2, 255, true);
         pic_[0] = &m.f143[0];
-        R(406);
-        const int nx = P(406, 2) + 20, ny = P(406, 3) - 6;
+        if (layout) R(406);
+        const int nx = layout ? P(406, 2) + 20 : 32, ny = layout ? P(406, 3) - 6 : 58;
         color(white);
         const int n = m.name_length_, pitch = n > 5 ? 7 : 12;
         for (int k = 0; k < n; ++k) { const auto& s = m.f129[std::size_t(k)]; if (s.empty()) text(n > 5 ? "_" : "＿", nx + k * pitch, ny + 2, 9); else text(s, nx + k * pitch, ny, 9); }
