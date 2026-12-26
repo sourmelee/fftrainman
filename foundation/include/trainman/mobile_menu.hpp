@@ -31,6 +31,7 @@ public:
     // One main-loop frame (the dialog, or method_87, or the closing method_86). False once closed.
     bool update(const Input&);
     bool open() const { return f91_; }
+    bool entering_name() const { return f91_ && f93 == 15 && !dialog_.on && !f92_ && f100 == 0; }
     void draw(Image& screen, const field::PanelFont&);
 
     Want want = Want::none;

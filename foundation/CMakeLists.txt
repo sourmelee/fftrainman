@@ -10,7 +10,17 @@ add_executable(fftrainman src/main.cpp src/checkpoint_demo.cpp)
 target_link_libraries(fftrainman PRIVATE trainman_foundation)
 option(TRAINMAN_WITH_SDL2 "Build SDL2 presentation, local field prototype, and MFi preview playback" OFF)
 if(TRAINMAN_WITH_SDL2)
-  find_package(SDL2 CONFIG REQUIRED)
+  if(NOT TARGET SDL2::SDL2)
+    find_package(SDL2 CONFIG QUIET)
+    if(NOT TARGET SDL2::SDL2 AND TARGET SDL2::SDL2-static)
+      add_library(SDL2::SDL2 ALIAS SDL2::SDL2-static)
+    endif()
+    if(NOT TARGET SDL2::SDL2)
+      find_package(PkgConfig REQUIRED)
+      pkg_check_modules(TRAINMAN_SDL REQUIRED IMPORTED_TARGET sdl2)
+      add_library(SDL2::SDL2 ALIAS PkgConfig::TRAINMAN_SDL)
+    endif()
+  endif()
   target_sources(fftrainman PRIVATE src/mfi_playback_sdl.cpp)
   target_compile_definitions(fftrainman PRIVATE TRAINMAN_HAS_SDL_AUDIO=1)
   target_link_libraries(fftrainman PRIVATE SDL2::SDL2)
@@ -28,29 +38,54 @@ if(TRAINMAN_WITH_SDL2)
   target_link_libraries(fftrainman_field PRIVATE trainman_field trainman_menu trainman_native_field SDL2::SDL2)
   target_compile_definitions(fftrainman_field PRIVATE
     "TRAINMAN_SOURCE_FONT=\"${CMAKE_CURRENT_SOURCE_DIR}/../third_party/pixelmplus/PixelMplus12-Regular.ttf\"")
+  if(WIN32)
+    add_custom_command(TARGET fftrainman_field POST_BUILD
+      COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        $<TARGET_FILE:SDL2::SDL2> $<TARGET_FILE_DIR:fftrainman_field>)
+  endif()
   add_custom_command(TARGET fftrainman_field POST_BUILD
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different
-      $<TARGET_FILE:SDL2::SDL2> $<TARGET_FILE_DIR:fftrainman_field>
     COMMAND ${CMAKE_COMMAND} -E copy_if_different
       ${CMAKE_CURRENT_SOURCE_DIR}/../third_party/pixelmplus/PixelMplus12-Regular.ttf
       ${CMAKE_CURRENT_SOURCE_DIR}/../third_party/pixelmplus/LICENSE_E
       $<TARGET_FILE_DIR:fftrainman_field>)
-  add_executable(fftrainman_game src/game_sdl.cpp src/launch.cpp)
+  if(ANDROID)
+    add_library(fftrainman_game SHARED src/game_sdl.cpp src/launch.cpp)
+    set_target_properties(fftrainman_game PROPERTIES OUTPUT_NAME main)
+  else()
+    add_executable(fftrainman_game src/game_sdl.cpp src/launch.cpp)
+  endif()
+  if(ANDROID OR VITA OR CMAKE_SYSTEM_NAME MATCHES "^(Nintendo3DS|NintendoSwitch|CafeOS)$" OR TRAINMAN_DEVICE)
+    target_compile_definitions(fftrainman_game PRIVATE TRAINMAN_DEVICE)
+  endif()
+  if(CMAKE_SYSTEM_NAME STREQUAL "Nintendo3DS")
+    target_link_libraries(fftrainman_game PRIVATE SDL2::SDL2main)
+    set(smdh "${CMAKE_CURRENT_BINARY_DIR}/FFTrainman.smdh")
+    ctr_generate_smdh(OUTPUT "${smdh}" NAME "FFTrainman" DESCRIPTION "Mobile engine preview" AUTHOR "FFTrainman contributors")
+    ctr_create_3dsx(fftrainman_game OUTPUT "FFTrainman.3dsx" SMDH "${smdh}")
+  elseif(VITA)
+    target_link_options(fftrainman_game PRIVATE -Wl,--whole-archive -lpthread -Wl,--no-whole-archive
+      "-Wl,-T,${TRAINMAN_SDK_HELPERS}/cmake/vita-sce-room.ld")
+  endif()
   target_link_libraries(fftrainman_game PRIVATE trainman_mobile_menu trainman_mobile_field trainman_mobile_battle_runtime trainman_save trainman_mobile_audio SDL2::SDL2)
   target_compile_definitions(fftrainman_game PRIVATE
     "TRAINMAN_SOURCE_FONT=\"${CMAKE_CURRENT_SOURCE_DIR}/../third_party/pixelmplus/PixelMplus12-Regular.ttf\"")
+  if(WIN32)
+    add_custom_command(TARGET fftrainman_game POST_BUILD
+      COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        $<TARGET_FILE:SDL2::SDL2> $<TARGET_FILE_DIR:fftrainman_game>)
+  endif()
   add_custom_command(TARGET fftrainman_game POST_BUILD
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different
-      $<TARGET_FILE:SDL2::SDL2> $<TARGET_FILE_DIR:fftrainman_game>
     COMMAND ${CMAKE_COMMAND} -E copy_if_different
       ${CMAKE_CURRENT_SOURCE_DIR}/../third_party/pixelmplus/PixelMplus12-Regular.ttf
       ${CMAKE_CURRENT_SOURCE_DIR}/../third_party/pixelmplus/LICENSE_E
       $<TARGET_FILE_DIR:fftrainman_game>)
   add_executable(fftrainman_survey src/survey_sdl.cpp)
   target_link_libraries(fftrainman_survey PRIVATE trainman_survey SDL2::SDL2)
-  add_custom_command(TARGET fftrainman_survey POST_BUILD
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different
-      $<TARGET_FILE:SDL2::SDL2> $<TARGET_FILE_DIR:fftrainman_survey>)
+  if(WIN32)
+    add_custom_command(TARGET fftrainman_survey POST_BUILD
+      COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        $<TARGET_FILE:SDL2::SDL2> $<TARGET_FILE_DIR:fftrainman_survey>)
+  endif()
 endif()
 add_executable(trainman_foundation_tests tests/contracts.cpp)
 target_link_libraries(trainman_foundation_tests PRIVATE trainman_foundation)
@@ -191,6 +226,8 @@ target_link_libraries(trainman_mobile_sound_tests PRIVATE trainman_mobile_audio)
 add_test(NAME trainman_mobile_sound_contracts COMMAND trainman_mobile_sound_tests)
 find_package(Python3 3.8 COMPONENTS Interpreter QUIET)
 if(Python3_Interpreter_FOUND)
+  add_test(NAME trainman_rebuilder_provenance COMMAND ${Python3_EXECUTABLE} -B
+    ${CMAKE_CURRENT_SOURCE_DIR}/../tools/trainman/test_build_rebuilder.py)
   add_test(NAME trainman_mfi_preview_contracts COMMAND ${CMAKE_COMMAND} -E env
     "TRAINMAN_APP=$<TARGET_FILE:fftrainman>"
     ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/../tools/trainman/test_mfi_preview.py)

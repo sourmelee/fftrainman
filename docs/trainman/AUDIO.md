@@ -1,5 +1,10 @@
 # Mobile audio recovery and native reader
 
+In 0.0.40 the native MFi synth blends band-limited pulses into selected FM voices,
+with a different duty cycle and envelope for leads, bass and accompaniment. The tests
+measure an isolated synthetic note. This is a timbre approximation, without a sample
+bank or a claim of matching an Android recording. Android audio remains disabled.
+
 The user's authorization permits Android-leftover Mobile audio if it is the complete
 Mobile audio set. **That condition is not met by the supplied Android archives.**
 Android audio is therefore not enabled as a restoration source or default dependency.

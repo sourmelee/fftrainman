@@ -1,4 +1,7 @@
-# FFTrainman v0.0.39
+# FFTrainman v0.0.40
+
+[Portable player builds and controls](docs/trainman/PORTS.md) covers macOS, handhelds, consoles and Android.
+During name entry, press End or Shift+Enter for OK, then Up and Enter to confirm Yes.
 
 Independent preservation engine for Final Fantasy Legends Mobile (DoJa).
 It reads your own recovered JAR and scratchpads natively and offers a walkable field

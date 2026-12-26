@@ -59,7 +59,15 @@ struct MenuDraw {
         mfx::Canvas cv{*g};
         mfx::draw_picture(cv, p, [&](int slot) { return m.sheet_image(slot); });
     }
-    void cursor(int x, int y, int alpha = 255, bool sway = false) { icon(x + (sway && !(m.frame & 8) ? 2 : 0), y, 8, 40, 16, 16, alpha); }
+    void cursor(int x, int y, int alpha = 255, bool sway = false) {
+        if (sway && !(m.frame & 8)) x += 2;
+        if (m.jar_.icon_all) { icon(x, y, 8, 40, 16, 16, alpha); return; }
+        // The hand lives in the optional JAR. Keep a pointer without that sheet.
+        const auto saved = ink;
+        color(yellow);
+        for (int i = 0; i < 6; ++i) fill(x + 6 + i, y + 2 + i, 1, 11 - 2 * i);
+        color(saved);
+    }
     int blink() const { return 64 + 128 * (m.f95 & 1); }
     int beat() const { return m.f95 / 6 % 2; }
 
@@ -387,7 +395,12 @@ struct MenuDraw {
         const int sway = (m.frame & 8) ? 0 : 2;
         if (d.choice == 1) {
             const int y = top + h - 40;
-            for (int k = 0; k < 2; ++k) text(m.sys(k + 1), 100, y + k * 14, 9);
+            for (int k = 0; k < 2; ++k) {
+                const auto label = m.sys(k + 1);
+                color(d.cursor == k + 100 ? yellow : white);
+                text(label.empty() ? (k ? "No" : "Yes") : label, 100, y + k * 14, 9);
+            }
+            color(white);
             cursor(82 - sway, y + (d.cursor - 100) * 14);
         } else icon(215, top + h - 12 - sway, 26, 49, 12, 7);
     }
@@ -1036,7 +1049,13 @@ struct MenuDraw {
             L(400, 403);
             m.u_str_[0] = m.f135;
             L(404, 405);
-            L(407, 411, x0, y0);
+            for (int i = 407; i <= 411; ++i) {
+                if ((i == 408 || i == 409) && !m.f130[8][5]) continue;
+                if (m.sys(P(i, 1)).empty()) {
+                    static const char* labels[] = {"Reset", "", "", "Del", "OK"};
+                    text(labels[i - 407], x0 + P(i, 2), y0 + P(i, 3), 9);
+                } else R(i, x0, y0);
+            }
             for (int r = 0; r < 10; ++r) for (int c = 0; c < 10; ++c)
                 if (const int cp = m.f130[std::size_t(r)][std::size_t(c)]; cp > 0) text(glyph(cp), x0 + 20 + c * 20 + (c >= 5 ? 12 : 0), y0 + 16 + (r << 4), 9);
             m.f136 = false;
@@ -1046,6 +1065,14 @@ struct MenuDraw {
         int x, y;
         if (key < 0) { const int k = 407 + std::abs(key + 1); x = P(k, 2) + x0; y = P(k, 3) + y0; }
         else { x = x0 + 20 + m.f97[3] * 20 + (m.f97[3] >= 5 ? 12 : 0); y = y0 + 16 + (m.f97[4] << 4); }
+        // Outline the active key without hiding the glyph, even on a one-pixel display.
+        const int right = std::min(239, x + (key < 0 ? (key == -1 ? 60 : key == -5 || key == -3 ? 26 : 40) : 13));
+        color(yellow);
+        line(x - 2, y - 2, right, y - 2);
+        line(x - 2, y + 13, right, y + 13);
+        line(x - 2, y - 2, x - 2, y + 13);
+        line(right, y - 2, right, y + 13);
+        color(white);
         cursor(x - 16, y - 2, 255, true);
         pic_[0] = &m.f143[0];
         R(406);

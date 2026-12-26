@@ -1,0 +1,114 @@
+name: Portable player builds
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/ports.yml
+      - tools/trainman/*port.sh
+      - tools/trainman/cross-unix.sh
+      - tools/trainman/build-android.sh
+      - packaging/android/**
+      - foundation/src/device_sdl.hpp
+permissions:
+  contents: read
+jobs:
+  portable:
+    runs-on: ${{ matrix.runner || 'ubuntu-24.04' }}
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: macOS
+            runner: macos-15
+          - platform: FreeBSD-x86_64
+          - platform: FreeBSD-arm64
+          - platform: FreeBSD-x86
+          - platform: Linux-arm64
+          - platform: ROCKNIX
+          - platform: Switch
+            image: devkitpro/devkita64@sha256:82575ea78651b530b2e232bb3799cfd1fe331514e053d5f724bb4b28191fb79d
+          - platform: New-3DS
+            image: devkitpro/devkitarm@sha256:15b79ce75822c289538d8153da5fa7aafe5e6adc32ad8a575a197beca0f0761b
+          - platform: WiiU
+            image: devkitpro/devkitppc@sha256:04bab308c032848c1ca5a09c02b4aaa4d505efd7996aab05b9a4eb15231b2868
+          - platform: PSVita
+          - platform: Android-ARM
+          - platform: Android-Intel
+    env:
+      PLATFORM: ${{ matrix.platform }}
+      IMAGE: ${{ matrix.image }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - if: matrix.platform == 'PSVita' || matrix.platform == 'WiiU'
+        uses: actions/checkout@v5
+        with:
+          repository: sourmelee/ffseraph
+          ref: 00ab0cae6524147fde43ceee3a48f91297b01cff
+          persist-credentials: false
+          path: local/seraph
+          sparse-checkout: |
+            tools
+            cmake
+      - name: Build and verify player archive
+        run: |
+          if [[ -n "$IMAGE" ]]; then
+            docker run --rm -v "$PWD:/workspace" -w /workspace -e PLATFORM "$IMAGE" bash -ec '
+              apt-get update -qq
+              apt-get install -y --no-install-recommends ninja-build zip unzip python3 libdigest-sha-perl
+              DEVKITPRO=/opt/devkitpro bash tools/trainman/build-port.sh "$PLATFORM"
+            '
+          elif [[ "$PLATFORM" == Android-* ]]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'ndk;27.2.12479018' 'platforms;android-34' 'build-tools;34.0.0'
+            sudo apt-get install -y ninja-build
+            ANDROID_NDK="$ANDROID_HOME/ndk/27.2.12479018" bash tools/trainman/build-android.sh "${PLATFORM#Android-}"
+          else
+            if [[ "$PLATFORM" == macOS ]]; then
+              command -v ninja || brew install ninja
+            else
+              sudo apt-get update -qq
+              sudo apt-get install -y ninja-build pkg-config libsdl2-dev zstd imagemagick
+              if [[ "$PLATFORM" == PSVita ]]; then
+                bash local/seraph/tools/fetch_console_sdk.sh vita build/sdk > "$RUNNER_TEMP/sdk.env"
+                source "$RUNNER_TEMP/sdk.env"
+              fi
+            fi
+            bash tools/trainman/build-port.sh "$PLATFORM"
+          fi
+      - uses: actions/upload-artifact@v6
+        with:
+          name: FFTrainman-${{ matrix.platform }}
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 14
+  windows-arm:
+    runs-on: windows-11-vs2026-arm
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          Invoke-WebRequest 'https://github.com/libsdl-org/SDL/releases/download/release-2.30.11/SDL2-2.30.11.tar.gz' -OutFile sdl.tar.gz
+          if ((Get-FileHash sdl.tar.gz).Hash -ne '8b8d4aef2038533da814965220f88f77d60dfa0f32685f80ead65e501337da7f') { throw 'SDL checksum' }
+          tar -xf sdl.tar.gz
+          cmake -S SDL2-2.30.11 -B build/sdl -A ARM64 -DSDL_LIBC=ON -DSDL_SHARED=ON -DSDL_STATIC=OFF -DSDL_TEST=OFF "-DCMAKE_INSTALL_PREFIX=$PWD/local/sdl"
+          cmake --build build/sdl --config Release --target install --parallel 4
+          cmake -S . -B build/arm -A ARM64 -DTRAINMAN_WITH_SDL2=ON "-DCMAKE_PREFIX_PATH=$PWD/local/sdl"
+          cmake --build build/arm --config Release --target fftrainman_game --parallel 4
+          New-Item -ItemType Directory -Path dist/game,dist/licenses -Force
+          Copy-Item build/arm/foundation/Release/fftrainman_game.exe,build/arm/foundation/Release/SDL2.dll,third_party/pixelmplus/PixelMplus12-Regular.ttf,LICENSE,NOTICE.md,docs/trainman/PORTS.md dist/
+          Copy-Item third_party/pixelmplus/LICENSE_E,SDL2-2.30.11/LICENSE.txt dist/licenses/
+          Set-Content dist/game/README.txt 'Copy your .sp files and Final_Fantasy_Legends.jar here.'
+          Set-Content dist/FFTrainman.cmd '@cd /d "%~dp0"', '@if exist game\Final_Fantasy_Legends.jar (fftrainman_game --game game --saves saves --jar game\Final_Fantasy_Legends.jar) else (fftrainman_game --game game --saves saves)'
+      - uses: actions/upload-artifact@v6
+        with:
+          name: FFTrainman-Windows-ARM64
+          path: dist/
+          if-no-files-found: error
+          retention-days: 14

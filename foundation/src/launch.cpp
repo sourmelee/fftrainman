@@ -2,7 +2,7 @@
 #ifdef _WIN32
 #define NOMINMAX
 #include <windows.h>
-#else
+#elif !defined(TRAINMAN_DEVICE)
 #include <cstdlib>
 #include <sys/types.h>
 #include <sys/wait.h>
@@ -23,7 +23,9 @@ std::string quote_argument(const std::string& s) {
     out.append(2 * slashes, '\\');
     return out + '"';
 }
-#ifdef _WIN32
+#if defined(TRAINMAN_DEVICE)
+bool start_program(const std::filesystem::path&, const std::vector<std::string>&) { return false; }
+#elif defined(_WIN32)
 bool start_program(const std::filesystem::path& program, const std::vector<std::string>& arguments) {
     std::wstring line = std::filesystem::u8path(quote_argument(program.u8string())).wstring();
     for (const auto& a : arguments) {

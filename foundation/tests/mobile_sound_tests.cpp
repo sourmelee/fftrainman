@@ -165,6 +165,29 @@ void synth() {
         return peak;
     };
     const double full = level(100), half_level = level(50);
+    // Same isolated test tone with the two lead patches. Check harmonics,
+    // not a recording or a particular device's instrument samples.
+    auto harmonic = [&](unsigned program, int multiple) {
+        auto tone = std::make_shared<msynth::Song>(*bank.song(2, 1));
+        for (auto& action : tone->actions) {
+            action.patch = {0, 3, program - 64};
+            action.gate.key = 69;
+        }
+        msynth::Player player;
+        player.play(tone, 100);
+        std::vector<float> out(2 * 8400);
+        player.render(out.data(), 8400);
+        double re = 0, im = 0;
+        for (int i = 3600; i < 8400; ++i) {
+            const double a = 6.283185307179586 * 440 * multiple * i / msynth::sample_rate;
+            need(std::isfinite(out[2 * i]) && std::abs(out[2 * i]) < 1, "bounded lead voice");
+            re += out[2 * i] * std::cos(a); im += out[2 * i] * std::sin(a);
+        }
+        return std::hypot(re, im) / 4800;
+    };
+    const double fundamental = harmonic(80, 1);
+    need(fundamental > 0.001 && harmonic(80, 3) > fundamental * 0.1, "square lead has odd harmonics");
+    need(harmonic(81, 2) > harmonic(80, 2) + 0.0001, "narrow lead has a distinct second harmonic");
     need(full > 0.01 && std::abs(half_level / full - 0.5) < 1e-6, "presenter volume scales linearly (1..100)");
 }
 }  // namespace

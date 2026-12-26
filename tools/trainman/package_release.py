@@ -54,6 +54,8 @@ Controls: arrow keys / WASD move, Enter / Z / Space confirm, X / Backspace cance
 open the game's menu, C the phone's left soft key (volume, save points, sorting),
 Q / E previous and next member in the menus, P the pause of a battle, Esc / Tab pause menu (save, options, title). Extra command-line options are passed
 through to fftrainman_game (run it with no arguments for the list).
+During name entry, Backspace deletes. End or Shift+Enter selects OK. Press Up
+then Enter to confirm Yes. With the starting name selected, use Enter, Up, Enter.
 
 State of the game (see the repository's README and HANDOFF.md): New Game runs
 Chapter 1 natively - the field and its scripts, battles, the original's menus, shops

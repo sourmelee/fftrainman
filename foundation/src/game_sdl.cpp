@@ -5,8 +5,23 @@
 // (ENHANCEMENT). Play runs the native port of the Mobile field (trainman::mfield): the
 // chapter's real scripts, charas, messages, 2D and 3D views. Battles are not implemented; the
 // shell says so and offers a labelled debug continue. Nothing here is M-VERIFIED.
+#if !defined(__ANDROID__) && !defined(__3DS__)
 #define SDL_MAIN_HANDLED
+#endif
 #include <SDL.h>
+#include "device_sdl.hpp"
+#ifdef __3DS__
+extern "C" {
+unsigned int __stacksize__ = 2 * 1024 * 1024;
+void osSetSpeedupEnable(bool);
+}
+#elif defined(__vita__)
+extern "C" {
+unsigned int sceUserMainThreadStackSize = 2 * 1024 * 1024;
+unsigned int _newlib_heap_size_user = 224 * 1024 * 1024;
+unsigned int _pthread_stack_default_user = 512 * 1024;
+}
+#endif
 #include "trainman/mobile_battle.hpp"
 #include "trainman/mobile_effects.hpp"
 #include "trainman/mobile_field.hpp"
@@ -49,6 +64,21 @@ struct Config {
 };
 Config parse_args(int argc, char** argv) {
     Config c;
+#ifdef TRAINMAN_DEVICE
+    // Loaders can pass their own arguments. Keep writes in our app directory.
+    const auto root = device_root();
+    c.folders.push_back(root / "game");
+    c.saves = root / "saves";
+    const auto jar = root / "game" / "Final_Fantasy_Legends.jar";
+    std::error_code ec;
+    if (std::filesystem::is_regular_file(jar, ec)) c.jar = jar;
+#ifdef __vita__
+    c.font = "app0:/PixelMplus12-Regular.ttf";
+#else
+    c.font = root / "PixelMplus12-Regular.ttf";
+#endif
+    return c;
+#endif
     for (int i = 1; i < argc; ++i) {
         const std::string arg = argv[i];
         if (arg == "--smoke") { c.smoke = true; continue; }
@@ -246,6 +276,7 @@ private:
     Image screen_{240, 320, 0xFF000000u};
 
     Mode mode_ = Mode::title;
+    Pad* pad_ = nullptr;
     Mode after_slots_ = Mode::title;               // where the slot picker came from
     int cursor_ = 0;
     bool running_ = true, focused_ = true, show_help_ = true;
@@ -386,12 +417,16 @@ void App::put_text(const std::string& s, int x, int top, std::uint32_t argb) {
     }
 }
 void App::apply_window() {
+#ifdef TRAINMAN_DEVICE
+    checked(SDL_RenderSetLogicalSize(r_, 240, height()));
+#else
     const int scale = options_.window_scale == 0 ? 2 : options_.window_scale;
     const bool full = (SDL_GetWindowFlags(window_) & SDL_WINDOW_FULLSCREEN_DESKTOP) != 0;
     if (options_.fullscreen != full) checked(SDL_SetWindowFullscreen(window_, options_.fullscreen ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0));
     checked(SDL_RenderSetLogicalSize(r_, 240, height()));
     SDL_SetWindowMinimumSize(window_, 240, height());
     if (!options_.fullscreen) SDL_SetWindowSize(window_, scale * 240, scale * height());
+#endif
     show_help_ = options_.show_help;
 }
 void App::persist_options() {
@@ -937,7 +972,20 @@ std::uint32_t App::held_keys() const {
     if (k[SDL_SCANCODE_LEFT] || k[SDL_SCANCODE_A]) held |= mfield::keys::left;
     if (k[SDL_SCANCODE_RIGHT] || k[SDL_SCANCODE_D]) held |= mfield::keys::right;
     if (k[SDL_SCANCODE_RETURN] || k[SDL_SCANCODE_Z] || k[SDL_SCANCODE_SPACE]) held |= mfield::keys::confirm;
-    if (k[SDL_SCANCODE_X] || k[SDL_SCANCODE_BACKSPACE]) held |= mfield::keys::soft2;
+    const bool naming = mode_ == Mode::menu && menu_ && menu_->entering_name();
+    if (k[SDL_SCANCODE_X] || (!naming && k[SDL_SCANCODE_BACKSPACE])) held |= mfield::keys::soft2;
+    if (naming && k[SDL_SCANCODE_BACKSPACE]) held |= mfield::keys::soft1;
+    if (pad_) {
+        if (pad_->down(SDL_CONTROLLER_BUTTON_DPAD_UP)) held |= mfield::keys::up;
+        if (pad_->down(SDL_CONTROLLER_BUTTON_DPAD_DOWN)) held |= mfield::keys::down;
+        if (pad_->down(SDL_CONTROLLER_BUTTON_DPAD_LEFT)) held |= mfield::keys::left;
+        if (pad_->down(SDL_CONTROLLER_BUTTON_DPAD_RIGHT)) held |= mfield::keys::right;
+        if (pad_->down(SDL_CONTROLLER_BUTTON_A)) held |= mfield::keys::confirm;
+        if (pad_->down(SDL_CONTROLLER_BUTTON_B)) held |= mfield::keys::soft2;
+        if (pad_->down(SDL_CONTROLLER_BUTTON_X)) held |= mfield::keys::soft1;
+        if (pad_->down(SDL_CONTROLLER_BUTTON_LEFTSHOULDER)) held |= 1u << 1;
+        if (pad_->down(SDL_CONTROLLER_BUTTON_RIGHTSHOULDER)) held |= 1u << 3;
+    }
     if (k[SDL_SCANCODE_C] || k[SDL_SCANCODE_TAB]) held |= mfield::keys::soft1;
     if (k[SDL_SCANCODE_Q]) held |= 1u << 1;                                // the phone's 1 and 3: previous / next member, page
     if (k[SDL_SCANCODE_E]) held |= 1u << 3;
@@ -1192,8 +1240,14 @@ void App::draw_soft_keys() {                                               // EN
         return w;
     };
     const std::string left = mui::soft_key_text(shown_.left, options_.language != 0), right = mui::soft_key_text(shown_.right, options_.language != 0);
-    if (!left.empty()) put(left, 6 + put("C", 4, false, 130) + 2, false, 255);
-    if (!right.empty()) put(right, 236 - put("X", 236, true, 130) - 4, true, 255);
+    const bool gamepad = pad_ && pad_->pad;
+    if (mode_ == Mode::menu && menu_ && menu_->entering_name()) {
+        put(gamepad ? "X  DEL" : "Backspace  DEL", 4, false, 255);
+        put(gamepad ? "Y  OK" : "End  OK", 236, true, 255);
+    } else {
+        if (!left.empty()) put(left, 6 + put(gamepad ? "X" : "C", 4, false, 130) + 2, false, 255);
+        if (!right.empty()) put(right, 236 - put(gamepad ? "B" : "X", 236, true, 130) - 4, true, 255);
+    }
 }
 void App::draw_title() {
     drawn_ = {};
@@ -1369,12 +1423,28 @@ void App::handle(const SDL_Event& event) {
             if (mode_ == Mode::story) { const int at = cursor_; open_stories(); cursor_ = std::min(at, int(rows_.size()) - 1); }   // back from the rebuilder
         }
     }
-    if (event.type != SDL_KEYDOWN) return;
+    if (event.type != SDL_KEYDOWN) {
+        const auto mapped = pad_ ? pad_->key(event) : SDLK_UNKNOWN;
+        if (mapped != SDLK_UNKNOWN) {
+            SDL_Event press{};
+            press.type = SDL_KEYDOWN;
+            press.key.keysym.sym = mapped == SDLK_ESCAPE && mode_ == Mode::battle ? SDLK_p : mapped;
+            handle(press);
+        }
+        return;
+    }
     const auto key = event.key.keysym.sym;
     const bool direction_key = key == SDLK_UP || key == SDLK_DOWN || key == SDLK_LEFT || key == SDLK_RIGHT ||
                                key == SDLK_w || key == SDLK_a || key == SDLK_s || key == SDLK_d;
     // Key repeat scrolls menus and option values; in play the held-key poll drives walking.
     if (event.key.repeat && !(direction_key && mode_ != Mode::play && mode_ != Mode::menu)) return;
+    if (mode_ == Mode::menu && menu_ && menu_->entering_name()) {
+        if (key == SDLK_END || (key == SDLK_RETURN && (event.key.keysym.mod & KMOD_SHIFT))) {
+            press(Key::back); // the phone's right soft key is OK here
+            return;
+        }
+        if (key == SDLK_BACKSPACE) { pressed_ |= mfield::keys::soft1; return; }
+    }
     if (key == SDLK_F10) { running_ = false; return; }
     if (key == SDLK_F11) {
         options_.fullscreen = !(SDL_GetWindowFlags(window_) & SDL_WINDOW_FULLSCREEN_DESKTOP);
@@ -1426,6 +1496,11 @@ int App::run() {
     SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "0");
     checked(SDL_Init(SDL_INIT_VIDEO | SDL_INIT_TIMER));
     struct QuitSDL { ~QuitSDL() { SDL_Quit(); } } quit;
+    Pad pad;
+    if (!cfg_.smoke && SDL_InitSubSystem(SDL_INIT_GAMECONTROLLER) == 0) {
+        pad.connect();
+        pad_ = &pad;
+    }
     if (mixer_ && !cfg_.smoke && SDL_InitSubSystem(SDL_INIT_AUDIO) == 0) {   // no device: the sound state still runs
         SDL_AudioSpec want{}, have{};
         want.freq = msynth::sample_rate; want.format = AUDIO_S16SYS; want.channels = 2; want.samples = 1024;
@@ -1433,19 +1508,29 @@ int App::run() {
         if (audio_) SDL_PauseAudioDevice(audio_, 0);
     }
     struct CloseAudio { SDL_AudioDeviceID& d; ~CloseAudio() { if (d) SDL_CloseAudioDevice(d); } } close_audio{audio_};
+#ifdef TRAINMAN_DEVICE
+    SDL_DisplayMode display{};
+    checked(SDL_GetDesktopDisplayMode(0, &display));
+    std::unique_ptr<SDL_Window, decltype(&SDL_DestroyWindow)> window(checked(SDL_CreateWindow(
+        "FFTrainman", 0, 0, display.w, display.h, SDL_WINDOW_FULLSCREEN)), SDL_DestroyWindow);
+    window_ = window.get();
+#else
     const int scale = options_.window_scale == 0 ? 2 : options_.window_scale;
     std::unique_ptr<SDL_Window, decltype(&SDL_DestroyWindow)> window(checked(SDL_CreateWindow(
         (std::string("FFTrainman v") + trainman::version).c_str(), SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
         scale * 240, scale * height(), SDL_WINDOW_RESIZABLE | (cfg_.smoke ? SDL_WINDOW_HIDDEN : SDL_WINDOW_SHOWN))), SDL_DestroyWindow);
     window_ = window.get();
     SDL_SetWindowMinimumSize(window_, 240, height());
+#endif
     SDL_StopTextInput();
     SDL_Renderer* raw = SDL_CreateRenderer(window_, -1, cfg_.smoke ? SDL_RENDERER_SOFTWARE : SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC);
     if (!raw) raw = SDL_CreateRenderer(window_, -1, SDL_RENDERER_SOFTWARE);
     std::unique_ptr<SDL_Renderer, decltype(&SDL_DestroyRenderer)> renderer(checked(raw), SDL_DestroyRenderer);
     r_ = raw;
     checked(SDL_RenderSetLogicalSize(r_, 240, height()));
+#ifndef TRAINMAN_DEVICE
     checked(SDL_RenderSetIntegerScale(r_, SDL_TRUE));
+#endif
     show_help_ = options_.show_help;
     if (options_.fullscreen && !cfg_.smoke) apply_window();
     load_title();
@@ -1513,12 +1598,18 @@ int App::run() {
 } // namespace
 
 int main(int argc, char** argv) {
+#ifdef __3DS__
+    osSetSpeedupEnable(true);
+#endif
     try {
         const Config config = parse_args(argc, argv);
         App app(config);
         return app.run();
     } catch (const std::exception& error) {
         std::cerr << "FFTrainman: " << error.what() << '\n';
+#ifdef TRAINMAN_DEVICE
+        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "FFTrainman", error.what(), nullptr);
+#endif
         return 1;
     }
 }

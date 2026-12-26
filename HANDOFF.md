@@ -1,7 +1,16 @@
 # FFTrainman handoff
 
-Entry point for anyone continuing FFTrainman, human or agent. Updated 2026-12-25
-for **0.0.39**. Original code is now GPL-3.0-or-later. See [NOTICE.md](NOTICE.md). Rules for changes are in [AGENTS.md](AGENTS.md).
+Entry point for anyone continuing FFTrainman, human or agent. Updated 2026-12-26
+for **0.0.40**. Original code is now GPL-3.0-or-later. See [NOTICE.md](NOTICE.md). Rules for changes are in [AGENTS.md](AGENTS.md).
+
+## Portable player and name entry
+
+The 0.0.40 Mobile changes are ENHANCEMENT. See [PORTS.md](docs/trainman/PORTS.md) for SDK builds,
+controls and device checks. The Windows SDL dummy run passed 28 tests. The no-JAR name test selects
+I, accepts SolI via the right soft key and confirms Yes. Isolated synthetic tones exercise the
+lead timbre. No original Mobile execution, game RNG changes or change to the 15 Hz update clock.
+Device playback, controller mappings and timings still need hardware tests. Keep Android audio off.
+The rebuilder now checks the pinned FFOracle checkout before modifying its output.
 
 ## Reviewed field reference contract
 

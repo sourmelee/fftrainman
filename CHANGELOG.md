@@ -7,6 +7,13 @@ canonical version is `VERSION` (mirrored in `CMakeLists.txt` and
 
 ## [Unreleased]
 
+## [0.0.40] - 2026-12-26
+
+- Added a visible name-entry selection, fallback labels, direct OK shortcuts and a delete key.
+- Adjusted Mobile synth timbres with band-limited pulse voices and cheaper modulation envelopes.
+- Added SDL controller input, small-screen scaling, Android touch keys and portable build jobs.
+- Reject a dirty or mismatched FFOracle checkout before packaging the chapter rebuilder.
+
 ## [0.0.39] - 2026-12-25
 
 ### Added

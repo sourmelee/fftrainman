@@ -1780,9 +1780,10 @@ void Menu::name_reset() {
 }
 void Menu::name_table(int hiragana) {
     for (auto& row : f130) row.fill(0);
+    const bool latin_keys = lang::active() || sys(213).empty();
     static constexpr const char* latin[10] = {"ABCDEFGHIJ", "KLMNOPQRST", "UVWXYZ", "abcdefghij", "klmnopqrst", "uvwxyz", "0123456789", "'-.!?", "", ""};
     for (std::size_t r = 0; r < 10; ++r) {
-        const auto chars = characters(lang::active() ? std::string(latin[r]) : sys(int(r) + 213));
+        const auto chars = characters(latin_keys ? std::string(latin[r]) : sys(int(r) + 213));
         for (std::size_t c = 0; c < chars.size() && c < 10; ++c) {
             int cp = code_point(chars[c]);
             if (hiragana == 1 && cp >= 12449 && cp <= 12531) cp -= 96;
@@ -1790,7 +1791,7 @@ void Menu::name_table(int hiragana) {
         }
     }
     for (std::size_t c = 5; c < 10; ++c) { f130[7][c] = -1; f130[8][c] = c < 8 ? -2 : -3; f130[9][c] = c < 8 ? -4 : -5; }
-    if (lang::active()) for (std::size_t c = 5; c < 10; ++c) f130[8][c] = 0;   // one table of letters
+    if (latin_keys) for (std::size_t c = 5; c < 10; ++c) f130[8][c] = 0;
 }
 bool Menu::name_screen() {
     if (f100 == 1) {
@@ -1809,7 +1810,7 @@ bool Menu::name_screen() {
         else if (key == -2 || key == -3) { name_table(key == -3); f136 = true; }
         else if (key == -4) erase = true;
         else if (key == -5) accept = true;
-        else if (f131 < name_length_) {
+        else if (key > 0 && f131 < name_length_) {
             se(1);
             f129[std::size_t(f131)] = utf8(key);
             if (++f131 >= name_length_) { --f131; f97[3] = 8; f97[4] = 9; }
@@ -1821,7 +1822,7 @@ bool Menu::name_screen() {
             se(1);
             f132.clear();
             for (std::size_t k = 0; k < std::size_t(name_length_) && !f129[k].empty(); ++k) f132 += f129[k];
-            ask(1, f132 + sys(212), 101, 2, true);
+            ask(1, f132 + (sys(212).empty() ? " OK?" : sys(212)), 101, 2, true);
             dialog_.sound = 2;
             f100 = 1;
         }

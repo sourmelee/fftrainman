@@ -30,7 +30,22 @@ inline double coefficient(double seconds) { return seconds <= 0 ? 0.0 : std::exp
 // A two-operator FM patch: modulator ratio, carrier ratio, modulation index with its decay
 // (time constant, sustained fraction), the amplitude envelope (attack, decay time constant,
 // sustain level, release time constant) and a level trim.
-struct Patch { double mod, car, index, index_tau, index_sus, attack, decay, sustain, release, level; };
+struct Patch {
+    double mod, car, index, index_tau, index_sus, attack, decay, sustain, release, level;
+    double pulse = 0, duty = 0.5;
+};
+
+// Two-sample polynomial correction on both pulse edges. Center the waveform
+// even at narrow duty cycles and fade its contribution out near Nyquist.
+inline double edge(double phase, double step) {
+    if (phase < step) { const double x = phase / step - 1; return -x * x; }
+    if (phase > 1 - step) { const double x = (phase - 1) / step + 1; return x * x; }
+    return 0;
+}
+inline double pulse(double phase, double step, double duty) {
+    const double shifted = phase < duty ? phase + 1 - duty : phase - duty;
+    return (phase < duty ? 1.0 : 0.0) - duty + 0.5 * (edge(phase, step) - edge(shifted, step));
+}
 
 // General MIDI families (program >> 3); approximations, not the handset's voices.
 constexpr Patch kFamilies[16] = {
@@ -53,11 +68,29 @@ constexpr Patch kFamilies[16] = {
 };
 Patch patch_for(unsigned program) {
     switch (program) {
+    case 80: return {2, 1, 0.32, 0.07, 0.20, 0.002, 0.14, 0.80, 0.024, 0.82, 0.86, 0.50};
+    case 81: return {1, 1, 1.25, 0.09, 0.58, 0.003, 0.18, 0.76, 0.033, 0.82, 0.65, 0.25};
+    case 38: case 39: return {2, 1, 0.9, 0.06, 0.08, 0.002, 0.18, 0.67, 0.028, 1.08, 0.46, 0.50};
     case 45: return {1.0, 1.0, 1.0, 0.10, 0.00, 0.002, 0.30, 0.00, 0.10, 1.0};   // pizzicato strings
     case 46: return {1.0, 1.0, 1.5, 0.10, 0.00, 0.001, 1.00, 0.00, 0.40, 1.0};   // harp
     case 47: return {1.5, 1.0, 2.0, 0.10, 0.00, 0.002, 0.70, 0.00, 0.50, 1.3};   // timpani
     case 52: case 53: case 54: return {1.0, 1.0, 0.5, 2.0, 0.8, 0.150, 9.0, 1.0, 0.40, 0.8};   // voices
-    default: return kFamilies[(program & 127) >> 3];
+    default: {
+        const unsigned family = (program & 127) >> 3;
+        Patch p = kFamilies[family];
+        // Blend a chip oscillator into sustained pitched families only.
+        // Percussion, effect voices and their noise generator are unchanged.
+        switch (family) {
+        case 2: p.pulse = 0.40; break;
+        case 4: p.pulse = 0.26; p.release = 0.045; break;
+        case 5: case 6: p.pulse = 0.18; p.duty = 0.375; p.attack = 0.036; break;
+        case 7: p.pulse = 0.34; p.duty = 0.25; p.attack = 0.012; break;
+        case 8: case 9: p.pulse = 0.25; p.attack = 0.012; break;
+        case 10: p.pulse = 0.52; p.duty = 0.375; break;
+        default: break;
+        }
+        return p;
+    }
     }
 }
 // GM program from the MFi patch (independent MLD players: bank >= 2 → program | (bank & 1) << 6;
@@ -96,7 +129,7 @@ struct Voice {
     double t = 0;                 // seconds since the attack
     double level = 0;             // envelope
     int stage = 0;                // 0 attack, 1 decay / sustain, 2 release
-    double decay_c = 0, release_c = 0;
+    double decay_c = 0, release_c = 0, index_c = 0, transient = 1;
     double hp = 0, last = 0;      // drum noise high-pass
     bool done() const { return stage == 2 && level < 1e-3; }   // -60 dB
 };
@@ -201,6 +234,7 @@ void Player::apply_events() {
         }
         v.decay_c = coefficient(v.patch.decay);
         v.release_c = coefficient(v.patch.release);
+        v.index_c = coefficient(v.patch.index_tau);
         voices_.push_back(v);
     }
 }
@@ -254,12 +288,19 @@ void Player::render(float* out, std::size_t frames) {
             } else {
                 const Patch& p = v.patch;
                 const double f0 = v.freq * c.pitch;
-                const double index = p.index * (p.index_sus + (1 - p.index_sus) * std::exp(-v.t / p.index_tau));
+                const double index = p.index * (p.index_sus + (1 - p.index_sus) * v.transient);
+                v.transient *= v.index_c;
                 v.mod_phase += f0 * p.mod * dt;
                 v.car_phase += f0 * p.car * dt;
                 if (v.mod_phase > 1e6) v.mod_phase -= std::floor(v.mod_phase);
                 if (v.car_phase > 1e6) v.car_phase -= std::floor(v.car_phase);
                 sample = sine(v.car_phase + index * sine(v.mod_phase) / kTwoPi) * p.level;
+                const double step = f0 * p.car * dt;
+                if (p.pulse > 0 && step > 0 && step < 0.25) {
+                    const double mix = p.pulse * std::min(1.0, (0.25 - step) * 8);
+                    const double phase = v.car_phase - std::floor(v.car_phase);
+                    sample += mix * (1.55 * p.level * pulse(phase, step, p.duty) - sample);
+                }
             }
             const double a = sample * v.level * v.gain * c.gain;
             l += a * c.left;

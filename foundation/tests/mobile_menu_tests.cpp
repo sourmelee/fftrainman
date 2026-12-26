@@ -145,6 +145,25 @@ int main() {
         s.frame(); s.frame(ok); s.frame(); s.frame();
         need(other.want == mmenu::Want::title, "the notice leads to the title");
 
+        // No JAR supplies the glyphs in this fixture. OK is initially selected.
+        field.party.members[0].custom_gfx = true;
+        request.kind = mfield::Field::name_input;
+        request.member = 0;
+        request.initial = "Sol";
+        mmenu::Menu naming(field, {});
+        Run n{naming};
+        naming.open(request);
+        n.frame();
+        need(naming.entering_name() && n.get("97", 3) == 8 && n.get("97", 4) == 9, "start on OK");
+        n.tap(down);
+        need(n.get("97", 4) == 0, "wrap up to the Latin keyboard without a JAR");
+        n.tap(ok);
+        n.tap(soft2);
+        need(!naming.entering_name() && n.get("1052", 4) == 101, "OK asks for confirmation on No");
+        n.tap(up);
+        n.tap(ok);
+        n.frame(); n.frame();
+        need(!n.open && field.party.members[0].name == "SolI", "Yes accepts the chosen letter and closes name entry");
         std::cout << "trainman mobile menu contracts passed\n";
         return 0;
     } catch (const std::exception& e) {
