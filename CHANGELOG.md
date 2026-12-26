@@ -7,6 +7,10 @@ canonical version is `VERSION` (mirrored in `CMakeLists.txt` and
 
 ## [Unreleased]
 
+## [0.0.41] - 2026-12-26
+
+- Added PS3, PS4 and Xbox 360 packages and set C++17 explicitly for SDKs that otherwise select C++20 UTF-8 paths.
+
 ## [0.0.40] - 2026-12-26
 
 - Added a visible name-entry selection, fallback labels, direct OK shortcuts and a delete key.

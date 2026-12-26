@@ -1,7 +1,9 @@
 # FFTrainman handoff
 
 Entry point for anyone continuing FFTrainman, human or agent. Updated 2026-12-26
-for **0.0.40**. Original code is now GPL-3.0-or-later. See [NOTICE.md](NOTICE.md). Rules for changes are in [AGENTS.md](AGENTS.md).
+for **0.0.41**. Original code is now GPL-3.0-or-later. See [NOTICE.md](NOTICE.md). Rules for changes are in [AGENTS.md](AGENTS.md).
+
+0.0.41 adds experimental homebrew packages using the pinned FFSeraph SDL platform drivers. The player still runs Mobile code. See PORTS.md for data locations. The test target is compilation and archive validation. No timing or RNG change is intended.
 
 ## Portable player and name entry
 

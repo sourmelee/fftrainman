@@ -36,7 +36,7 @@ mapfile -t classes < <(find "$stage/classes" -name '*.class')
 cp third_party/pixelmplus/PixelMplus12-Regular.ttf "$stage/assets/"
 cp LICENSE NOTICE.md third_party/pixelmplus/LICENSE_E "$sdl/LICENSE.txt" "$stage/assets/licenses/"
 "$tools/aapt2" link -o "$stage/base.apk" -I "$platform" --manifest packaging/android/AndroidManifest.xml \
-    -A "$stage/assets" --min-sdk-version 24 --target-sdk-version 34 --version-code 40 --version-name "$(cat VERSION)"
+    -A "$stage/assets" --min-sdk-version 24 --target-sdk-version 34 --version-code "$(awk -F. '{print $1*1000000+$2*1000+$3}' VERSION)" --version-name "$(cat VERSION)"
 (cd "$stage/apk" && zip -qr "$stage/base.apk" lib classes.dex)
 "$tools/zipalign" -p -f 4 "$stage/base.apk" "$stage/aligned.apk"
 keytool -genkeypair -keystore "$stage/debug.keystore" -storepass android -keypass android -alias debug \

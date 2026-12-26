@@ -15,6 +15,12 @@ inline std::filesystem::path device_root() {
     return "/vol/external01/wiiu/apps/FFTrainman";
 #elif defined(__vita__)
     return "ux0:data/FFTrainman";
+#elif defined(__PS3__)
+    return "/dev_hdd0/game/FFTR00001/USRDIR";
+#elif defined(__PS4__)
+    return "/data/FFTrainman";
+#elif defined(__XSDK__)
+    return "game:";
 #elif defined(__ANDROID__)
     const char* dir = SDL_AndroidGetExternalStoragePath();
     if (!dir || !*dir) throw std::runtime_error("Android app storage unavailable");

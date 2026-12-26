@@ -13,6 +13,9 @@ These are test builds of the FFTrainman Mobile player. No game files, external a
 | Switch | Copy switch/FFTrainman to the SD card. Launch the NRO in application mode. |
 | Wii U | Copy wiiu/apps/FFTrainman to the SD card. Launch the RPX. |
 | Vita | Install FFTrainman.vpk and use ux0:data/FFTrainman/game for data. The font is in the VPK. |
+| PS3 | Install the test package. The root is /dev_hdd0/game/FFTR00001/USRDIR. Back up files before changing the package. |
+| PS4 | Install the test package. The root is /data/FFTrainman. |
+| Xbox 360 | Copy the FFTrainman directory to a writable volume. Place game beside default.xex and launch that executable. |
 | Android ARM and Intel | Install the debug APK for your CPU. Start once to create the game directory under Android/data/org.fftrainman.player/files. Copy the files there using adb push, then reopen. |
 
 Android packages have temporary debug keys. Back up app files before uninstalling or changing builds. A different signing key prevents an in-place upgrade. Android here is a deployment target only. The game uses the Mobile MFi synth on every platform.
@@ -24,6 +27,9 @@ Use arrows to move, Enter to confirm, C and X for the left and right phone keys,
 During name entry, use Backspace or C to delete. Select OK with Enter or press End, Shift+Enter or controller Y. Move up from No to Yes and confirm. To keep the starting name, press Enter, Up, Enter.
 
 ## Build and verification
+
+The separate PS3, PS4 and Xbox 360 workflow uses the open SDKs and SDL platform drivers from FFSeraph commit 00ab0ca.
+Use these packages only on homebrew-capable hardware. Each has a separate title identifier from FFSeraph.
 
 Run the Portable player builds workflow to make test artifacts without a release. For a local Unix build, install CMake, Ninja, Bash and SDL2 development files and run `bash tools/trainman/build-port.sh native` from the repository root. See .github/workflows/ports.yml for the SDKs, pinned FFSeraph build helpers and environment for each target.
 

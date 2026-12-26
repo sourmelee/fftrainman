@@ -10,6 +10,9 @@
 #endif
 #include <SDL.h>
 #include "device_sdl.hpp"
+#if defined(__PS3__) || defined(__PS4__)
+#include "console_runtime.h"
+#endif
 #ifdef __3DS__
 extern "C" {
 unsigned int __stacksize__ = 2 * 1024 * 1024;
@@ -74,6 +77,8 @@ Config parse_args(int argc, char** argv) {
     if (std::filesystem::is_regular_file(jar, ec)) c.jar = jar;
 #ifdef __vita__
     c.font = "app0:/PixelMplus12-Regular.ttf";
+#elif defined(__PS4__)
+    c.font = "/app0/PixelMplus12-Regular.ttf";
 #else
     c.font = root / "PixelMplus12-Regular.ttf";
 #endif
@@ -1597,7 +1602,13 @@ int App::run() {
 }
 } // namespace
 
+#if defined(__PS3__) || defined(__PS4__)
+static int run_player(int argc, char** argv);
+int main(int argc, char** argv) { return seraph::runGameThread(run_player, argc, argv); }
+static int run_player(int argc, char** argv) {
+#else
 int main(int argc, char** argv) {
+#endif
 #ifdef __3DS__
     osSetSpeedupEnable(true);
 #endif
