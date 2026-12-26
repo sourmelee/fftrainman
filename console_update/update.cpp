@@ -1,6 +1,8 @@
 #include "update.h"
 #include <mbedtls/sha256.h>
 #include <array>
+#include <algorithm>
+#include <memory>
 #include <fstream>
 #include <limits>
 #include <sstream>
@@ -110,18 +112,29 @@ void install(const fs::path& root,const Target& t,const Release& r,const Fetch& 
     } temp{part};
     std::ofstream out(part,std::ios::binary|std::ios::trunc);
     require(bool(out),"Cannot create file");
-    mbedtls_sha256_init(&temp.hash);
-    require(!mbedtls_sha256_starts(&temp.hash,0));
     std::size_t count=0;
     fetch(base(t)+"files/"+r.digest+".bin",r.size,cancel,[&](const char* p,std::size_t n){
         require(!cancel&&n<=r.size-count,"Download interrupted");
         require(bool(out.write(p,n)),"Storage full");
-        require(!mbedtls_sha256_update(&temp.hash,reinterpret_cast<const unsigned char*>(p),n));
         count+=n;
         percent=int(std::uint64_t(count)*100/r.size);
     });
     out.close();
     require(bool(out)&&count==r.size,"Incomplete download");
+    // Verify what will be renamed, including the SD card write.
+    mbedtls_sha256_init(&temp.hash);
+    require(!mbedtls_sha256_starts(&temp.hash,0));
+    {
+        std::ifstream in(part,std::ios::binary);
+        auto block=std::make_unique<unsigned char[]>(16384);
+        for(std::size_t left=r.size;left;){
+            auto n=std::min<std::size_t>(left,16384);
+            require(!cancel&&bool(in.read(reinterpret_cast<char*>(block.get()),n)),"Readback failed");
+            require(!mbedtls_sha256_update(&temp.hash,block.get(),n));
+            left-=n;
+        }
+        require(in.peek()==std::char_traits<char>::eof()&&!in.bad(),"Unexpected file data");
+    }
     unsigned char hash[32];
     require(!mbedtls_sha256_finish(&temp.hash,hash));
     const char* hex="0123456789abcdef";
@@ -228,7 +241,7 @@ std::string Updater::heading() const {
 std::string Updater::detail() const {
     if(view==View::settings)return "< "+channel+" >  v"+version;
     if(view==View::offer)return "v"+available.version+" #"+std::to_string(available.build);
-    if(view==View::downloading)return "Downloading "+std::to_string(percent.load())+"%";
+    if(view==View::downloading)return percent==100?"Verifying...":"Downloading "+std::to_string(percent.load())+"%";
     return message;
 }
 std::string Updater::hint() const {

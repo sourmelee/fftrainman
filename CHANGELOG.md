@@ -7,6 +7,10 @@ canonical version is `VERSION` (mirrored in `CMakeLists.txt` and
 
 ## [Unreleased]
 
+## [0.0.45] - 2026-12-26
+
+- Use the portable monotonic timer for TLS and verify downloaded bytes from storage before installation.
+
 ## [0.0.44] - 2026-12-26
 
 - Added optional startup checks, stable and preview channels and verified downloads for console builds.

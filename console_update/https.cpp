@@ -38,6 +38,12 @@ extern "C" int sysctlbyname(const char*,void*,std::size_t*,const void*,std::size
 #include <coreinit/time.h>
 #endif
 
+// Some console SDKs provide a steady clock without advertising POSIX timers.
+// Certificate validity continues to use the system calendar clock.
+extern "C" mbedtls_ms_time_t mbedtls_ms_time(void){
+    return std::chrono::duration_cast<std::chrono::milliseconds>(
+        std::chrono::steady_clock::now().time_since_epoch()).count();
+}
 namespace console_update {
 namespace {
 using Clock=std::chrono::steady_clock;

@@ -1,7 +1,9 @@
 # FFTrainman handoff
 
 Entry point for anyone continuing FFTrainman, human or agent. Updated 2026-12-26
-for **0.0.44**. Original code is now GPL-3.0-or-later. See [NOTICE.md](NOTICE.md). Rules for changes are in [AGENTS.md](AGENTS.md).
+for **0.0.45**. Original code is now GPL-3.0-or-later. See [NOTICE.md](NOTICE.md). Rules for changes are in [AGENTS.md](AGENTS.md).
+
+0.0.45 (ENHANCEMENT, console updater). Use the portable monotonic timer for TLS and verify downloaded bytes from storage before installation. No game timing or RNG change.
 
 0.0.44 adds console updates for the Mobile player (ENHANCEMENT, based on 288c7b0). Options → Updates selects stable, preview or off. See console_update/README.md. Synthetic manifests, local files and controller actions exercise update selection and installation. The updater consumes no game RNG and pauses the 15 Hz simulation during prompts. No original Mobile execution or physical console verification.
 
