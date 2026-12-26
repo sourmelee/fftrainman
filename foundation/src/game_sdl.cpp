@@ -10,6 +10,9 @@
 #endif
 #include <SDL.h>
 #include "device_sdl.hpp"
+#ifdef CONSOLE_UPDATES
+#include "update.h"
+#endif
 #if defined(__PS3__) || defined(__PS4__)
 #include "console_runtime.h"
 #endif
@@ -187,6 +190,9 @@ void small_words(Image& im, int x, int y, int w, const char* text) {
     }
 }
 class App {
+#ifdef CONSOLE_UPDATES
+    console_update::Updater updates_;
+#endif
 public:
     explicit App(const Config& config)
         : cfg_(config),
@@ -872,10 +878,15 @@ void App::press_quit(Key key) {                                // method_1128(1,
     }
 }
 void App::press_options(Key key) {
+#ifdef CONSOLE_UPDATES
+    constexpr int count = 8;
+    if (cursor_ == 6 && key == Key::confirm) { updates_.open(); return; }
+#else
     constexpr int count = 7;
+#endif
     if (key == Key::up) cursor_ = (cursor_ + count - 1) % count;
     else if (key == Key::down) cursor_ = (cursor_ + 1) % count;
-    else if (key == Key::back || (key == Key::confirm && cursor_ == 6)) { mode_ = after_slots_ == Mode::pause ? Mode::pause : Mode::title; cursor_ = 0; }
+    else if (key == Key::back || (key == Key::confirm && cursor_ == count - 1)) { mode_ = after_slots_ == Mode::pause ? Mode::pause : Mode::title; cursor_ = 0; }
     else if (key == Key::left || key == Key::right || key == Key::confirm) {
         const int step = key == Key::left ? -1 : 1;
         switch (cursor_) {
@@ -1289,11 +1300,14 @@ void App::draw_options() {
         std::string(tr("ソフトキー表示: ", "Soft key labels: ")) + (options_.soft_keys ? tr("オン", "on") : tr("オフ", "off")),
         std::string("言語 / Language: ") + (!options_.language ? "日本語" : lang::loaded() ? "English" : "English (menus only)"),
         std::string(tr("音量: ", "Volume: ")) + (mixer_ ? std::to_string(std::array<int, 4>{0, 33, 66, 100}[std::size_t(std::clamp(options_.volume, 0, 3))]) : tr("(snd.dat なし)", "(no snd.dat)")),
+#ifdef CONSOLE_UPDATES
+        tr("アップデート", "Updates"),
+#endif
         tr("もどる", "Back"),
     };
     draw_panel(tr("オプション", "Options"), 24, 0, 12, true);
-    for (int i = 0; i < 7; ++i) draw_panel(std::string(i == cursor_ ? "> " : "  ") + rows[i], 24, 0, 46 + i * 26, i == cursor_);
-    draw_panel(tr("左右 / Enter: 変更   Esc: もどる", "Left/Right/Enter: change   Esc: back"), 24, 0, 234, false);
+    for (int i = 0; i < int(std::size(rows)); ++i) draw_panel(std::string(i == cursor_ ? "> " : "  ") + rows[i], 24, 0, 46 + i * 26, i == cursor_);
+    draw_panel(tr("左右 / Enter: 変更   Esc: もどる", "Left/Right/Enter: change   Esc: back"), 24, 0, 52 + int(std::size(rows)) * 26, false);
 }
 void App::draw_slots() {
     draw_panel(mode_ == Mode::story ? tr("ストーリー選択", "Story select") : mode_ == Mode::load ? tr("ロードゲーム", "Load Game") : mode_ == Mode::save ? tr("セーブ", "Save")
@@ -1439,6 +1453,15 @@ void App::handle(const SDL_Event& event) {
         return;
     }
     const auto key = event.key.keysym.sym;
+#ifdef CONSOLE_UPDATES
+    if (updates_.visible()) {
+        if (!event.key.repeat) updates_.input(key == SDLK_LEFT ? -1 : key == SDLK_RIGHT ? 1 : 0,
+            key == SDLK_RETURN || key == SDLK_z || key == SDLK_SPACE,
+            key == SDLK_ESCAPE || key == SDLK_x || key == SDLK_BACKSPACE);
+        pressed_ = 0;
+        return;
+    }
+#endif
     const bool direction_key = key == SDLK_UP || key == SDLK_DOWN || key == SDLK_LEFT || key == SDLK_RIGHT ||
                                key == SDLK_w || key == SDLK_a || key == SDLK_s || key == SDLK_d;
     // Key repeat scrolls menus and option values; in play the held-key poll drives walking.
@@ -1583,9 +1606,26 @@ int App::run() {
     } else {
         double previous = double(SDL_GetPerformanceCounter()) / double(SDL_GetPerformanceFrequency());
         double accumulated = 0;
+#ifdef CONSOLE_UPDATES
+        updates_.start(device_root(), console_update::device("FFTrainman"), trainman::version);
+#endif
         while (running_) {
             SDL_Event event;
             while (SDL_PollEvent(&event)) handle(event);
+#ifdef CONSOLE_UPDATES
+            updates_.poll(mode_ == Mode::title && focused_);
+            if (updates_.visible()) {
+                checked(SDL_SetRenderDrawColor(r_, 0, 0, 0, 255));
+                checked(SDL_RenderClear(r_));
+                draw_panel(updates_.heading(), 32, 0, 92, true);
+                draw_panel(updates_.detail(), 32, 0, 124, false);
+                draw_panel(updates_.hint(), 32, 0, 156, false);
+                SDL_RenderPresent(r_);
+                SDL_Delay(16);
+                previous = double(SDL_GetPerformanceCounter()) / double(SDL_GetPerformanceFrequency());
+                continue;
+            }
+#endif
             const double now = double(SDL_GetPerformanceCounter()) / double(SDL_GetPerformanceFrequency());
             accumulated += std::min(now - previous, 0.2); previous = now;
             while (accumulated >= 1.0 / 15.0) {

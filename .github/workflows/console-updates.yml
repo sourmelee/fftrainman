@@ -1,0 +1,178 @@
+name: Console updates
+on:
+  workflow_dispatch:
+    inputs:
+      channel:
+        description: Preview from main or stable from the latest published release
+        type: choice
+        options: [preview, stable]
+        default: preview
+      initialize:
+        description: First deployment only, create empty stable manifests
+        type: boolean
+        default: false
+  workflow_run:
+    workflows: ["build-and-release"]
+    types: [completed]
+permissions:
+  contents: read
+concurrency:
+  group: console-pages
+  cancel-in-progress: false
+
+jobs:
+  source:
+    if: >-
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      startsWith(github.event.workflow_run.head_branch, 'v'))
+    runs-on: ubuntu-24.04
+    outputs:
+      ref: ${{ steps.pick.outputs.ref }}
+      channel: ${{ steps.pick.outputs.channel }}
+      version: ${{ steps.pick.outputs.version }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: pick
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CHANNEL: ${{ inputs.channel || 'stable' }}
+          INITIALIZE: ${{ inputs.initialize || false }}
+        run: |
+          set -euo pipefail
+          ref=$GITHUB_SHA
+          if [[ $CHANNEL == stable ]]; then
+            test "$INITIALIZE" = false
+            tag=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
+            [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+            ref=$(git rev-parse "refs/tags/$tag^{commit}")
+            git merge-base --is-ancestor "$ref" origin/main
+            if [[ "$GITHUB_EVENT_NAME" == workflow_run ]]; then
+              test "$ref" = "$(jq -r '.workflow_run.head_sha' "$GITHUB_EVENT_PATH")" || exit 0
+            fi
+          elif [[ "$CHANNEL" != preview ]]; then exit 1; fi
+          git cat-file -e "$ref:console_update/update.cpp"
+          version=$(git show "$ref:CMakeLists.txt" | sed -nE 's/^project\(FFTrainman VERSION ([0-9.]+) LANGUAGES CXX\)$/\1/p')
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          if [[ "$CHANNEL" == stable ]]; then test "v$version" = "$tag"; fi
+          printf 'ref=%s\nchannel=%s\nversion=%s\n' "$ref" "$CHANNEL" "$version" >> "$GITHUB_OUTPUT"
+      - name: Updater contracts
+        run: |
+          cmake -S console_update -B build/test -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/test -j4
+          ctest --test-dir build/test --output-on-failure --no-tests=error
+          python3 console_update/test_publish.py
+  build:
+    needs: source
+    if: needs.source.outputs.ref != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - id: switch
+            image: devkitpro/devkita64@sha256:82575ea78651b530b2e232bb3799cfd1fe331514e053d5f724bb4b28191fb79d
+            port: Switch
+          - id: '3ds'
+            image: devkitpro/devkitarm@sha256:15b79ce75822c289538d8153da5fa7aafe5e6adc32ad8a575a197beca0f0761b
+            port: New-3DS
+          - id: wiiu
+            image: devkitpro/devkitppc@sha256:04bab308c032848c1ca5a09c02b4aaa4d505efd7996aab05b9a4eb15231b2868
+            port: WiiU
+          - id: vita
+            tools: pkg-config
+          - id: ps3
+            tools: g++ make bison flex libelf-dev libgmp-dev libssl-dev zlib1g-dev
+          - id: ps4
+            tools: clang-18 lld-18 llvm-18
+          - id: xbox360
+            tools: build-essential bison flex texinfo libgmp-dev libmpfr-dev libmpc-dev glslang-tools
+    env:
+      CONSOLE_BUILD_ID: ${{ github.run_id }}
+      DEVICE: ${{ matrix.id }}
+      IMAGE: ${{ matrix.image }}
+      PORT: ${{ matrix.port }}
+      TOOLS: ${{ matrix.tools }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.source.outputs.ref }}
+          persist-credentials: false
+      - uses: actions/checkout@v5
+        with:
+          repository: sourmelee/ffseraph
+          ref: 00ab0cae6524147fde43ceee3a48f91297b01cff
+          path: local/seraph
+          persist-credentials: false
+          sparse-checkout: |
+            cmake
+            ports
+            tools
+            packaging/ps3
+            src
+      - uses: actions/cache@v5
+        if: matrix.id == 'xbox360'
+        with:
+          path: build/sdk/toolchain
+          key: xsdk-${{ hashFiles('local/seraph/tools/fetch_console_sdk.sh') }}
+      - name: Build device package
+        run: |
+          set -euo pipefail
+          if [[ -n "$IMAGE" ]]; then
+            docker run --rm -v "$PWD:/workspace" -w /workspace -e PORT -e CONSOLE_BUILD_ID "$IMAGE" bash -ec '
+              apt-get update -qq
+              apt-get install -y --no-install-recommends ninja-build zip unzip python3 libdigest-sha-perl ca-certificates
+              DEVKITPRO=/opt/devkitpro bash tools/trainman/build-port.sh "$PORT"
+            '
+          else
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends ninja-build patch unzip zip zstd imagemagick $TOOLS
+            bash local/seraph/tools/fetch_console_sdk.sh "$DEVICE" build/sdk > "$RUNNER_TEMP/sdk.env"
+            source "$RUNNER_TEMP/sdk.env"
+            if [[ "$DEVICE" == vita ]]; then bash tools/trainman/build-port.sh PSVita; else bash tools/trainman/build-console.sh "$DEVICE"; fi
+          fi
+      - uses: actions/upload-artifact@v6
+        with:
+          name: player-${{ matrix.id }}
+          path: dist/*.zip
+          if-no-files-found: error
+          retention-days: 14
+
+  assemble:
+    needs: [source, build]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: player-*
+          path: packages
+      - env:
+          CHANNEL: ${{ needs.source.outputs.channel }}
+          VERSION: ${{ needs.source.outputs.version }}
+          INITIALIZE: ${{ inputs.initialize || false }}
+        run: |
+          if [[ "$INITIALIZE" == true ]]; then
+            status=$(curl -sS -o /dev/null -w '%{http_code}' https://sourmelee.github.io/fftrainman/stable/switch.txt)
+            test "$status" = 404
+          fi
+          python3 console_update/publish.py FFTrainman "$CHANNEL" "$VERSION" "$GITHUB_RUN_ID" "$INITIALIZE"
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+  deploy:
+    needs: assemble
+    environment: github-pages
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    steps:
+      - uses: actions/deploy-pages@v4

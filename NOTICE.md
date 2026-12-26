@@ -1,5 +1,12 @@
 # FFTrainman licensing and acknowledgements
 
+## Console updater
+
+Console builds link [Mbed TLS 3.6.8](https://github.com/Mbed-TLS/mbedtls/releases/tag/mbedtls-3.6.8)
+under GPL-2.0-or-later, distributed here under GPLv3. The pinned source URL,
+digest and module list are in `console_update/CMakeLists.txt`. The two ISRG
+root certificates are from [Let's Encrypt](https://letsencrypt.org/certificates/).
+
 ## Original code
 
 Copyright © 2026 FFTrainman contributors. Individual contributors retain copyright in their work.

@@ -7,6 +7,10 @@ canonical version is `VERSION` (mirrored in `CMakeLists.txt` and
 
 ## [Unreleased]
 
+## [0.0.44] - 2026-12-26
+
+- Added optional startup checks, stable and preview channels and verified downloads for console builds.
+
 ## [0.0.43] - 2026-12-26
 
 - Made the revival amount compile with devkitARM's 32-bit long return type.
